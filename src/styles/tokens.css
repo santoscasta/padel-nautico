@@ -1,60 +1,57 @@
 @import "tailwindcss";
 
 @theme {
-  /* ---------- Surfaces (dark sports app palette) ---------- */
-  /* Layered ink scale: bg < surface < surface-2 < surface-3 */
-  --color-bg:        oklch(13% 0.012 260);
-  --color-surface:   oklch(17% 0.014 260);
-  --color-surface-2: oklch(22% 0.014 260);
-  --color-surface-3: oklch(28% 0.015 260);
-  --color-line:      oklch(34% 0.015 260);
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-cesped: #1f6b2e;
+  --color-cesped-hondo: #175424;
+  --color-verde-club: #4ca347;
+  --color-brote: #e1f0df;
+  --color-oro: #f2c73c;
+  --color-oro-suave: #fff3c9;
+  --color-cielo: #78a8dc;
+  --color-cielo-suave: #dceaf8;
+  --color-rio: #1b5a85;
+  --color-casco: #b3261e;
+  --color-casco-suave: #fce8e6;
+  --color-tinta: #0f2f3d;
+  --color-tinta-suave: #45606b;
+  --color-borde: #6b8591;
+  --color-linea: #c5d5dd;
+  --color-niebla: #eaf2f6;
+  --color-blanco: #ffffff;
 
-  --color-ink:       oklch(98% 0.005 95);
-  --color-ink-soft:  oklch(72% 0.012 260);
-  --color-ink-mute:  oklch(54% 0.012 260);
+  --font-sans: var(--fuente-texto), system-ui, sans-serif;
+  --font-jost: var(--fuente-titulo), "Futura", system-ui, sans-serif;
 
-  /* Brand */
-  --color-accent:     oklch(72% 0.21 145);
-  --color-accent-ink: oklch(15% 0.05 145);
-  --color-spark:      oklch(74% 0.20 35);
-  --color-spark-ink:  oklch(15% 0.05 35);
+  --text-*: initial;
+  --text-etiqueta: 0.875rem;
+  --text-etiqueta--line-height: 1.125rem;
+  --text-menor: 0.9375rem;
+  --text-menor--line-height: 1.375rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.625rem;
+  --text-seccion: 1.25rem;
+  --text-seccion--line-height: 1.625rem;
+  --text-hora: 1.625rem;
+  --text-hora--line-height: 1.875rem;
+  --text-pagina: 1.75rem;
+  --text-pagina--line-height: 2.125rem;
+  --text-entrada: 2.25rem;
+  --text-entrada--line-height: 2.5rem;
+  --text-entrada-ancha: 3.25rem;
+  --text-entrada-ancha--line-height: 3.5rem;
+  --text-nivel: 4rem;
+  --text-nivel--line-height: 4rem;
 
-  /* Signals */
-  --color-danger: oklch(64% 0.22 25);
-  --color-warn:   oklch(80% 0.16 80);
-  --color-ok:     oklch(72% 0.21 145);
-  --color-info:   oklch(70% 0.16 240);
+  --radius-pista: 4px;
+  --radius-campo: 10px;
+  --radius-tarjeta: 14px;
+  --radius-hoja: 20px;
 
-  /* Radii */
-  --radius-sm:    0.5rem;
-  --radius-md:    0.75rem;
-  --radius-lg:    1rem;
-  --radius-block: 1.5rem;
-  --radius-pill:  9999px;
+  --shadow-tarjeta: 0 1px 2px rgb(15 47 61 / 0.08), 0 6px 16px -10px rgb(15 47 61 / 0.22);
+  --shadow-hoja: 0 -8px 32px rgb(15 47 61 / 0.2);
 
-  /* Shadows (subtle on dark backgrounds) */
-  --shadow-card: 0 1px 0 oklch(100% 0 0 / 0.04) inset, 0 8px 24px -16px oklch(0% 0 0 / 0.6);
-  --shadow-lift: 0 1px 0 oklch(100% 0 0 / 0.06) inset, 0 20px 48px -24px oklch(0% 0 0 / 0.7);
-  --shadow-glow: 0 12px 40px -12px oklch(72% 0.21 145 / 0.55);
-
-  /* Type scale */
-  --text-display: clamp(2rem, 1.4rem + 2vw, 3rem);
-  --text-h1:      clamp(1.5rem, 1.2rem + 1vw, 2rem);
-  --text-hero:    clamp(3rem, 1.5rem + 7vw, 9rem);
-  --text-stat:    clamp(2.5rem, 2rem + 2vw, 4rem);
-  --text-eyebrow: 0.6875rem;
-
-  /* Spacing */
-  --space-section: clamp(3.5rem, 2.5rem + 4vw, 6rem);
-
-  /* Fonts (wired by next/font in layout.tsx) */
-  --font-sans:    var(--font-body), "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-heading), "Barlow Condensed", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono:    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  /* Motion */
-  --duration-fast:   150ms;
-  --duration-normal: 240ms;
-  --duration-slow:   400ms;
-  --ease-out-expo:   cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-pala: cubic-bezier(0.16, 1, 0.3, 1);
 }

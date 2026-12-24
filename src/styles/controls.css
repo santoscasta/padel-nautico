@@ -1,0 +1,98 @@
+.boton {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 52px; padding: 10px 20px; border: 1.5px solid transparent; border-radius: var(--radius-campo);
+  font-weight: 600; text-align: center; transition: transform 150ms var(--ease-pala);
+}
+.boton:active:not(:disabled) { transform: scale(0.98); }
+.boton-principal { background: var(--color-cesped); color: var(--color-blanco); }
+.boton-principal:hover { background: var(--color-cesped-hondo); }
+.boton-secundario { background: var(--color-blanco); border-color: var(--color-borde); color: var(--color-tinta); }
+.boton-secundario:hover { background: var(--color-niebla); }
+.boton-oro { background: var(--color-oro); color: var(--color-tinta); }
+.boton-baja { background: transparent; color: var(--color-casco); }
+.boton-baja:hover { background: var(--color-casco-suave); }
+.boton-destruir { background: var(--color-casco); color: var(--color-blanco); }
+.boton:disabled { background: var(--color-niebla); color: var(--color-tinta-suave); border-color: var(--color-linea); }
+
+.campo {
+  width: 100%; min-height: 52px; padding: 12px 14px; background: var(--color-blanco); color: var(--color-tinta);
+  border: 1.5px solid var(--color-borde); border-radius: var(--radius-campo);
+}
+.campo[aria-invalid="true"] { border-color: var(--color-casco); border-width: 2px; }
+
+/* Opción de una lista: el control nativo sigue ahí, así que teclado y lector funcionan solos. */
+.opcion {
+  position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px;
+  background: var(--color-blanco); border: 1.5px solid var(--color-borde); border-radius: var(--radius-campo);
+}
+.opcion input { width: 22px; height: 22px; flex: none; accent-color: var(--color-cesped); }
+.opcion:hover { background: var(--color-niebla); }
+.opcion:has(input:checked) { background: var(--color-brote); border-color: var(--color-cesped); box-shadow: inset 0 0 0 1px var(--color-cesped); }
+.opcion:has(input:focus-visible) { outline: 3px solid var(--color-rio); outline-offset: 2px; }
+.opcion input:focus-visible { outline: none; }
+.opcion:has(input:disabled) { background: var(--color-niebla); color: var(--color-tinta-suave); border-color: var(--color-linea); }
+.opcion-corta { justify-content: center; padding: 8px; min-height: 48px; }
+.opcion-corta input, .dia input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+
+.dia {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none;
+  width: 3.5rem; min-height: 76px; overflow: hidden; background: var(--color-blanco); border-radius: var(--radius-campo);
+  box-shadow: inset 0 0 0 1px var(--color-linea); scroll-snap-align: start;
+}
+.dia:hover { box-shadow: inset 0 0 0 1.5px var(--color-borde); }
+.dia[aria-current], .dia:has(input:checked) { background: var(--color-tinta); color: var(--color-blanco); box-shadow: none; }
+.dia[aria-current]::after, .dia:has(input:checked)::after {
+  content: ""; position: absolute; top: 0; right: 0; width: 12px; height: 12px; background: var(--color-oro);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+.dia:has(input:focus-visible) { outline: 3px solid var(--color-rio); outline-offset: 2px; }
+.dias { position: relative; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding: 5px 16px; margin: -5px -16px; scroll-padding-inline: 16px; }
+@media (min-width: 1024px) { .dias { padding: 5px; margin: -5px; } }
+.dias::-webkit-scrollbar { display: none; }
+
+.interruptor {
+  position: relative; flex: none; width: 52px; height: 32px; border-radius: 16px; background: var(--color-borde);
+}
+.interruptor::after {
+  content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--color-blanco); transition: transform 150ms var(--ease-pala);
+}
+[aria-checked="true"] > .interruptor { background: var(--color-cesped); }
+[aria-checked="true"] > .interruptor::after { transform: translateX(20px); }
+
+.hoja {
+  width: 100%; max-width: 100%; max-height: min(90dvh, 100%); margin: auto 0 0; padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+  overflow-y: auto; border-radius: var(--radius-hoja) var(--radius-hoja) 0 0; background: var(--color-blanco);
+  color: var(--color-tinta); box-shadow: var(--shadow-hoja);
+}
+.hoja[open] { animation: subir 240ms var(--ease-pala); }
+.hoja::backdrop { background: rgb(15 47 61 / 0.55); }
+@media (min-width: 768px) {
+  .hoja { width: 480px; margin: auto; padding: 32px; border-radius: var(--radius-hoja); }
+}
+
+.banderola {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px 4px 22px; font-size: var(--text-etiqueta);
+  line-height: 18px; font-weight: 600; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 10px 50%);
+}
+.tono-oro { background: var(--color-oro); }
+.tono-cesped { background: var(--color-cesped); color: var(--color-blanco); }
+.tono-cielo { background: var(--color-cielo-suave); }
+.tono-casco { background: var(--color-casco-suave); color: var(--color-casco); }
+.tono-brote { background: var(--color-brote); }
+.tono-niebla { background: var(--color-niebla); }
+
+/* Regla de calado: como las marcas del casco de un barco. */
+.calado { position: relative; padding-top: 34px; }
+.calado-barra { position: relative; height: 12px; background: var(--color-blanco); box-shadow: inset 0 0 0 1.5px var(--color-borde); }
+.calado-agua { position: absolute; inset: 0; right: auto; background: var(--color-cielo); transform-origin: left; }
+.calado-provisional .calado-agua { background: repeating-linear-gradient(90deg, var(--color-cielo) 0 8px, var(--color-cielo-suave) 8px 12px); }
+.calado-sube .calado-agua { animation: llenar 600ms var(--ease-pala); }
+.calado-marca { position: absolute; top: 0; width: 3px; height: 54px; margin-left: -1.5px; background: var(--color-rio); }
+.calado-numero {
+  position: absolute; top: 0; padding: 2px 8px; background: var(--color-rio); color: var(--color-blanco); border-radius: 3px;
+  font-size: var(--text-etiqueta); line-height: 20px; white-space: nowrap;
+}
+.calado-escala { display: flex; justify-content: space-between; margin: 8px -5px 0; font-size: var(--text-etiqueta); line-height: 18px; color: var(--color-tinta-suave); }
+.calado-escala span { position: relative; width: 10px; text-align: center; }
+.calado-escala span::before { content: ""; position: absolute; top: -8px; left: 50%; width: 1.5px; height: 6px; background: var(--color-borde); }

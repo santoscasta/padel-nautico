@@ -1,42 +1,49 @@
 @import "./tokens.css";
+@import "./controls.css" layer(components);
+@import "./pista.css" layer(components);
 
-:root {
-  color-scheme: dark;
+@layer base {
+  :root { color-scheme: light; }
+  html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }
+  body {
+    min-height: 100dvh;
+    background: var(--color-niebla);
+    color: var(--color-tinta);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+  }
+  h1, h2, h3 { font-family: var(--font-jost); font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; }
+  p { text-wrap: pretty; overflow-wrap: anywhere; }
+  button, summary, label:has(input) { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-rio); outline-offset: 2px; }
+  .sobre-cesped :focus-visible, .pista :focus-visible { outline-color: var(--color-blanco); }
+  ::selection { background: var(--color-oro); color: var(--color-tinta); }
 }
 
-html, body { height: 100%; }
-body {
-  background: var(--color-bg);
-  color: var(--color-ink);
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+@layer components {
+  .cifras { font-family: var(--font-jost); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .enlace { color: var(--color-cesped); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .enlace:hover { color: var(--color-cesped-hondo); text-decoration-thickness: 2px; }
+  .tarjeta { background: var(--color-blanco); border-radius: var(--radius-tarjeta); box-shadow: var(--shadow-tarjeta); }
+
+  /* El agua asoma por debajo del césped. */
+  .rio {
+    height: 8px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8'%3E%3Cpath d='M0 0H16V6L8 0L0 6Z' fill='%231F6B2E'/%3E%3Cpath d='M0 8V6L8 0L16 6V8Z' fill='%2378A8DC'/%3E%3C/svg%3E") repeat-x 0 0 / 16px 8px;
+  }
+  .silueta { background: var(--color-linea); border-radius: var(--radius-campo); opacity: 0.55; animation: respirar 1.6s ease-in-out infinite alternate; }
+  .plegado > summary { list-style: none; }
+  .plegado > summary::-webkit-details-marker { display: none; }
+  .plegado[open] > summary svg { transform: rotate(180deg); }
 }
 
-*, *::before, *::after { box-sizing: border-box; }
-
-::selection {
-  background: var(--color-accent);
-  color: var(--color-accent-ink);
-}
-
-/* Subtle scrollbar that fits the dark theme */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-line) transparent;
-}
-*::-webkit-scrollbar { width: 10px; height: 10px; }
-*::-webkit-scrollbar-track { background: transparent; }
-*::-webkit-scrollbar-thumb {
-  background: var(--color-line);
-  border-radius: 8px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
+@keyframes respirar { to { opacity: 0.9; } }
+@keyframes caer { from { transform: translateY(-28px); opacity: 0; } }
+@keyframes subir { from { transform: translateY(24px); opacity: 0; } }
+@keyframes llenar { from { transform: scaleX(0); } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
