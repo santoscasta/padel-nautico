@@ -2,9 +2,12 @@
 export const adminEmails = (): ReadonlyArray<string> =>
   (process.env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 
-/** Datos inventados en memoria, para enseñar y probar la app en local. Nunca en un despliegue. */
+/**
+ * Datos inventados en memoria, para enseñar y probar la app. Con base de datos no se activa nunca:
+ * la entrada sin contraseña de la muestra no puede llegar a los datos de los socios.
+ */
 export const isDemo = (): boolean =>
-  process.env.PALA_DEMO === '1' && !process.env.VERCEL && !process.env.RAILWAY_ENVIRONMENT_ID;
+  process.env.PALA_DEMO === '1' && !process.env.DATABASE_URL && !process.env.VERCEL;
 
 /** Sin base de datos o sin el acceso de Google nadie puede entrar: la portada lo dice en vez de ofrecer un botón que falla. */
 export const canSignIn = (): boolean => Boolean(

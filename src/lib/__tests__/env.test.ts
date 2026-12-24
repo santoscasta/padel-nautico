@@ -16,14 +16,12 @@ describe('entorno', () => {
     vi.stubEnv('ADMIN_EMAILS', ' Uno@Example.com, ,dos@example.com');
     expect(adminEmails()).toEqual(['uno@example.com', 'dos@example.com']);
   });
-  it('no enciende el modo demo en un despliegue', () => {
+  it('la muestra no se enciende nunca junto a una base de datos', () => {
     vi.stubEnv('PALA_DEMO', '1');
     vi.stubEnv('VERCEL', '');
+    vi.stubEnv('DATABASE_URL', '');
     expect(isDemo()).toBe(true);
-    vi.stubEnv('VERCEL', '1');
-    expect(isDemo()).toBe(false);
-    vi.stubEnv('VERCEL', '');
-    vi.stubEnv('RAILWAY_ENVIRONMENT_ID', 'x');
+    vi.stubEnv('DATABASE_URL', 'postgres://x');
     expect(isDemo()).toBe(false);
   });
 });

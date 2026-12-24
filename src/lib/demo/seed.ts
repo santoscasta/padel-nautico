@@ -7,6 +7,7 @@ import * as matches from '@/lib/service/matches';
 import * as seats from '@/lib/service/seats';
 import * as social from '@/lib/service/social';
 import { seedCompetitions } from './competitions';
+import { seedHistory } from './history';
 import { MemoryStore } from '@/lib/store/memory-store';
 import type { Member } from '@/lib/store/types';
 
@@ -18,11 +19,17 @@ const PEOPLE: ReadonlyArray<Seed> = [
   ['Luis', 'Vega', 'hombre', 34, 12], ['Carmen', 'Salas', 'mujer', 42, 31], ['Pablo', 'Nieto', 'hombre', 38, 7],
   ['Inés', 'Campos', 'mujer', 33, 10], ['Diego', 'Fuentes', 'hombre', 45, 40], ['Maximiliano', 'Fernández', 'hombre', 37, 2],
   ['Lucía', 'Ortega', 'mujer', 29, 9], ['Raúl', 'Bravo', 'hombre', 32, 16], ['Elena', 'Duarte', 'mujer', 36, 11],
+  ['Sergio', 'Prieto', 'hombre', 40, 18], ['Rocío', 'Luna', 'mujer', 39, 15], ['Andrés', 'Gil', 'hombre', 30, 8],
+  ['Paula', 'Cano', 'mujer', 28, 6], ['Hugo', 'Marín', 'hombre', 43, 25], ['Clara', 'Rey', 'mujer', 41, 19],
+  ['Tomás', 'Soler', 'hombre', 27, 5], ['Irene', 'Pardo', 'mujer', 26, 12],
 ];
 export const DEMO_LOGINS = [
   { id: demoId(1), label: 'Marta, socia' },
   { id: demoId(4), label: 'Luis, administrador' },
   { id: demoId(99), label: 'Una persona nueva' },
+  { id: demoId(41), label: 'Nuria, a la espera de aprobación' },
+  { id: demoId(43), label: 'Félix, solicitud rechazada' },
+  { id: demoId(44), label: 'Olga, acceso suspendido' },
 ] as const;
 
 function member([firstName, lastName, gender, tenths, rated]: Seed, i: number, now: number): Member {
@@ -33,6 +40,9 @@ function member([firstName, lastName, gender, tenths, rated]: Seed, i: number, n
     requestedAt: now - 60 * DAY_MS, decidedAt: now - 59 * DAY_MS,
   };
 }
+
+/** Avisos que quedan sin leer en cada cuenta de muestra. */
+const UNREAD = 5;
 
 async function seed(): Promise<MemoryStore> {
   const real = Date.now();
@@ -50,6 +60,13 @@ async function seed(): Promise<MemoryStore> {
       memberNumber: 'D-140', requestedAt: real - (i + 2) * HOUR, decidedAt: null,
     });
   }
+
+  const outside = [['Félix', 'Mora', 'rechazado', 'El número de socio no coincide con el nombre.'], ['Olga', 'Ramos', 'suspendido', 'Tres ausencias sin avisar.']] as const;
+  for (const [i, [first, last, status, reason]] of outside.entries()) {
+    await store.insertMember({ ...member([first, last, 'nd', 30, 0], 42 + i, real), status, reason, memberNumber: `D-14${i + 2}` });
+  }
+  await seedHistory({ deps, person: demoId, goTo });
+  shift = -5 * DAY_MS;
 
   type Plan = Readonly<{ day: number; time: string; who: ReadonlyArray<number>; court?: number }> &
     Partial<Pick<matches.NewMatch, 'visibility' | 'range' | 'kind'>>;
@@ -105,10 +122,21 @@ async function seed(): Promise<MemoryStore> {
     day: addDays(today, 4), time: '19:30', visibility: 'privado', range: 'cualquiera', kind: 'todos', court: null, invite: [demoId(1)],
   });
   await make({ day: 5, time: '19:30', who: [3], range: 'cualquiera' });
+  await social.setAvailability(deps, demoId(1), { on: true, slots: ['1-noche', '5-manana'] });
   await seedCompetitions({ deps, person: demoId, goTo });
   shift = 0;
+  for (const n of [1, 4]) {
+    const old = (await store.listNotices(demoId(n), 200)).slice(UNREAD);
+    for (const notice of old) await store.markRead(demoId(n), notice.id);
+  }
   return store;
 }
 
-const shared = globalThis as { palaDemo?: Promise<MemoryStore> };
-export const demoStore = (): Promise<MemoryStore> => (shared.palaDemo ??= seed());
+const shared = globalThis as { palaDemo?: Readonly<{ day: string; store: Promise<MemoryStore> }> };
+
+/** Se rehace cada día: las fechas de la muestra son relativas a hoy. */
+export function demoStore(): Promise<MemoryStore> {
+  const day = dayOf(Date.now());
+  if (shared.palaDemo?.day !== day) shared.palaDemo = { day, store: seed() };
+  return shared.palaDemo.store;
+}

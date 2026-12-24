@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Atkinson_Hyperlegible_Next, Jost } from 'next/font/google';
 import { connection } from 'next/server';
 import { ServiceWorker } from '@/components/ServiceWorker';
-import { appUrl } from '@/lib/env';
+import { appUrl, isDemo } from '@/lib/env';
 import '../styles/global.css';
 
 const jost = Jost({ subsets: ['latin'], variable: '--fuente-titulo', display: 'swap' });
@@ -35,7 +35,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   await connection();
   return (
     <html lang="es" className={`${jost.variable} ${atkinson.variable}`}>
-      <body>{children}<ServiceWorker /></body>
+      <body>
+        {isDemo() && <p className="bg-tinta px-4 py-1 text-center text-menor text-blanco">Muestra con datos inventados</p>}
+        {children}<ServiceWorker />
+      </body>
     </html>
   );
 }
