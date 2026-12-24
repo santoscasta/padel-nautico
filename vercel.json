@@ -1,12 +1,3 @@
 {
-  "crons": [
-    {
-      "path": "/api/cron/expire-invitations",
-      "schedule": "0 3 * * *"
-    },
-    {
-      "path": "/api/cron/recompute-standings",
-      "schedule": "0 4 * * *"
-    }
-  ]
+  "crons": [{ "path": "/api/cron/plazos", "schedule": "5 19 * * *" }]
 }

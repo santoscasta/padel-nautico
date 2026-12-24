@@ -1,0 +1,138 @@
+/** Alta, nivel, perfil y administración de socios. */
+import { z } from 'zod';
+import { RuleError } from '@/lib/domain/commands';
+import { eloFromAnswers } from '@/lib/domain/level';
+import { minutesOf } from '@/lib/domain/time';
+import type { Member } from '@/lib/store/types';
+import { activeAdmins, NotFoundError, type Deps } from './deps';
+import { leaveAll } from './matches';
+
+const tidy = (s: string): string => s.trim().replace(/\s+/g, ' ');
+const NAME = /^[\p{L}][\p{L}\p{M}'’·. -]*$/u;
+
+const person = {
+  firstName: z.string().transform(tidy).pipe(z.string().min(2).max(40).regex(NAME, 'Escribe tu nombre.')),
+  lastName: z.string().transform(tidy).pipe(z.string().min(2).max(60).regex(NAME, 'Escribe tus apellidos.')),
+  memberNumber: z.string().transform((s) => s.replace(/\s/g, '').toUpperCase()).pipe(z.string().regex(/^[A-Z0-9-]{1,12}$/)),
+};
+const FIELD_TEXT: Readonly<Record<string, string>> = {
+  firstName: 'Escribe tu nombre.',
+  lastName: 'Escribe tus apellidos.',
+  memberNumber: 'Escribe tu número de socio, solo letras, cifras y guiones.',
+  gender: 'Elige una opción.',
+  adult: 'Pala es solo para mayores de 18 años.',
+  privacy: 'Tienes que leer y aceptar la política de privacidad.',
+};
+const AltaSchema = z.object({
+  ...person, gender: z.enum(['mujer', 'hombre', 'nd']), adult: z.literal(true), privacy: z.literal(true),
+});
+const PersonSchema = z.object(person);
+
+export type FieldErrors = Readonly<Record<string, string>>;
+export class FormError extends Error {
+  constructor(readonly fields: FieldErrors) { super('Revisa los datos marcados.'); }
+}
+function parse<T>(schema: z.ZodType<T>, input: unknown): T {
+  const parsed = schema.safeParse(input);
+  if (parsed.success) return parsed.data;
+  const names = [...new Set(parsed.error.issues.map((i) => String(i.path[0])))];
+  throw new FormError(Object.fromEntries(names.map((n) => [n, FIELD_TEXT[n] ?? 'Revisa este dato.'])));
+}
+
+export type Identity = Readonly<{ id: string; email: string | null; googleEmail: string | null; name: string | null }>;
+export const isAdminIdentity = (deps: Deps, who: Identity): boolean =>
+  who.googleEmail !== null && deps.adminEmails.includes(who.googleEmail);
+
+export async function requestAccess(deps: Deps, who: Identity, input: unknown): Promise<void> {
+  const { firstName, lastName, memberNumber, gender } = parse(AltaSchema, input);
+  const now = deps.now();
+  const admin = isAdminIdentity(deps, who);
+  const patch = {
+    status: admin ? 'aprobado' as const : 'pendiente' as const,
+    firstName, lastName, memberNumber, gender, email: who.googleEmail ?? who.email, reason: null,
+    requestedAt: now, decidedAt: admin ? now : null,
+  };
+  const fresh: Member = { id: who.id, ...patch, elo: null, rated: 0, played: 0, won: 0, mail: true, photo: null };
+  const saved = (await deps.store.insertMember(fresh)) || (await deps.store.updateMember(who.id, ['rechazado'], patch));
+  if (!saved) throw new RuleError('Tu solicitud ya está enviada.');
+  if (admin) return;
+  for (const a of await activeAdmins(deps)) {
+    await deps.store.addNotice({
+      to: a.id, kind: 'alta', text: 'Hay una solicitud de alta por revisar.', mail: true, href: '/app/admin',
+    }, false);
+  }
+}
+
+export async function saveLevel(deps: Deps, id: string, answers: ReadonlyArray<number>): Promise<void> {
+  const elo = eloFromAnswers(answers);
+  if (elo === null) throw new RuleError('Elige una respuesta para seguir.');
+  if (!(await deps.store.setInitialElo(id, elo))) {
+    throw new RuleError('Tu nivel ya se mueve con tus partidos. No se puede repetir el cuestionario.');
+  }
+}
+
+export async function deleteAccount(deps: Deps, id: string, word: string): Promise<void> {
+  if (word.trim().toUpperCase() !== 'BORRAR') throw new RuleError('Escribe BORRAR para confirmarlo.');
+  await leaveAll(deps, id, true);
+  await deps.store.forget(id);
+}
+
+// ── Administración. Quien llama comprueba antes el permiso. ──
+
+export function parseReason(input: string): string {
+  const reason = tidy(input);
+  if (reason.length < 5 || reason.length > 200) throw new RuleError('Escribe un motivo de entre 5 y 200 caracteres.');
+  return /[.!?]$/.test(reason) ? reason : `${reason}.`;
+}
+
+const account = (to: string, text: string, href: string) => ({ to, kind: 'cuenta', text, mail: true, href });
+const alreadyDone = () => new RuleError('Otro administrador ya lo ha resuelto.');
+
+export async function approve(deps: Deps, id: string): Promise<void> {
+  const ok = await deps.store.updateMember(id, ['pendiente'], { status: 'aprobado', reason: null, decidedAt: deps.now() });
+  if (!ok) throw alreadyDone();
+  await deps.store.addNotice(account(id, 'Ya puedes jugar. Busca un partido de tu nivel o crea el tuyo.', '/app'), true);
+}
+
+export async function reject(deps: Deps, id: string, why: string): Promise<void> {
+  const reason = parseReason(why);
+  const ok = await deps.store.updateMember(id, ['pendiente'], { status: 'rechazado', reason, decidedAt: deps.now() });
+  if (!ok) throw alreadyDone();
+  await deps.store.addNotice(account(id, `No hemos podido comprobar tu alta. Motivo: ${reason}`, '/alta'), true);
+}
+
+export async function suspend(deps: Deps, id: string, why: string): Promise<void> {
+  const reason = parseReason(why);
+  if ((await activeAdmins(deps)).some((a) => a.id === id)) {
+    throw new RuleError('No se puede suspender a un administrador. Antes hay que quitarle el permiso.');
+  }
+  const ok = await deps.store.updateMember(id, ['aprobado'], { status: 'suspendido', reason, decidedAt: deps.now() });
+  // Si un intento anterior se quedó a medias, repetirlo termina de darle de baja de sus partidos.
+  if (!ok && (await deps.store.getMember(id))?.status !== 'suspendido') throw alreadyDone();
+  if (ok) await deps.store.addNotice(account(id, `Tu acceso está suspendido. Motivo: ${reason}`, '/alta'), true);
+  await leaveAll(deps, id, false);
+}
+
+export async function readmit(deps: Deps, id: string): Promise<void> {
+  const ok = await deps.store.updateMember(id, ['suspendido'], { status: 'aprobado', reason: null, decidedAt: deps.now() });
+  if (!ok) throw alreadyDone();
+}
+
+export async function correctMember(deps: Deps, id: string, input: unknown): Promise<void> {
+  const data = parse(PersonSchema, input);
+  const ok = await deps.store.updateMember(id, ['pendiente', 'aprobado', 'rechazado', 'suspendido'], data);
+  if (!ok) throw new NotFoundError('No encontramos a nadie con esos datos.');
+}
+
+const FIRST_HOUR = 9 * 60;
+const LAST_HOUR = 21 * 60 + 30;
+export async function saveHours(deps: Deps, input: ReadonlyArray<string>): Promise<void> {
+  const hours = [...new Set(input)].sort();
+  if (hours.length === 0) throw new RuleError('Deja al menos una hora.');
+  const valid = (h: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(h) && minutesOf(h) >= FIRST_HOUR && minutesOf(h) <= LAST_HOUR;
+  if (!hours.every(valid)) throw new RuleError('Elige una hora entre las 09:00 y las 21:30.');
+  if (hours.some((h, i) => i > 0 && minutesOf(h) - minutesOf(hours[i - 1]) < 90)) {
+    throw new RuleError('Tiene que haber 90 minutos entre una hora y la siguiente.');
+  }
+  await deps.store.setHours(hours);
+}

@@ -19,6 +19,12 @@ describe('unirse', () => {
   const who: Joiner = { id: 'z', elo: eloOf(30), level: 30, gender: 'mujer' };
   const opts = { now, busyThatDay: false, hasLink: false };
 
+  it('no deja que dos compañeros cierren un resultado cambiando las parejas', () => {
+    const swapped = c.propose(played, 'a', { a: ['a', 'c'], b: ['b', 'd'] }, WIN, ctx(start + 2 * HOUR)).match;
+    expect(() => c.confirm(swapped, 'b', ctx(start + 3 * HOUR))).toThrow(/otra persona/);
+    expect(c.counterPropose(swapped, 'b', TEAMS, WIN, ctx(start + 3 * HOUR)).match.status).toBe('discutido');
+    expect(c.confirm(swapped, 'd', ctx(start + 3 * HOUR, FOUR.map((id) => person(id)))).match.status).toBe('cerrado');
+  });
   it('deja entrar a quien encaja', () => expect(joinBlock(match(), who, opts)).toBeNull());
 
   it('explica la primera razón que falle', () => {

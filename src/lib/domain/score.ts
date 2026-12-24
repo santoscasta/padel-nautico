@@ -18,6 +18,7 @@ export function scoreError(sets: ReadonlyArray<SetScore>): string | null {
     return 'Los juegos de un set van de 0 a 7.';
   }
   if (sets.every((s) => s.a + s.b === 0)) return 'Apunta al menos un juego.';
+  if (sets.some((s) => s.a + s.b === 0)) return 'Quita los sets que no se jugaron.';
   for (const [i, s] of sets.entries()) {
     if (finished(s)) continue;
     if (!unfinished(s)) return `Revisa el set ${i + 1}: ${s.a}–${s.b} no es un final posible.`;

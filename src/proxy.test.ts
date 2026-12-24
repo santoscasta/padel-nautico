@@ -1,23 +1,31 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { proxy } from './proxy';
 
-describe('proxy CSP', () => {
-  it('sets a CSP header with a per-request nonce', async () => {
-    const req = new NextRequest('https://padeljarto.app/');
-    const res = await proxy(req);
-    const csp = res.headers.get('content-security-policy');
-    expect(csp).toBeTruthy();
-    expect(csp!).toMatch(/'nonce-[A-Za-z0-9+/=_-]+'/);
-    expect(csp!).toMatch(/default-src 'self'/);
-    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(res.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+describe('proxy', () => {
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('PALA_DEMO', '');
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('pasa a Next el mismo nonce que publica en la política, para que sus scripts no se bloqueen', async () => {
+    const res = await proxy(new NextRequest('https://pala.example.com/'));
+    const policy = res.headers.get('content-security-policy');
+    expect(policy).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+'/);
+    expect(policy).not.toMatch(/unsafe-eval/);
+    expect(res.headers.get('x-middleware-request-content-security-policy')).toBe(policy);
   });
 
-  it('exposes the nonce on the response header for layout consumption', async () => {
-    const req = new NextRequest('https://padeljarto.app/');
-    const res = await proxy(req);
-    const nonce = res.headers.get('x-nonce');
-    expect(nonce).toMatch(/^[A-Za-z0-9+/=_-]+$/);
+  it('cambia de nonce en cada petición', async () => {
+    const [a, b] = await Promise.all([1, 2].map(() => proxy(new NextRequest('https://pala.example.com/'))));
+    expect(a.headers.get('content-security-policy')).not.toBe(b.headers.get('content-security-policy'));
+  });
+
+  it('manda a la entrada a quien abre la app sin sesión y recuerda adónde iba', async () => {
+    vi.stubEnv('PALA_DEMO', '1');
+    vi.stubEnv('VERCEL', '');
+    const res = await proxy(new NextRequest('http://localhost/app/partidos/1?c=x'));
+    expect(res.headers.get('location')).toBe('http://localhost/login?next=%2Fapp%2Fpartidos%2F1%3Fc%3Dx');
   });
 });

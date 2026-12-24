@@ -1,0 +1,71 @@
+/** Lo que una pantalla puede enseñar de un partido. Aquí se decide qué nombre ve cada quien. */
+import { formatLevel, isProvisional } from '@/lib/domain/level';
+import {
+  isPlayer, kindText, rangeText, SEATS, slotAt, statusTag,
+  type Match, type MatchStatus, type Seat, type StatusTag, type Visibility,
+} from '@/lib/domain/match';
+import { MATCH_MINUTES, plusMinutes } from '@/lib/domain/time';
+import { fullName, shortName } from '@/lib/service/deps';
+import type { Member } from '@/lib/store/types';
+
+export type FaceView = Readonly<{ id: string | null; name: string; initials: string; photo: string | null }>;
+export type SeatView = FaceView & Readonly<{ seat: Seat; memberId: string; level: string | null; provisional: boolean; isMe: boolean }>;
+export type MatchView = Readonly<{
+  id: string;
+  day: string;
+  time: string;
+  end: string;
+  status: MatchStatus;
+  visibility: Visibility;
+  range: string | null;
+  kind: string | null;
+  tag: StatusTag;
+  court: string | null;
+  seats: ReadonlyArray<SeatView | null>;
+  mine: boolean;
+}>;
+export type People = ReadonlyMap<string, Member>;
+
+export const initialsOf = (m: Member | undefined): string =>
+  m?.firstName && m.lastName ? `${m.firstName.charAt(0)}${m.lastName.charAt(0)}`.toUpperCase() : '–';
+
+export function faceOf(m: Member | undefined, full = false): FaceView {
+  const gone = !m || m.status === 'borrado';
+  return {
+    id: gone ? null : m.id, name: full ? fullName(m) : shortName(m), initials: initialsOf(m),
+    photo: gone || !m.photo ? null : `/app/foto/${m.id}?v=${encodeURIComponent(m.photo)}`,
+  };
+}
+
+export function seatView(m: Member | undefined, memberId: string, seat: Seat, viewerId: string, full: boolean): SeatView {
+  const elo = m?.elo ?? null;
+  return {
+    ...faceOf(m, full), seat, memberId, isMe: memberId === viewerId,
+    level: elo === null ? null : formatLevel(elo), provisional: elo !== null && isProvisional(m?.rated ?? 0),
+  };
+}
+
+export function matchView(m: Match, people: People, viewerId: string, full = false): MatchView {
+  const open = m.visibility === 'abierto';
+  return {
+    id: m.id, day: m.day, time: m.time, end: plusMinutes(m.time, MATCH_MINUTES), status: m.status, visibility: m.visibility,
+    range: open ? rangeText(m.range) : null, kind: open ? kindText[m.kind] : null, tag: statusTag(m),
+    court: m.court.state === 'reservada' && m.players.length < 4 ? `Pista ${m.court.number}` : null,
+    seats: SEATS.map((seat) => {
+      const slot = slotAt(m, seat);
+      return slot && seatView(people.get(slot.memberId), slot.memberId, seat, viewerId, full);
+    }),
+    mine: isPlayer(m, viewerId),
+  };
+}
+
+export const levelText = (s: { level: string | null; provisional: boolean }): string =>
+  s.level ? `${s.provisional ? '≈' : ''}${s.level}` : '';
+export const levelSpoken = (s: { level: string | null; provisional: boolean }): string =>
+  s.level ? `nivel ${s.provisional ? 'provisional ' : ''}${s.level}` : 'sin nivel';
+
+/** La misma pista, contada para un lector de pantalla. */
+export function spokenPairs(seats: ReadonlyArray<SeatView | null>): ReadonlyArray<string> {
+  const one = (s: SeatView | null) => (s ? `${s.isMe ? 'Tú' : s.name.replace(/\.$/, '')}, ${levelSpoken(s)}` : 'plaza libre');
+  return [0, 2].map((i) => `Pareja ${i / 2 + 1}: ${one(seats[i])}; ${one(seats[i + 1])}.`);
+}

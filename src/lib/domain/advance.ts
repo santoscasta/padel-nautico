@@ -9,7 +9,7 @@ import {
 } from './match';
 import { rate, type LevelChange } from './rating';
 import { scoreText, winnerOf } from './score';
-import { addDays, bookingOpensAt, dayShort, HOUR, instant, MINUTE, startOf } from './time';
+import { addDays, bookingOpensAt, dayShort, HOUR, instant, MINUTE, momentText, startOf } from './time';
 
 export type Person = Readonly<{ id: string; name: string; elo: number; rated: number }>;
 export type Ctx = Readonly<{
@@ -21,6 +21,8 @@ export type Ctx = Readonly<{
 
 /** Un recordatorio que llega más tarde que esto ya no dice la verdad. */
 const REMINDER_GRACE = 3 * HOUR;
+/** Los que siguen siendo ciertos más tarde aguantan hasta la siguiente tarea diaria. */
+const LONG_GRACE = 25 * HOUR;
 
 export const when = (m: Match): string => `${dayShort(m.day)}, ${m.time}`;
 export const hrefOf = (m: Match): string => `/app/partidos/${m.id}`;
@@ -77,12 +79,12 @@ export function withoutResult(m: Match, silent = false): Outcome {
   return { match, notices: silent ? [] : notify(match, playerIds(m), 'sin_resultado', text, false), levels: [] };
 }
 
-type Step = Readonly<{ at: number; reminder: boolean; run: (ctx: Ctx) => Outcome }>;
+type Step = Readonly<{ at: number; reminder: boolean; grace: number; run: (ctx: Ctx) => Outcome }>;
 
-const reminder = (at: number, notices: (ctx: Ctx) => ReadonlyArray<NoticeDraft>, m: Match): Step => ({
-  at, reminder: true, run: (ctx) => ({ match: m, notices: notices(ctx), levels: [] }),
+const reminder = (at: number, notices: (ctx: Ctx) => ReadonlyArray<NoticeDraft>, m: Match, grace = REMINDER_GRACE): Step => ({
+  at, reminder: true, grace, run: (ctx) => ({ match: m, notices: notices(ctx), levels: [] }),
 });
-const change = (at: number, run: (ctx: Ctx) => Outcome): Step => ({ at, reminder: false, run });
+const change = (at: number, run: (ctx: Ctx) => Outcome): Step => ({ at, reminder: false, grace: 0, run });
 
 function dayBeforeNotice(m: Match): ReadonlyArray<NoticeDraft> {
   if (!isFull(m)) {
@@ -119,7 +121,7 @@ function steps(m: Match): ReadonlyArray<Step> {
       ];
     case 'por_resultado':
       return [
-        reminder(start + 90 * MINUTE, () => notify(m, playerIds(m), 'apuntar', '¿Cómo quedó el partido? Apunta el resultado.', false), m),
+        reminder(start + 90 * MINUTE, () => notify(m, playerIds(m), 'apuntar', '¿Cómo quedó el partido? Apunta el resultado.', false), m, LONG_GRACE),
         change(start + RESULT_WINDOW_MS, () => withoutResult(m, true)),
       ];
     case 'propuesto':
@@ -128,7 +130,7 @@ function steps(m: Match): ReadonlyArray<Step> {
       if (!wait) return [];
       return [
         reminder(wait.until - RESPONSE_MS / 2, () => notify(m, wait.ids, 'responder',
-          `Quedan 24 horas para responder al resultado del ${when(m)}.`, true), m),
+          `Responde al resultado del ${when(m)} antes del ${momentText(wait.until)}.`, true), m, LONG_GRACE),
         change(wait.until, (ctx) => m.status === 'propuesto' && m.proposal
           ? closeWith(m, m.proposal, ctx)
           : toReview(m, wait.until, ctx)),
@@ -156,7 +158,7 @@ export function advance(start: Match, ctx: Ctx): Outcome | null {
   let levels: ReadonlyArray<LevelChange> = [];
   let changed = false;
   for (let step = nextStep(match); step && step.at <= ctx.now; step = nextStep(match)) {
-    const stale = step.reminder && ctx.now - step.at > REMINDER_GRACE;
+    const stale = step.reminder && ctx.now - step.at > step.grace;
     const out = stale ? { match, notices: [], levels: [] } : step.run(ctx);
     match = { ...out.match, tickedAt: Math.max(match.tickedAt, step.at) };
     notices = [...notices, ...out.notices];
