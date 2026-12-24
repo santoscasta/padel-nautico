@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { ChevronRight, Trophy } from 'lucide-react';
 import { running } from '@/lib/competitions/load';
-import { entryOf, tasksOf, type FixtureTask } from '@/lib/competitions/summary';
+import { entryOf, proposalTasks, tasksOf, type FixtureTask } from '@/lib/competitions/summary';
 import type { Deps } from '@/lib/service/deps';
 
 /** Una fila bajo el título de Partidos, solo si hay algo abierto o en juego. */
@@ -19,12 +19,14 @@ export async function CompetitionsRow({ deps }: { deps: Deps }) {
 }
 
 export async function fixtureTasksFor(deps: Deps, me: string): Promise<ReadonlyArray<FixtureTask>> {
-  const states = (await running(deps)).filter((s) => s.competition.status === 'en_juego' && s.pairs.some((p) => p.players.includes(me)));
+  const mine = (await running(deps)).filter((s) => s.pairs.some((p) => p.players.includes(me)));
+  const states = mine.filter((s) => s.competition.status === 'en_juego');
   const ids = states.flatMap((s) => s.fixtures.flatMap((f) => (f.status === 'con_fecha' && f.matchId ? [f.matchId] : [])));
-  return tasksOf(states, await deps.store.competitions.matches(ids), me);
+  const [matches, muted] = await Promise.all([deps.store.competitions.matches(ids), deps.store.social.mutes(me)]);
+  return [...proposalTasks(mine, deps.now(), me, muted), ...tasksOf(states, matches, me)];
 }
 
-/** «Pon fecha a tu cruce» y «Contesta a la fecha propuesta», para «Te toca a ti». */
+/** Propuestas de pareja, «Pon fecha a tu cruce» y «Contesta a la fecha propuesta», para «Te toca a ti». */
 export function FixtureTasks({ tasks }: { tasks: ReadonlyArray<FixtureTask> }) {
   return tasks.map((t) => (
     <div key={t.id} className="relative rounded-tarjeta bg-oro-suave p-4">

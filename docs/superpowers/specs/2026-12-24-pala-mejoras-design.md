@@ -220,7 +220,8 @@ Botón en la ficha, tras el resultado: «Repetir partido». En la pantalla de cr
 | Tres ausencias en 90 días | Administradores | Al llegar a 3 | No | No |
 | Te proponen como pareja | La otra persona | Al momento | Te proponen jugar en pareja: [competición]. | Sí |
 | Pareja aceptada, rechazada o retirada | Quien queda | Al momento | Hay novedades sobre tu pareja en [competición]. | Sí |
-| Cruces publicados, o rival nuevo | Las parejas | Al momento | Ya tienes rival en [competición]. Poned fecha antes del [día]. | Sí |
+| Cruces publicados, o rival nuevo | Las parejas | Al momento | Ya tienes rival en [competición]. Tenéis hasta el [día y mes] para jugarlo. | Sí |
+| Un administrador decide el cruce, da más días o se cierra solo | Los cuatro, salvo quien reciba a la vez «rival nuevo» o «ha terminado» | Al momento | Hay novedades sobre vuestro cruce de [competición]. | Sí |
 | Fecha propuesta | Los otros tres | Al momento | Te proponen fecha para [competición]: [partido]. | Sí |
 | Fecha descartada | Los otros tres | Al momento, U | Hay que buscar otra fecha para [competición]. | Sí |
 | Cruce sin fecha | Los cuatro | 5 días antes del límite, 10:00 | Falta poner fecha a tu cruce de [competición]. | Sí |
@@ -249,7 +250,7 @@ Los avisos nuevos en la campana usan el texto del móvil, con nombre e inicial c
 | Rondas | Con *n* parejas en el grupo: *n* − 1 si es par; *n* si es impar, y cada una descansa una vez | Octavos, cuartos, semifinales y final |
 | Ganador | Uno por grupo | Uno |
 
-Se usa el nivel del momento de generar los cruces. La posición por nivel no se enseña.
+Se usa el nivel del momento de generar los cruces. La posición por nivel no se enseña: hasta el sorteo, las parejas empatadas comparten puesto y van por orden de inscripción.
 
 ### 9.2 Crear e inscribirse
 - **Crea y dirige un administrador.** Datos: formato, nombre (3–40), tipo (Todos, Femenino, Masculino), nivel mínimo y máximo de cada jugador (por defecto, cualquiera), máximo de parejas (por defecto, 12 en liga y 8 en torneo), cierre de inscripción (23:59 del día elegido), lunes de comienzo (al menos 2 días después) y duración de cada ronda: **1 o 2 semanas**; por defecto, 2.
@@ -296,7 +297,7 @@ Ganar, **3 puntos**; empatar, 1; perder, 0. Quien no juega, 0. Con igualdad a pu
 - **Cuadro:** en móvil, una ronda cada vez, con selector y lista; desde 1024 px, columnas unidas por líneas `borde` de 2 px. Ganador en negrita y con «Pasa». Cruce futuro: «Por decidir».
 - **Mis partidos → Te toca a ti:** «Pon fecha a tu cruce» y «Contesta a la fecha propuesta». La ficha del partido lleva el nombre de la competición y la ronda.
 - **Administración → Torneos y liga:** «Crear competición», cruces por decidir, «Publicar cruces», «Dar 7 días más», «Retirar pareja» y «Cancelar competición». Si juega el cruce: «Juegas este cruce. Tiene que decidir otro administrador.»
-- **Errores:** «La inscripción se cerró el [día].», «Ya estás en otra pareja de esta competición.», «Esa persona ya está en otra pareja.», «Vuestro nivel tiene que estar entre 3,0 y 4,0.», «Este cruce ya tiene una fecha propuesta.», «Elige un día antes del [límite].», «Hacen falta al menos 4 parejas.»
+- **Errores:** «La inscripción se cerró el [día].», «Ya estás en otra pareja de esta competición.», «Esa persona ya está en otra pareja.», «Vuestro nivel tiene que estar entre 3,0 y 4,0.», «Este cruce ya tiene una fecha propuesta.», «Elige un día hasta el [límite].»; si quien no encaja es la otra persona, «Esa persona no puede jugar esta competición.», «Hacen falta al menos 4 parejas.»
 - **Quién ve qué:** los socios aprobados ven parejas, cruces, resultados y tabla. El día y la hora de un partido pendiente solo los ven los cuatro y los administradores; el resto lee «Con fecha».
 - Las rutas antiguas `/app/tournaments/*` llevan a `/app/competiciones`. Sus tablas antiguas no se tocan ni se reutilizan.
 

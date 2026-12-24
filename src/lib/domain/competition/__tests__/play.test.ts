@@ -60,7 +60,7 @@ describe('fechas', () => {
 
   it('valida con los textos del diseño', () => {
     expect(dateError(dated.state, id, actor, '2027-01-12')).toBe('Este cruce ya tiene una fecha propuesta.');
-    expect(dateError(s, id, actor, '2027-01-18')).toBe('Elige un día antes del domingo 17.');
+    expect(dateError(s, id, actor, '2027-01-18')).toBe('Elige un día hasta el domingo 17 de enero.');
     expect(dateError(s, id, 'nadie', '2027-01-12')).not.toBeNull();
     expect(dateError(s, id, actor, '2027-01-17')).toBeNull();
     expect(() => scheduleFixture(dated.state, id, date, actor, NOW)).toThrow('Este cruce ya tiene una fecha propuesta.');

@@ -100,12 +100,14 @@ export function standings(s: CompetitionState, group: number): ReadonlyArray<Row
     return x.map((v, i) => y[i] - v).find((d) => d !== 0) ?? 0;
   };
   const lot = (r: Row): number => (seed === null ? 0 : hash(`${seed}:${r.pairId}`));
-  const level = (r: Row): number => pairs.find((p) => p.id === r.pairId)?.seed ?? 0;
-  return [...rows]
-    .sort((a, b) => compare(a, b) || lot(a) - lot(b) || level(a) - level(b))
+  // Hasta el sorteo, las empatadas comparten puesto y van por inscripción: el orden por nivel no se enseña.
+  const enrolledAt = (r: Row): number => pairs.find((p) => p.id === r.pairId)?.acceptedAt ?? 0;
+  const sorted = [...rows].sort((a, b) =>
+    compare(a, b) || lot(a) - lot(b) || enrolledAt(a) - enrolledAt(b) || a.pairId.localeCompare(b.pairId));
+  return sorted
     .map((r, i) => ({
       ...r,
-      position: i + 1,
+      position: seed === null ? sorted.findIndex((o) => compare(o, r) === 0) + 1 : i + 1,
       byDraw: seed !== null && rows.some((o) => o.pairId !== r.pairId && compare(o, r) === 0),
     }));
 }

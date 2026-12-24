@@ -50,11 +50,13 @@ describe('inscripción por parejas', () => {
     const one = enrolled('liga', 1);
     const late = ctx(at('2027-01-09', '00:01'));
     const pair = (a: string, b: string) => ({ pairId: 'x', me: member(a), partner: member(b) });
-    expect(() => proposePair(one, pair('a2', 'b2'), late)).toThrow('La inscripción se cerró el viernes 8.');
+    expect(() => proposePair(one, pair('a2', 'b2'), late)).toThrow('La inscripción se cerró el viernes 8 de enero.');
     expect(() => proposePair(one, pair('a1', 'z'), BEFORE)).toThrow('Ya estás en otra pareja de esta competición.');
     expect(() => proposePair(one, pair('z', 'b1'), BEFORE)).toThrow('Esa persona ya está en otra pareja.');
     const ranged = create('liga', { range: { min: 30, max: 40 } });
     expect(() => proposePair(ranged, { pairId: 'x', me: member('a'), partner: member('b', 1600) }, BEFORE))
+      .toThrow('Esa persona no puede jugar esta competición.');
+    expect(() => proposePair(ranged, { pairId: 'x', me: member('a', 1600), partner: member('b') }, BEFORE))
       .toThrow('Vuestro nivel tiene que estar entre 3,0 y 4,0.');
     expect(() => proposePair(ranged, { pairId: 'x', me: { ...member('a'), elo: null }, partner }, BEFORE)).toThrow();
     expect(() => proposePair(create('liga', { kind: 'masculino' }), pair('a', 'b'), BEFORE)).toThrow();

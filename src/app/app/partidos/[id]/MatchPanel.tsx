@@ -53,6 +53,8 @@ export function MatchPanel({ detail: d, title, initialSeat, children }: Props) {
             {m.court && <span>{m.court}</span>}
           </p>
         </header>
+        {/* Quien tiene que contestar a una fecha ve primero la pregunta. */}
+        {d.mustAnswer && <MainAction detail={d} open={setSheet} />}
         <Pista
           big linkPlayers seats={m.seats} justJoined={d.justJoined}
           free={canPick ? (n) => ({
@@ -68,7 +70,7 @@ export function MatchPanel({ detail: d, title, initialSeat, children }: Props) {
       </div>
 
       <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-8">
-        <MainAction detail={d} open={setSheet} />
+        {!d.mustAnswer && <MainAction detail={d} open={setSheet} />}
         {d.fixture && d.isPlayer && d.status === 'por_resultado' && <NotPlayed matchId={m.id} />}
         {d.isPlayer && d.editable && <CourtBlock detail={d} open={setSheet} />}
         <MoreActions detail={d} open={setSheet} />

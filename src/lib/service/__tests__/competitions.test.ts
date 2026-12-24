@@ -5,6 +5,7 @@ import * as dates from '../fixtures';
 import * as matches from '../matches';
 import * as pairs from '../pairs';
 import * as seats from '../seats';
+import { proposalsFor } from '@/lib/competitions/view';
 import { Club } from './competition-helpers';
 
 let club: Club;
@@ -34,7 +35,7 @@ describe('inscripción', () => {
     await expect(pairs.joinByLink(club.deps, 'z', id, code)).rejects.toThrow('Este enlace ya no sirve.');
     const late = await link('z');
     club.at('2026-12-29', '00:00');
-    await expect(pairs.joinByLink(club.deps, 'w', id, late)).rejects.toThrow('La inscripción se cerró el lunes 28.');
+    await expect(pairs.joinByLink(club.deps, 'w', id, late)).rejects.toThrow('La inscripción se cerró el lunes 28 de diciembre.');
   });
 
   it('una persona suspendida no puede aceptar ni ser aceptada', async () => {
@@ -51,7 +52,19 @@ describe('inscripción', () => {
     await club.store.social.addCompanions('x', ['y']);
     await club.store.social.setMute('y', 'x', true);
     expect((await pairs.proposePair(club.deps, 'x', id, 'y')).pairs).toHaveLength(1);
+    const s = await club.state(id);
+    // Tampoco ve la propuesta, ni se entera de que se cancela.
+    expect(proposalsFor(s, new Map(), 'y', await club.store.social.mutes('y'))).toEqual([]);
+    await pairs.withdraw(club.deps, 'x', id, s.pairs[0].id);
     expect(await club.kinds('y')).toEqual([]);
+  });
+
+  it('si no puede jugar la otra persona, no dice por qué', async () => {
+    const id = await club.create('liga', { kind: 'femenino' });
+    await club.member('x', { gender: 'mujer' });
+    await club.member('y', { gender: 'hombre' });
+    await club.store.social.addCompanions('x', ['y']);
+    await expect(pairs.proposePair(club.deps, 'x', id, 'y')).rejects.toThrow('Esa persona no puede jugar esta competición.');
   });
 
   it('avisa del cierre una vez y se cancela sola a los 7 días', async () => {
@@ -135,7 +148,7 @@ describe('poner fecha', () => {
     const f = await club.firstOpen(id);
     const [me] = await club.players(id, f);
     const propose = (who: string, day: string) => dates.proposeDate(club.deps, who, id, f.id, { day, time: '19:30' });
-    await expect(propose(me, '2027-01-11')).rejects.toThrow('Elige un día antes del domingo 10.');
+    await expect(propose(me, '2027-01-11')).rejects.toThrow('Elige un día hasta el domingo 10 de enero.');
     await expect(propose('admin', '2027-01-06')).rejects.toThrow('Solo pueden hacerlo quienes juegan el cruce.');
     const m = await propose(me, '2027-01-06');
     await expect(propose(me, '2027-01-07')).rejects.toThrow('Este cruce ya tiene una fecha propuesta.');
@@ -198,6 +211,40 @@ describe('resultado', () => {
     await admin.decide(club.deps, 'admin', id, f.id, { type: 'gana', pairId: f.home ?? '' });
     expect(await club.fixture(id, f.id)).toMatchObject({ status: 'decidido', result: { winner: f.home, unplayed: true } });
     expect(await club.store.levelsOf(four[0], 9)).toEqual([]);
+  });
+});
+
+describe('«No se ha jugado» y el resultado, a la vez', () => {
+  it.each([0, 1])('solo vale una de las dos cosas, y partido y cruce coinciden (%i)', async (first) => {
+    const id = await club.playing('liga');
+    const f = await club.firstOpen(id);
+    const { match, four, teams } = await club.dated(id, f);
+    club.at('2027-01-06', '21:00');
+    const orders = [
+      () => dates.reportNotPlayed(club.deps, four[2], match.id),
+      () => matches.proposeResult(club.deps, four[0], match.id, teams, WIN),
+    ];
+    const done = await Promise.allSettled([orders[first](), orders[1 - first]()]);
+    expect(done.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    await matches.settleDue(club.deps);
+    const { status, reported } = await club.fixture(id, f.id);
+    expect([await club.status(match.id), status, reported])
+      .toEqual(status === 'por_decidir' ? ['cancelado', 'por_decidir', false] : ['propuesto', 'con_fecha', true]);
+  });
+
+  it('si la competición no se guarda, se repara y sigue decidiendo un administrador', async () => {
+    const id = await club.playing('liga');
+    const f = await club.firstOpen(id);
+    const { match, four } = await club.dated(id, f);
+    club.at('2027-01-06', '21:00');
+    await matches.settleDue(club.deps);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const save = vi.spyOn(club.store.competitions, 'save').mockRejectedValue(new Error('sin conexión'));
+    await dates.reportNotPlayed(club.deps, four[2], match.id);
+    save.mockRestore();
+    log.mockRestore();
+    await matches.settleDue(club.deps);
+    expect((await club.fixture(id, f.id)).status).toBe('por_decidir');
   });
 });
 

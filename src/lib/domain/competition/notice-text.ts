@@ -1,8 +1,8 @@
 /** De los avisos de la competición a lo que lee cada persona (§8). El texto del móvil no lleva nombres ni motivos. */
 import type { NoticeDraft } from '../match';
-import { dayShort, momentText } from '../time';
+import { dayLong, momentText } from '../time';
 import { pairById } from './base';
-import { pairText, whenText } from './names';
+import { groupName, pairText, whenText } from './names';
 import type { CompetitionState, Notice } from './types';
 
 type Text = Readonly<{ bell: string; push: string; href?: string; starts?: number }>;
@@ -32,6 +32,31 @@ function retiredText(s: CompetitionState, { by, pairId }: { by: string | null; p
     : `Un administrador ha retirado vuestra pareja de ${name}.`;
 }
 
+const ended = (text: string): string => (text.endsWith('.') ? text : `${text}.`);
+
+/** «Ganan Ana P. y Jaime L.», o grupo a grupo si hay varios. Vacío si no gana nadie. */
+export function winnersLine(s: CompetitionState, winners: ReadonlyArray<string | null>, nameOf: Wording['nameOf']): string {
+  return winners.flatMap((id, group) => {
+    if (!id) return [];
+    const names = ended(pairName(s, id, nameOf));
+    return [winners.length > 1 ? `${groupName(group)}: ganan ${names}` : `Ganan ${names}`];
+  }).join(' ');
+}
+
+function decidedText(s: CompetitionState, d: Extract<Notice, { kind: 'cruce_decidido' }>['data'], nameOf: Wording['nameOf']): Text {
+  const name = d.competition;
+  const push = `Hay novedades sobre vuestro cruce de ${name}.`;
+  switch (d.outcome) {
+    case 'mas_dias': return {
+      bell: `Tenéis 7 días más para vuestro cruce de ${name}: hasta el ${dayLong(d.deadline)}.`,
+      push: `Tenéis más días para vuestro cruce de ${name}.`,
+    };
+    case 'gana': return { bell: `Un administrador ha decidido vuestro cruce de ${name}. Ganan ${pairName(s, d.winner, nameOf)}, sin jugar.`, push };
+    case 'sin_jugar': return { bell: `Un administrador ha dejado sin jugar vuestro cruce de ${name}.`, push };
+    case 'plazo': return { bell: `Vuestro cruce de ${name} se ha cerrado sin jugarse. Míralo en Pala.`, push };
+  }
+}
+
 function textOf(s: CompetitionState, n: Notice, { nameOf, dateNote = '' }: Wording): Text {
   const name = n.data.competition;
   const news = `Hay novedades sobre tu pareja en ${name}.`;
@@ -49,11 +74,11 @@ function textOf(s: CompetitionState, n: Notice, { nameOf, dateNote = '' }: Wordi
         const pass = `Ya están los cruces de ${name}. Pasáis la primera ronda.`;
         return { bell: pass, push: pass };
       }
-      const by = `Poned fecha antes del ${dayShort(deadline)}.`;
+      const by = `Tenéis hasta el ${dayLong(deadline)} para jugarlo.`;
       return { bell: `Ya tienes rival en ${name}: ${rivalText(s, fixtureId, pairId, nameOf)} ${by}`, push: `Ya tienes rival en ${name}. ${by}` };
     }
     case 'rival_nuevo': {
-      const by = `Poned fecha antes del ${dayShort(n.data.deadline)}.`;
+      const by = `Tenéis hasta el ${dayLong(n.data.deadline)} para jugarlo.`;
       return { bell: `Ya tienes rival en ${name}: ${rivalText(s, n.data.fixtureId, n.data.pairId, nameOf)} ${by}`, push: `Ya tienes rival en ${name}. ${by}` };
     }
     case 'fecha_propuesta': {
@@ -70,16 +95,16 @@ function textOf(s: CompetitionState, n: Notice, { nameOf, dateNote = '' }: Wordi
       };
     case 'cruce_sin_fecha': {
       const text = `Falta poner fecha a tu cruce de ${name}.`;
-      return { bell: `${text} Termina el ${dayShort(n.data.deadline)}.`, push: text };
+      return { bell: `${text} Termina el ${dayLong(n.data.deadline)}.`, push: text };
     }
+    case 'cruce_decidido': return decidedText(s, n.data, nameOf);
     case 'por_decidir':
       return { bell: `Hay un cruce por decidir en ${name}. Decídelo antes del ${momentText(n.data.decideBy)}.`, push: `Hay algo por decidir en ${name}.`, href: ADMIN_HREF };
     case 'inscripcion_cerrada':
       return { bell: `La inscripción de ${name} se ha cerrado con ${n.data.pairs} parejas. Falta publicar los cruces.`, push: `Hay algo por decidir en ${name}.`, href: ADMIN_HREF };
     case 'competicion_terminada': {
-      const winners = n.data.winners.flatMap((id) => (id ? [pairName(s, id, nameOf)] : []));
       const end = `${name} ha terminado.`;
-      return { bell: winners.length > 0 ? `${end} Ganan ${winners.join('; ')}` : end, push: end };
+      return { bell: `${end} ${winnersLine(s, n.data.winners, nameOf)}`.trim(), push: end };
     }
     case 'competicion_cancelada':
       return { bell: `Se ha cancelado ${name}. Motivo: ${n.data.reason}`, push: `Se ha cancelado ${name}.` };

@@ -51,8 +51,9 @@ export function MoreActions({ detail: d, open }: Props) {
         <section aria-label="Más opciones" className="flex flex-col gap-3 border-t border-linea pt-6">
           {d.isOrganizer && d.court.state !== 'reservada' && d.step.do !== 'cambiar-hora' && link('Cambiar la hora', 'hora')}
           {d.isOrganizer && d.view.visibility === 'privado' && free && !d.fixture && link('Abrir a todos los socios', 'abrir')}
-          {d.isPlayer && link('Darme de baja', 'baja', true)}
-          {d.isOrganizer && link('Cancelar partido', 'cancelar', true)}
+          {/* En un cruce, para quien propuso la fecha las dos cosas son la misma. */}
+          {d.isPlayer && !(d.fixture && d.isOrganizer) && link('Darme de baja', 'baja', true)}
+          {d.isOrganizer && link(d.fixture ? 'Cancelar esta fecha' : 'Cancelar partido', 'cancelar', true)}
           {d.isAdmin && (
             <>
               <h2 className="mt-2 text-seccion">Como administrador</h2>

@@ -6,7 +6,7 @@ import { isId } from '@/lib/competitions/load';
 import { isClosed } from '@/lib/competitions/view';
 import { dateText } from '@/lib/domain/competition/names';
 import type { CompetitionState, Pair } from '@/lib/domain/competition/types';
-import { dayShort } from '@/lib/domain/time';
+import { dayLong } from '@/lib/domain/time';
 import { freshDeps } from '@/lib/queries';
 import { shortName } from '@/lib/service/deps';
 import { pairByCode } from '@/lib/service/pairs';
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: 'Jugar en pareja', referrer: 'no-refe
 
 function whyNot(s: CompetitionState, pair: Pair | null, me: string, now: number): string | null {
   if (s.competition.status === 'cancelada') return 'La competición se ha cancelado.';
-  if (s.competition.status !== 'inscripcion' || isClosed(s, now)) return `La inscripción se cerró el ${dayShort(s.competition.closesOn)}.`;
+  if (s.competition.status !== 'inscripcion' || isClosed(s, now)) return `La inscripción se cerró el ${dayLong(s.competition.closesOn)}.`;
   if (!pair) return 'Este enlace ya no sirve. Pide otro a tu pareja.';
   return pair.proposedBy === me ? 'Este enlace es para tu pareja. Envíaselo.' : null;
 }

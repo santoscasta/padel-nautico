@@ -74,12 +74,19 @@ function finish(s: CompetitionState): Step {
     ? s.competition.drawSeeds.map((seed, group) =>
       seed ?? (s.fixtures.some((f) => f.group === group && isOpen(f)) ? null : drawSeedFor(s, group)))
     : [];
-  const drawn = drawSeeds.some((seed, i) => seed !== s.competition.drawSeeds[i])
+  const seeded = drawSeeds.some((seed, i) => seed !== s.competition.drawSeeds[i])
     ? patchCompetition(s, { drawSeeds }) : s;
+  // Quien gana su grupo lo gana al cerrarse: retirarse después, con otros grupos en juego, no se lo quita.
+  const groupWinners = drawSeeds.map((seed, g) => {
+    if (seed === null) return null;
+    if (s.competition.drawSeeds[g] !== null) return s.competition.winners[g] ?? null;
+    return standings(seeded, g).find((r) => !r.retired)?.pairId ?? null;
+  });
+  const drawn = seeded === s ? s : patchCompetition(seeded, { winners: groupWinners });
   if (drawn.fixtures.some(isOpen)) return step(drawn);
   const last = Math.max(...drawn.fixtures.map((f) => f.round));
   const winners = format === 'liga'
-    ? drawSeeds.map((_, g) => standings(drawn, g).find((r) => !r.retired)?.pairId ?? null)
+    ? groupWinners
     : drawn.fixtures.filter((f) => f.round === last).map((f) => f.result?.winner ?? null);
   const state = patchCompetition(drawn, { status: 'terminada', winners });
   const enrolled = state.pairs.filter((p) => p.status === 'inscrita').map((p) => p.id);

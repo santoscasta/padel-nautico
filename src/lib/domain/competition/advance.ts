@@ -6,7 +6,7 @@ import { addDays, DAY_MS, HOUR, instant } from '../time';
 import {
   endOf, fixtureData, notice, patchCompetition, patchFixture, playersOf, step, chain,
 } from './base';
-import { toDecision } from './fixtures';
+import { tellDecision, toDecision } from './fixtures';
 import { resolve, settle } from './settle';
 import type { CompetitionState, Ctx, Fixture, Step } from './types';
 import { cancel } from './withdraw';
@@ -55,7 +55,8 @@ function reminderDue(s: CompetitionState, f: Fixture): ReadonlyArray<Due> {
 /** Sin decisión: en liga, 0 puntos; en torneo, pasa quien propuso fecha primero. */
 function autoDecision(s: CompetitionState, f: Fixture, at: number): Step {
   const winner = s.competition.format === 'torneo' ? f.firstProposer : null;
-  return chain(resolve(s, f, winner, at), (next) => settle(next, at));
+  const out = chain(resolve(s, f, winner, at), (next) => settle(next, at));
+  return tellDecision(out, f.id, { outcome: 'plazo', winner }, null);
 }
 
 function fixtureDue(s: CompetitionState, f: Fixture): ReadonlyArray<Due> {

@@ -33,7 +33,9 @@ function retire(s: CompetitionState, pair: Pair, by: string | null, ctx: Ctx): S
   const { status } = s.competition;
   const annulled = status === 'en_juego' && pair.status === 'inscrita' && annuls(s, pair.id);
   const state = patchPair(s, pair.id, { status: 'retirada', inviteCode: null, retiredAt: ctx.now, annulled });
-  const out = step(state, notice(state, 'pareja_retirada', pair.players, { pairId: pair.id, by }, by));
+  // Una propuesta sin aceptar no es pareja todavía: solo se entera quien la hizo.
+  const told = pair.status === 'propuesta' ? [pair.proposedBy] : pair.players;
+  const out = step(state, notice(state, 'pareja_retirada', told, { pairId: pair.id, by }, by));
   if (status === 'en_juego') return chain(out, (next) => settle(next, ctx.now));
   return pair.status === 'inscrita' ? chain(out, promote) : out;
 }

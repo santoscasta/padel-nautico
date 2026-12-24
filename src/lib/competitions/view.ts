@@ -10,7 +10,7 @@ import { TEXT_PLAYS } from '@/lib/domain/competition/fixtures';
 import type { Match } from '@/lib/domain/match';
 import { isPlayer } from '@/lib/domain/match';
 import { scoreText } from '@/lib/domain/score';
-import { dayShort } from '@/lib/domain/time';
+import { dayLong } from '@/lib/domain/time';
 import { shortName } from '@/lib/service/deps';
 import type { People } from '@/lib/view/match-view';
 
@@ -79,8 +79,8 @@ export function fixtureView(s: CompetitionState, f: Fixture, { people, viewer, m
   return {
     id: f.id, round: f.round, roundName: roundName(s, f.round), group: groupLabel(s, f.group),
     sides: [sideOf(s, f, f.home, people, viewer.id), sideOf(s, f, f.away, people, viewer.id)],
-    state: stateOf(f), done: !isOpen(f), bye: f.bye, future: f.status === 'futuro', deadline: dayShort(f.deadline), mine,
-    canPropose: mine && f.status === 'sin_fecha',
+    state: stateOf(f), done: !isOpen(f), bye: f.bye, future: f.status === 'futuro', deadline: dayLong(f.deadline), mine,
+    canPropose: mine && s.competition.status === 'en_juego' && f.status === 'sin_fecha',
     date: shows ? {
       matchId: f.matchId as string, when: whenText(f.matchAt as number),
       todo: mine && match?.status === 'programado' && !isPlayer(match, viewer.id) ? 'contestar' : 'ver',
@@ -145,10 +145,12 @@ export function myPair(s: CompetitionState, people: People, me: string): MyPair 
     : { id: own.id, status: 'enlace', text: 'Esperando a que alguien acepte tu enlace.', code: own.inviteCode };
 }
 
-/** Propuestas que quien mira puede aceptar. */
-export function proposalsFor(s: CompetitionState, people: People, me: string): ReadonlyArray<Readonly<{ pairId: string; by: string }>> {
+/** Propuestas que quien mira puede aceptar. Las de personas silenciadas no se enseñan. */
+export function proposalsFor(
+  s: CompetitionState, people: People, me: string, muted: ReadonlyArray<string> = [],
+): ReadonlyArray<Readonly<{ pairId: string; by: string }>> {
   if (s.competition.status !== 'inscripcion') return [];
-  return s.pairs.filter((p) => p.status === 'propuesta' && p.players[1] === me)
+  return s.pairs.filter((p) => p.status === 'propuesta' && p.players[1] === me && !muted.includes(p.proposedBy))
     .map((p) => ({ pairId: p.id, by: shortName(people.get(p.proposedBy)) }));
 }
 

@@ -1,7 +1,7 @@
 /** Inscripción por parejas: proponer, enlace, aceptar y rechazar. */
 import { formatTenths, inRange } from '../level';
 import { TEXT_NO_LEVEL, type Joiner, kindFits } from '../match';
-import { dayShort } from '../time';
+import { dayLong } from '../time';
 import { endOf, fail, need, notice, patchPair, step } from './base';
 import type { CompetitionState, Ctx, Pair, Step } from './types';
 
@@ -12,7 +12,7 @@ const TEXT_GONE = 'Esta propuesta ya no está disponible.';
 function open(s: CompetitionState, ctx: Ctx): void {
   const c = s.competition;
   need(c.status !== 'cancelada', 'La competición se ha cancelado.');
-  need(c.status === 'inscripcion' && ctx.now < endOf(c.closesOn), `La inscripción se cerró el ${dayShort(c.closesOn)}.`);
+  need(c.status === 'inscripcion' && ctx.now < endOf(c.closesOn), `La inscripción se cerró el ${dayLong(c.closesOn)}.`);
 }
 
 /** Inscrita, en reserva o con una propuesta hecha por esa persona. */
@@ -27,6 +27,12 @@ function fits(s: CompetitionState, who: Joiner): void {
   need(kindFits(kind, who.gender), `Es una competición ${kind === 'femenino' ? 'femenina' : 'masculina'}.`);
   need(inRange(who.elo as number, range),
     `Vuestro nivel tiene que estar entre ${formatTenths(range.min)} y ${formatTenths(range.max)}.`);
+}
+
+/** De la otra persona no se dice si es por nivel o por género. */
+function partnerFits(s: CompetitionState, who: Joiner): void {
+  const { range, kind } = s.competition;
+  need(who.elo !== null && kindFits(kind, who.gender) && inRange(who.elo, range), 'Esa persona no puede jugar esta competición.');
 }
 
 function newPair(id: string, by: string, partner: string | null, inviteCode: string | null, now: number): Pair {
@@ -51,7 +57,7 @@ export function proposePair(
   proposer(s, pairId, me, ctx);
   need(me.id !== partner.id, 'Elige a otra persona como pareja.');
   need(!committed(s, partner.id), TEXT_THEIRS);
-  fits(s, partner);
+  partnerFits(s, partner);
   const state = { ...s, pairs: [...s.pairs, newPair(pairId, me.id, partner.id, null, ctx.now)] };
   return step(state, notice(state, 'pareja_propuesta', [partner.id], { pairId, by: me.id }));
 }
@@ -71,7 +77,7 @@ function seal(s: CompetitionState, pair: Pair, me: Joiner, other: Joiner, ctx: C
   need(!committed(s, me.id), TEXT_MINE);
   need(!committed({ ...s, pairs: s.pairs.filter((p) => p.id !== pair.id) }, other.id), TEXT_THEIRS);
   fits(s, me);
-  fits(s, other);
+  partnerFits(s, other);
   const taken = s.pairs.filter((p) => p.status === 'inscrita').length;
   const reserve = taken >= s.competition.maxPairs;
   const members = [me.id, other.id];

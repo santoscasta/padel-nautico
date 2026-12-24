@@ -1,13 +1,13 @@
 /** Resúmenes de una línea: la lista, la fila de Partidos y lo pendiente de cada persona. */
-import { pairName } from '@/lib/domain/competition/notice-text';
+import { winnersLine } from '@/lib/domain/competition/notice-text';
 import { dateText, roundName, whenText } from '@/lib/domain/competition/names';
 import type { CompetitionState } from '@/lib/domain/competition/types';
 import { isPlayer, type Match } from '@/lib/domain/match';
 import { isInFixture } from '@/lib/domain/fixture-match';
-import { dayShort } from '@/lib/domain/time';
+import { dayLong } from '@/lib/domain/time';
 import { shortName } from '@/lib/service/deps';
 import type { People } from '@/lib/view/match-view';
-import { currentFixture, currentRound, isClosed, pairsWith } from './view';
+import { currentFixture, currentRound, isClosed, pairsWith, proposalsFor } from './view';
 
 export const FORMAT_TEXT = { liga: 'Liga', torneo: 'Torneo' } as const;
 export type Section = 'abierta' | 'en_juego' | 'terminada';
@@ -20,10 +20,8 @@ export function sectionOf(s: CompetitionState, now: number): Section {
   return status === 'en_juego' ? 'en_juego' : 'terminada';
 }
 
-export const winnersText = (s: CompetitionState, people: People): string => {
-  const names = s.competition.winners.flatMap((id) => (id ? [pairName(s, id, (m) => shortName(people.get(m)))] : []));
-  return names.length > 0 ? `Ganan ${names.join('; ')}` : 'Sin ganador.';
-};
+export const winnersText = (s: CompetitionState, people: People): string =>
+  winnersLine(s, s.competition.winners, (m) => shortName(people.get(m))) || 'Sin ganador.';
 
 /** «Inscripción hasta el 12 de marzo» */
 export function statusLine(s: CompetitionState, now: number, people: People = new Map()): string {
@@ -75,10 +73,18 @@ export function tasksOf(states: ReadonlyArray<CompetitionState>, matches: Readon
     });
     const f = currentFixture(s, me);
     return f?.status === 'sin_fecha'
-      ? [...answers, { id: f.id, href: `/app/competiciones/${id}`, text: 'Pon fecha a tu cruce', title: `${name} · hasta el ${dayShort(f.deadline)}` }]
+      ? [...answers, { id: f.id, href: `/app/competiciones/${id}`, text: 'Pon fecha a tu cruce', title: `${name} · hasta el ${dayLong(f.deadline)}` }]
       : answers;
   });
 }
+
+/** Propuestas de pareja sin contestar, mientras siga abierta la inscripción. */
+export const proposalTasks = (
+  states: ReadonlyArray<CompetitionState>, now: number, me: string, muted: ReadonlyArray<string>,
+): ReadonlyArray<FixtureTask> =>
+  states.filter((s) => !isClosed(s, now)).flatMap((s) => proposalsFor(s, new Map(), me, muted).map(({ pairId }) => ({
+    id: pairId, href: `/app/competiciones/${s.competition.id}`, text: 'Te proponen jugar en pareja', title: s.competition.name,
+  })));
 
 /** Cuántas cosas esperan a un administrador: cruces por decidir e inscripciones cerradas sin publicar. */
 export const pendingWork = (states: ReadonlyArray<CompetitionState>, now: number): number =>

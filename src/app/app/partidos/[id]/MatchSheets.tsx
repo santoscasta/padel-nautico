@@ -132,8 +132,11 @@ export function MatchSheets({ detail: d, sheet, seat, onSeat, onClose }: Props) 
         <p>{d.fixture ? 'Se cancela esta fecha para los cuatro y tendréis que buscar otra.' : 'Avisaremos a los demás y tu plaza quedará libre.'}</p>
         {d.court.holderIsMe && <p>La reserva está a tu nombre: habla con ellos o anúlala por teléfono hasta 8 horas antes.</p>}
       </Confirm>
-      <Confirm {...on('cancelar')} title="¿Cancelas el partido?" yes="Cancelar partido" no="No cancelar" danger action={() => act.cancelMatch(id)}>
-        <p>Avisaremos a los demás. No se puede deshacer.</p>
+      <Confirm
+        {...on('cancelar')} title={d.fixture ? '¿Cancelas esta fecha?' : '¿Cancelas el partido?'} yes={d.fixture ? 'Cancelar fecha' : 'Cancelar partido'}
+        no="No cancelar" danger action={() => act.cancelMatch(id)}
+      >
+        <p>{d.fixture ? 'Avisaremos a los demás y tendréis que buscar otra fecha.' : 'Avisaremos a los demás. No se puede deshacer.'}</p>
         {holderNote(d)}
       </Confirm>
       <Confirm

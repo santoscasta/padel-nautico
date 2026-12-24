@@ -100,6 +100,9 @@ export type Elos = Readonly<Record<string, number>>;
 type FixtureData = Readonly<{ fixtureId: string; round: number; deadline: Day }>;
 type DateData = FixtureData & Readonly<{ matchId: string; matchAt: number }>;
 
+/** Cómo se resolvió un cruce sin jugar: lo decide un administrador o se cierra solo al pasar el plazo. */
+export type DecisionOutcome = 'mas_dias' | 'gana' | 'sin_jugar' | 'plazo';
+
 export type NoticeData = {
   pareja_propuesta: { pairId: string; by: string };
   pareja_aceptada: { pairId: string; by: string; reserve: boolean };
@@ -112,6 +115,7 @@ export type NoticeData = {
   fecha_propuesta: DateData & Readonly<{ by: string }>;
   fecha_descartada: DateData & Readonly<{ by: string | null }>;
   cruce_sin_fecha: FixtureData;
+  cruce_decidido: FixtureData & Readonly<{ outcome: DecisionOutcome; winner: string | null }>;
   por_decidir: FixtureData & Readonly<{ decideBy: number }>;
   competicion_terminada: { winners: ReadonlyArray<string | null> };
   competicion_cancelada: { reason: string };

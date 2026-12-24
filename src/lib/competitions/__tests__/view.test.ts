@@ -5,7 +5,7 @@ import * as admin from '@/lib/service/competition-admin';
 import * as dates from '@/lib/service/fixtures';
 import { settleDue } from '@/lib/service/matches';
 import * as pairs from '@/lib/service/pairs';
-import { cardOf, entryOf, sectionOf, tasksOf } from '../summary';
+import { cardOf, entryOf, proposalTasks, sectionOf, tasksOf } from '../summary';
 import { currentFixture, decisionsOf, memberIds, myPair, proposalsFor, roundsOf, tablesOf } from '../view';
 
 let club: Club;
@@ -112,4 +112,26 @@ it('la fila de Partidos sale solo si hay algo abierto o en juego', async () => {
   const gone = await admin.cancelAll(club.deps, 'admin', id, 'No hay parejas.');
   expect([entryOf([gone], club.now), sectionOf(gone, club.now)]).toEqual([null, 'terminada']);
   expect(MONDAY > '2026-12-29').toBe(true);
+});
+
+it('una propuesta de pareja sale en «Te toca a ti» mientras se pueda aceptar', async () => {
+  const id = await club.create('liga');
+  for (const x of ['x', 'y']) await club.member(x);
+  await club.store.social.addCompanions('x', ['y']);
+  const s = await pairs.proposePair(club.deps, 'x', id, 'y');
+  expect(proposalTasks([s], club.now, 'y', [])).toEqual([
+    { id: s.pairs[0].id, href: `/app/competiciones/${id}`, text: 'Te proponen jugar en pareja', title: 'Copa de Pala' },
+  ]);
+  expect(proposalTasks([s], club.now, 'x', [])).toEqual([]);
+  expect(proposalTasks([s], club.now, 'y', ['x'])).toEqual([]);
+  club.at('2026-12-29', '00:00');
+  expect(proposalTasks([s], club.now, 'y', [])).toEqual([]);
+});
+
+it('en una competición cancelada ya no se ofrece poner fecha', async () => {
+  const id = await club.playing('liga');
+  const f = await club.firstOpen(id);
+  const [me] = await club.players(id, f);
+  const s = await admin.cancelAll(club.deps, 'admin', id, 'Obras.');
+  expect(roundsOf(s, await look(s, { id: me, isAdmin: false })).flatMap((r) => r.fixtures).some((x) => x.canPropose)).toBe(false);
 });

@@ -2,6 +2,7 @@
  * Lo que el partido de un cruce le cuenta a su competición. Se guardan por separado, así que esto se puede repetir
  * las veces que haga falta: con la competición ya al día no cambia nada.
  */
+import { REASON_NOT_PLAYED } from '../fixture-match';
 import type { FixtureRef, Match, Teams } from '../match';
 import { startOf } from '../time';
 import { need, pairById, step } from './base';
@@ -23,7 +24,9 @@ export function followMatch(s: CompetitionState, m: Match, by: string | null, ct
   const f = linkOf(s, m.id);
   if (!f) return step(s);
   switch (m.status) {
-    case 'cancelado': return cancelDate(s, m.id, by, ctx);
+    // «No se ha jugado» también cancela el partido, pero el cruce lo decide un administrador.
+    case 'cancelado': return m.reason === REASON_NOT_PLAYED && ctx.now >= startOf(m)
+      ? matchWithoutResult(s, m.id, ctx) : cancelDate(s, m.id, by, ctx);
     // La pareja «a» del partido es siempre «home»: `keepsPairs` no deja apuntarlo de otra forma.
     case 'cerrado': return closeFixture(s, m.id, m.final?.sets ?? [], ctx);
     case 'sin_resultado': return matchWithoutResult(s, m.id, ctx);

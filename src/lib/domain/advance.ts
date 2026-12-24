@@ -81,7 +81,8 @@ const change = (at: number, run: (ctx: Ctx) => Outcome): Step => ({ at, reminder
 
 function dayBeforeNotice(m: Match): ReadonlyArray<NoticeDraft> {
   if (!isFull(m) && m.fixture) {
-    return notify(m, playerIds(m), 'falta_gente', `Para mañana a las ${m.time} falta que conteste alguien de vuestro cruce.`, true);
+    const four = [...m.fixture.teams.a, ...m.fixture.teams.b];
+    return notify(m, four, 'falta_gente', `Para mañana a las ${m.time} falta que conteste alguien de vuestro cruce.`, true);
   }
   if (!isFull(m)) {
     const extra = m.court.state === 'reservada'

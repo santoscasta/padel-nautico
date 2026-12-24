@@ -6,7 +6,7 @@ import * as cmd from '@/lib/domain/commands';
 import { endFixtureMatch, isInFixture, REASON_NOT_PLAYED, seatToTake } from '@/lib/domain/fixture-match';
 import type { Match } from '@/lib/domain/match';
 import type { Clock, Day } from '@/lib/domain/time';
-import { catchUp, update } from './competitions';
+import { catchUp, contextOf, update } from './competitions';
 import { NotFoundError, TEXT_NO_MATCH, type Deps } from './deps';
 import { command, createMatch, joinMatch } from './matches';
 
@@ -54,9 +54,14 @@ export async function refuseDate(deps: Deps, actor: string, matchId: string): Pr
 export async function reportNotPlayed(deps: Deps, actor: string, matchId: string): Promise<void> {
   const { fixture } = await fixtureMatch(deps, actor, matchId);
   if (!fixture) return;
-  await update(deps, fixture.competitionId, (s, ctx) => {
-    // Si el cruce ya tiene otra fecha, este botón era de la anterior.
-    if (!linkOf(s, matchId)) throw new RuleError('Este partido ya no cuenta para el cruce.');
-    return notPlayed(s, fixture.fixtureId, actor, ctx);
-  }, { actor, reason: REASON_NOT_PLAYED });
+  const state = await catchUp(deps, fixture.competitionId);
+  // Si el cruce ya tiene otra fecha, este botón era de la anterior.
+  if (!linkOf(state, matchId)) throw new RuleError('Este partido ya no cuenta para el cruce.');
+  notPlayed(state, fixture.fixtureId, actor, await contextOf(deps));
+  // Primero el partido: si a la vez alguien apunta el resultado, solo vale una de las dos cosas. El cruce lo sigue.
+  await command(deps, matchId, actor, (m, ctx) => {
+    const out = endFixtureMatch(m, REASON_NOT_PLAYED, actor, ctx);
+    if (out.match === m) throw new RuleError('Ya hay un resultado apuntado.');
+    return out;
+  });
 }

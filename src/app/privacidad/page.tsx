@@ -44,7 +44,7 @@ export default function PrivacyPage() {
         <p>Una solicitud rechazada y no corregida se borra a los 90 días. Los avisos, también a los 90 días. La disponibilidad se borra 90 días después de apagarla; las invitaciones, 30 días después del partido; y las ausencias, a los 180 días. El resto, mientras tengas cuenta.</p>
       </Part>
       <Part title="Cómo borrarlo">
-        <p>En tu perfil, «Borrar mi cuenta» elimina tus datos y tu acceso. En los partidos ya jugados aparecerás como «Socio dado de baja».</p>
+        <p>En tu perfil, «Borrar mi cuenta» elimina tus datos y tu acceso. En los partidos, torneos y ligas ya jugados aparecerás como «Socio dado de baja».</p>
       </Part>
       <Part title="Dónde está">
         <p>La app y sus datos están en Railway, en servidores de Europa. Se entra con Google, y los correos se envían con Resend. Usamos solo las cookies necesarias para mantener tu sesión.</p>

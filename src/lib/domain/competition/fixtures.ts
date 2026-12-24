@@ -1,11 +1,11 @@
 /** Lo que le pasa a un cruce: fechas, resultado y decisiones. */
 import { winnerOf, type SetScore } from '../score';
-import { addDays, dayOf, dayShort, instant, MINUTE, type Clock, type Day } from '../time';
+import { addDays, dayLong, dayOf, instant, MINUTE, type Clock, type Day } from '../time';
 import {
   fail, fixtureById, fixtureData, need, notice, patchFixture, playersOf, sideOfMember, step, chain,
 } from './base';
 import { resolve, settle } from './settle';
-import type { CompetitionState, Ctx, Fixture, Step } from './types';
+import type { CompetitionState, Ctx, DecisionOutcome, Fixture, Step } from './types';
 
 const NOT_PLAYED_AFTER = 15 * MINUTE;
 export const DECIDE_MS = 7 * 24 * 60 * MINUTE;
@@ -22,7 +22,7 @@ export function dateError(s: CompetitionState, fixtureId: string, actor: string,
   if (!playersOf(s, f).includes(actor)) return TEXT_NOT_MINE;
   if (f.status === 'con_fecha') return TEXT_DATED;
   if (f.status !== 'sin_fecha') return 'Este cruce no admite fecha.';
-  return day > f.deadline ? `Elige un día antes del ${dayShort(f.deadline)}.` : null;
+  return day > f.deadline ? `Elige un día hasta el ${dayLong(f.deadline)}.` : null;
 }
 
 export function scheduleFixture(
@@ -129,6 +129,17 @@ function extend(s: CompetitionState, f: Fixture, ctx: Ctx): Step {
   return step(patchFixture(s, f.id, { ...reopened, deadline, extensions: f.extensions + 1 }));
 }
 
+/** Se lo cuenta a los cuatro, salvo a quien ya recibe con esto «Ya tienes rival» o «ha terminado». */
+export function tellDecision(
+  out: Step, fixtureId: string, news: Readonly<{ outcome: DecisionOutcome; winner: string | null }>, actor: string | null,
+): Step {
+  const f = fixtureById(out.state, fixtureId);
+  const told = out.notices.flatMap((n) => (n.kind === 'rival_nuevo' || n.kind === 'competicion_terminada' ? n.to : []));
+  const to = playersOf(out.state, f).filter((id) => !told.includes(id));
+  const notices = notice(out.state, 'cruce_decidido', to, { ...fixtureData(f), ...news }, actor);
+  return step(out.state, [...notices, ...out.notices], out.cancelMatches);
+}
+
 export function decideFixture(
   s: CompetitionState,
   fixtureId: string,
@@ -141,7 +152,7 @@ export function decideFixture(
   need(!playersOf(s, f).includes(actor), TEXT_PLAYS);
   if (decision.type === 'mas_dias') {
     need(['sin_fecha', 'con_fecha', 'por_decidir'].includes(f.status), 'Este cruce ya está decidido.');
-    return extend(s, f, ctx);
+    return tellDecision(extend(s, f, ctx), f.id, { outcome: 'mas_dias', winner: null }, actor);
   }
   need(f.status === 'por_decidir', 'Este cruce ya está decidido.');
   if (decision.type === 'sin_jugar' && s.competition.format === 'torneo') {
@@ -149,5 +160,6 @@ export function decideFixture(
   }
   const winner = decision.type === 'gana' ? decision.pairId : null;
   need(winner === null || winner === f.home || winner === f.away, 'Esa pareja no juega este cruce.');
-  return chain(resolve(s, f, winner, ctx.now), (next) => settle(next, ctx.now));
+  const out = chain(resolve(s, f, winner, ctx.now), (next) => settle(next, ctx.now));
+  return tellDecision(out, f.id, { outcome: decision.type, winner }, actor);
 }
