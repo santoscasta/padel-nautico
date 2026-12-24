@@ -1,9 +1,7 @@
 'use client';
-import { ExternalLink } from 'lucide-react';
 import { takeCharge } from '@/app/actions/matches';
 import { ErrorText } from '@/components/ui/Notice';
 import { useAct } from '@/components/ui/useAct';
-import { MEMBERS_AREA_URL } from '@/lib/club';
 import type { MatchDetail } from './detail';
 import type { SheetName } from './MatchSheets';
 
@@ -29,7 +27,8 @@ export function CourtBlock(props: Props) {
   const { detail: d, open } = props;
   const { run, pending, error } = useAct();
   const failed = d.court.state === 'no_conseguida';
-  // El botón principal ya puede ser «Apuntar la pista»: no se repite.
+  // El botón principal ya puede ser uno de estos dos: no se repite.
+  const showBook = d.step.do !== 'reservar-pista';
   const showNote = d.step.do !== 'apuntar-pista';
 
   return (
@@ -49,9 +48,7 @@ export function CourtBlock(props: Props) {
           {d.opens && <p>La reserva se abre el {d.opens}.</p>}
           {d.canBook && (
             <>
-              <a href={MEMBERS_AREA_URL} target="_blank" rel="noopener noreferrer" className="boton boton-secundario">
-                Reservar en el Área de Socios<ExternalLink aria-hidden="true" size={20} className="flex-none" /><span className="sr-only"> (se abre en otra pestaña)</span>
-              </a>
+              {showBook && <button className="boton boton-secundario" onClick={() => open('reservar')}>Reservar la pista</button>}
               <p className="text-menor text-tinta-suave">4 € por pista y turno, 6 € con luz, según las normas publicadas en 2023.</p>
               <div className="flex flex-wrap gap-3 *:flex-1">
                 {showNote && <button className="boton boton-secundario" onClick={() => open('pista')}>Apuntar la pista</button>}

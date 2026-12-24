@@ -23,6 +23,7 @@ function Step({ detail: d, open, run, pending }: Props & Pick<ReturnType<typeof 
 
   switch (step.do) {
     case 'unirse': return main('Unirme al partido', 'unirse');
+    case 'reservar-pista': return main('Reservar la pista', 'reservar');
     case 'apuntar-pista': return main('Apuntar la pista', 'pista');
     case 'cambiar-hora': return main('Cambiar la hora', 'hora');
     case 'compartir': return d.share && <WhatsappLink main text={d.share.text}>Compartir por WhatsApp</WhatsappLink>;

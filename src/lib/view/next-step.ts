@@ -4,7 +4,7 @@ import { awaiting, canBookCourt, canSeal, isFull, isPlayer, responders, resultOp
 import { bookingOpensAt, clockOf, momentText } from '@/lib/domain/time';
 
 export type NextStep =
-  | Readonly<{ do: 'unirse' | 'compartir' | 'apuntar-pista' | 'cambiar-hora' | 'resultado'; text?: string }>
+  | Readonly<{ do: 'unirse' | 'compartir' | 'reservar-pista' | 'apuntar-pista' | 'cambiar-hora' | 'resultado'; text?: string }>
   /** `accept` es falso si solo puede decir que no: las parejas han cambiado y no es un rival de verdad. */
   | Readonly<{ do: 'confirmar' | 'responder'; text: string; accept: boolean }>
   | Readonly<{ do: 'bloqueado' | 'nada'; text: string }>;
@@ -18,7 +18,9 @@ function scheduled(m: Match, me: string, now: number, block: string | null): Nex
   if (m.court.state === 'reservada') {
     return say('Todo listo. Llegad con tiempo: si el titular no aparece en 10 minutos, se anula la pista.');
   }
-  if (canBookCourt(m, now)) return { do: 'apuntar-pista' };
+  if (canBookCourt(m, now)) {
+    return { do: m.bookerId === me && m.court.state === 'sin_reservar' ? 'reservar-pista' : 'apuntar-pista' };
+  }
   return say(`Partido completo. La reserva se abre el ${momentText(bookingOpensAt(m.day))}.`);
 }
 

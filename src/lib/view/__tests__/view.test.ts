@@ -39,7 +39,8 @@ describe('nextStepFor', () => {
   it('dentro: compartir, esperar la reserva, apuntar pista o listo', () => {
     expect(step(match(['a']), 'a').do).toBe('compartir');
     expect(step(match(four), 'a')).toMatchObject({ do: 'nada', text: 'Partido completo. La reserva se abre el viernes 25 a las 00:00.' });
-    expect(step(match(four), 'a', friday).do).toBe('apuntar-pista');
+    expect(step(match(four), 'a', friday).do).toBe('reservar-pista');
+    expect(step(match(four), 'b', friday).do).toBe('apuntar-pista');
     expect(step(match(four, { court: reserved }), 'a', friday)).toMatchObject({ text: expect.stringContaining('Todo listo') });
   });
   it('sin pista conseguida, el organizador cambia la hora', () => {
