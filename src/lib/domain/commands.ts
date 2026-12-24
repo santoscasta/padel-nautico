@@ -4,9 +4,7 @@ import {
 } from './advance';
 import type { LevelRange } from './level';
 import {
-  awaiting, canBookCourt, COURTS, freeSeats, inTeam, isFull, isPlayer, partnerSeat, resultClosesAt, resultOpensAt, teamsFromSeats,
-  slotAt, TEXT_FULL,
-  type Match, type MatchKind, type NoticeDraft, type Outcome, type Proposal, type Seat, type Slot, type Teams,
+  awaiting, canBookCourt, canSeal, COURTS, freeSeats, inTeam, isFull, isPlayer, type Match, type MatchKind, type NoticeDraft, type Outcome, partnerSeat, type Proposal, resultClosesAt, resultOpensAt, type Seat, type Slot, slotAt, type Teams, TEXT_FULL,
 } from './match';
 import { scoreError, scoreText, type SetScore } from './score';
 import { bookingOpensAt, clockOf, MIN_LEAD_MINUTES, MINUTE, momentText, startOf, type Clock } from './time';
@@ -182,29 +180,24 @@ export function propose(m: Match, actor: string, teams: Teams, sets: ReadonlyArr
   const proposal = checkedProposal(m, actor, teams, sets, ctx.now);
   const match: Match = { ...m, status: 'propuesto', proposal };
   const wait = awaiting(match);
+  const by = momentText(wait?.until ?? 0);
   return only(match, (wait?.ids ?? []).flatMap((id) => notify(match, [id], 'confirmar',
-    `${ctx.person(actor).name} ha apuntado ${scoreFor(proposal, id)}. Confírmalo antes del ${momentText(wait?.until ?? 0)}.`, true)));
+    `${ctx.person(actor).name} ha apuntado ${scoreFor(proposal, id)}${canSeal(match, id)
+      ? `. Confírmalo antes del ${by}.` : ` con otras parejas. Si no es correcto, dilo antes del ${by}.`}`, true)));
 }
 
 function answering(m: Match, actor: string): void {
   need(awaiting(m)?.ids.includes(actor) ?? false, 'Ahora no te toca responder a este resultado.');
 }
 
-/**
- * Quien propone elige las parejas, así que solo cierra el resultado un rival de verdad: según esas parejas
- * y según las plazas. Si no, dos compañeros podrían ponerse de acuerdo contra los otros dos.
- */
-function sealing(m: Match, version: Proposal, actor: string): void {
-  const seats = teamsFromSeats(m);
-  const together = (t: Teams) => inTeam(t.a, version.by) === inTeam(t.a, actor);
-  need(!together(version.teams) && !(seats && together(seats)),
-    'Las parejas han cambiado. Tiene que confirmarlo la otra persona que jugó contra quien lo apuntó.');
+function sealing(m: Match, actor: string): void {
+  need(canSeal(m, actor), 'Las parejas han cambiado. Tiene que confirmarlo la otra persona que jugó contra quien lo apuntó.');
 }
 
 export function confirm(m: Match, actor: string, ctx: Ctx): Outcome {
   need(m.status === 'propuesto', 'Este resultado ya tiene respuesta.');
   answering(m, actor);
-  sealing(m, m.proposal as Proposal, actor);
+  sealing(m, actor);
   return closeWith(m, m.proposal as Proposal, ctx);
 }
 
@@ -214,14 +207,16 @@ export function counterPropose(m: Match, actor: string, teams: Teams, sets: Read
   const counter = checkedProposal(m, actor, teams, sets, ctx.now);
   const match: Match = { ...m, status: 'discutido', counter };
   const wait = awaiting(match);
+  const by = momentText(wait?.until ?? 0);
   return only(match, (wait?.ids ?? []).flatMap((id) => notify(match, [id], 'discutido',
-    `La otra pareja apunta otro resultado: ${scoreFor(counter, id)}. Acéptalo o recházalo antes del ${momentText(wait?.until ?? 0)}.`, true)));
+    `La otra pareja apunta otro resultado: ${scoreFor(counter, id)}. ${canSeal(match, id)
+      ? `Acéptalo o recházalo antes del ${by}.` : `Las parejas han cambiado. Si no estás de acuerdo, dilo antes del ${by}.`}`, true)));
 }
 
 export function acceptCounter(m: Match, actor: string, ctx: Ctx): Outcome {
   need(m.status === 'discutido', 'Este resultado ya tiene respuesta.');
   answering(m, actor);
-  sealing(m, m.counter as Proposal, actor);
+  sealing(m, actor);
   return closeWith(m, m.counter as Proposal, ctx);
 }
 

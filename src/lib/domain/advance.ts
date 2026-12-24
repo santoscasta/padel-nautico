@@ -6,10 +6,11 @@ import { formatLevelFine } from './level';
 import {
   awaiting, isFull, RESPONSE_MS, RESULT_WINDOW_MS, REVIEW_MS,
   type Match, type NoticeDraft, type Outcome, type Proposal,
+  responders,
 } from './match';
 import { rate, type LevelChange } from './rating';
 import { scoreText, winnerOf } from './score';
-import { addDays, bookingOpensAt, dayShort, HOUR, instant, MINUTE, momentText, startOf } from './time';
+import { addDays, BOOKING_REMINDER_MS, bookingOpensAt, dayShort, HOUR, instant, MINUTE, momentText, startOf } from './time';
 
 export type Person = Readonly<{ id: string; name: string; elo: number; rated: number }>;
 export type Ctx = Readonly<{
@@ -113,7 +114,7 @@ function steps(m: Match): ReadonlyArray<Step> {
     case 'programado':
       return [
         ...(m.court.state !== 'reservada'
-          ? [reminder(bookingOpensAt(m.day) - 4 * HOUR, () => notify(m, [m.bookerId], 'reserva',
+          ? [reminder(bookingOpensAt(m.day) - BOOKING_REMINDER_MS, () => notify(m, [m.bookerId], 'reserva',
               `Esta noche a las 00:00 se abre la reserva para el ${when(m)}. Te toca reservar la pista.`, true), m)]
           : []),
         reminder(instant(addDays(m.day, -1), '20:00'), () => dayBeforeNotice(m), m),
@@ -129,7 +130,7 @@ function steps(m: Match): ReadonlyArray<Step> {
       const wait = awaiting(m);
       if (!wait) return [];
       return [
-        reminder(wait.until - RESPONSE_MS / 2, () => notify(m, wait.ids, 'responder',
+        reminder(wait.until - RESPONSE_MS / 2, () => notify(m, responders(m), 'responder',
           `Responde al resultado del ${when(m)} antes del ${momentText(wait.until)}.`, true), m, LONG_GRACE),
         change(wait.until, (ctx) => m.status === 'propuesto' && m.proposal
           ? closeWith(m, m.proposal, ctx)

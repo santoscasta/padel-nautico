@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ChevronLeft } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { awaiting, isPlayer, resultClosesAt, resultOpensAt, SEATS, slotAt, teamsFromSeats, type Match } from '@/lib/domain/match';
 import { clockOf, dayShort, momentText } from '@/lib/domain/time';
@@ -33,6 +34,7 @@ export default async function ResultPage({ params }: PageProps<'/app/partidos/[i
   const counter = match.status === 'propuesto';
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-6">
+      <Link href={`/app/partidos/${id}`} className="enlace -mb-3 inline-flex min-h-12 items-center gap-1 self-start"><ChevronLeft aria-hidden="true" size={20} />Partido</Link>
       <h1 className="text-pagina">{counter ? '¿Cuál fue el resultado?' : `Resultado del ${dayShort(match.day)}`}</h1>
       {reason || !teams ? (
         <>

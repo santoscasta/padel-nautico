@@ -1,6 +1,7 @@
 'use client';
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent } from 'react';
 import Link from 'next/link';
+import { useShowCurrent } from '@/components/ui/useShowCurrent';
 import { dateNumber, dayLong, weekdayOf } from '@/lib/domain/time';
 
 export type DayTile = Readonly<{ day: string; count: number; href: string }>;
@@ -18,11 +19,7 @@ export function DayFace({ day, today, count }: { day: string; today: boolean; co
 /** Tira de días en móvil, columna en escritorio. Se recorre con las flechas. */
 export function DayNav({ days, selected }: { days: ReadonlyArray<DayTile>; selected: string }) {
   const nav = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const strip = nav.current;
-    const current = strip?.querySelector<HTMLElement>('[aria-current]');
-    if (strip && current) strip.scrollLeft = current.offsetLeft - strip.offsetLeft - 64;
-  }, [selected]);
+  useShowCurrent(nav, selected);
 
   const move = (e: KeyboardEvent) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];

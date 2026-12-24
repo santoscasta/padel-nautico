@@ -84,6 +84,25 @@ export function awaiting(m: Match): Readonly<{ ids: readonly [string, string]; u
   return null;
 }
 
+/**
+ * Quien propone elige las parejas, así que solo cierra el resultado un rival de verdad: según esas parejas
+ * y según las plazas. Si no, dos compañeros podrían ponerse de acuerdo contra los otros dos.
+ */
+export function canSeal(m: Match, id: string): boolean {
+  const version = m.status === 'discutido' ? m.counter : m.proposal;
+  if (!version || !awaiting(m)?.ids.includes(id)) return false;
+  const seats = teamsFromSeats(m);
+  const together = (t: Teams) => inTeam(t.a, version.by) === inTeam(t.a, id);
+  return !together(version.teams) && !(seats && together(seats));
+}
+
+/** A quién le toca responder de verdad. Si nadie puede aceptar, a los dos: solo queda no estar de acuerdo. */
+export function responders(m: Match): ReadonlyArray<string> {
+  const ids = awaiting(m)?.ids ?? [];
+  const sealers = ids.filter((id) => canSeal(m, id));
+  return sealers.length > 0 ? sealers : ids;
+}
+
 export const canBookCourt = (m: Match, now: number): boolean =>
   m.status === 'programado' && now >= bookingOpensAt(m.day) && now < startOf(m);
 

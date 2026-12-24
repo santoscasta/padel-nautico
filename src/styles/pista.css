@@ -20,12 +20,15 @@
 .pista-lado::after { top: 50%; right: 0; left: calc(var(--hueco) + var(--cara) / 2); height: 2px; margin-top: -1px; }
 
 .plaza {
-  display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 48px; padding: 6px 8px 6px var(--hueco);
+  display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 4px 8px; min-width: 0; min-height: 48px; padding: 6px 8px 6px var(--hueco);
   text-align: left; font-size: var(--text-menor); line-height: 1.2;
 }
-.plaza-texto { min-width: 0; flex: 1; }
-.plaza-nombre { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.pista-grande .plaza-nombre { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+/* Si no caben cuatro letras al lado del avatar, el nombre baja debajo y la pista crece. */
+.plaza-texto { min-width: 0; flex: 1 1 4em; }
+.plaza-nombre { display: block; overflow-wrap: break-word; font-weight: 600; }
+/* Tapa la línea de la pista cuando el texto cae encima. */
+.plaza-texto > span { display: block; width: fit-content; max-width: 100%; background: var(--color-cesped); }
+.plaza-elegida .plaza-texto > span { background: none; }
 .plaza-cara {
   display: grid; place-items: center; flex: none; width: var(--cara); height: var(--cara); overflow: hidden; border-radius: 50%;
   box-shadow: 0 0 0 2px var(--color-blanco); background: var(--color-cielo-suave); color: var(--color-tinta);

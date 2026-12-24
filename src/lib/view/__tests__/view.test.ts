@@ -54,7 +54,7 @@ describe('nextStepFor', () => {
     expect(step(wait, 'a', played).do).toBe('resultado');
     const proposal = { by: 'a', at: played, teams: TEAMS, sets: WIN };
     const proposed = match(four, { status: 'propuesto', proposal });
-    expect(step(proposed, 'c', played)).toEqual({ do: 'confirmar', text: 'Si nadie responde antes del lunes 28 a las 21:10, se dará por confirmado.' });
+    expect(step(proposed, 'c', played)).toEqual({ do: 'confirmar', accept: true, text: 'Si nadie responde antes del lunes 28 a las 21:10, se dará por confirmado.' });
     expect(step(proposed, 'b', played).do).toBe('nada');
     expect(step({ ...proposed, status: 'discutido', counter: { ...proposal, by: 'c' } }, 'b', played).do).toBe('responder');
   });

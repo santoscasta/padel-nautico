@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Plain } from '@/components/shell/Plain';
+import { Back } from '@/components/ui/Back';
 import { Banner } from '@/components/ui/Notice';
 
 export const metadata: Metadata = { title: 'Privacidad' };
@@ -13,6 +14,7 @@ export default function PrivacyPage() {
   const contact = process.env.PRIVACY_CONTACT;
   return (
     <Plain>
+      <Back href="/" />
       <h1 className="text-pagina">Privacidad</h1>
       <p>Pala es una iniciativa de socios para organizar partidos de pádel. Esto es lo que guarda y quién lo ve.</p>
       {!contact && <Banner tone="aviso">Texto provisional. Falta indicar quién es el responsable de los datos antes de abrir la app a los socios.</Banner>}

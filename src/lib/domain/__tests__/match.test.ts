@@ -5,6 +5,7 @@ import { joinBlock, statusTag, type Joiner, type Match } from '../match';
 import { eloOf } from '../level';
 import { DAY_MS, HOUR, MINUTE, startOf } from '../time';
 import { at, ctx, FOUR, match, person, SATURDAY, TEAMS, WIN } from './helpers';
+import { isMyTurn, nextStepFor } from '@/lib/view/next-step';
 
 const THU = '2026-12-24';
 const FRI = '2026-12-25';
@@ -158,6 +159,20 @@ describe('resultado', () => {
     const out = c.propose(played, 'a', TEAMS, WIN, ctx(start + 2 * HOUR));
     expect(out.notices.map((n) => n.to)).toEqual(['c', 'd']);
     expect(out.notices[0].text).toBe('A. ha apuntado 4-6, 3-6. Confírmalo antes del lunes 28 a las 21:30.');
+  });
+
+  it('con las parejas cambiadas, no pide confirmar a quien era su pareja según las plazas', () => {
+    const swapped = { a: ['a', 'c'], b: ['b', 'd'] } as const;
+    const out = c.propose(played, 'a', swapped, WIN, ctx(start + 2 * HOUR));
+    const text = (id: string) => out.notices.find((n) => n.to === id)?.text;
+    expect(text('b')).toMatch(/con otras parejas\. Si no es correcto, dilo/);
+    expect(text('d')).toMatch(/Confírmalo/);
+    const now = start + 3 * HOUR;
+    expect(nextStepFor(out.match, 'b', now, null)).toMatchObject({ do: 'confirmar', accept: false });
+    expect(nextStepFor(out.match, 'd', now, null)).toMatchObject({ do: 'confirmar', accept: true });
+    expect([isMyTurn(out.match, 'b', now), isMyTurn(out.match, 'd', now)]).toEqual([false, true]);
+    expect(advance(out.match, ctx(start + 27 * HOUR))?.notices.map((n) => n.to)).toEqual(['d']);
+    expect(c.counterPropose(out.match, 'b', TEAMS, WIN, ctx(now)).match.status).toBe('discutido');
   });
 
   it('confirma un rival, no la propia pareja', () => {

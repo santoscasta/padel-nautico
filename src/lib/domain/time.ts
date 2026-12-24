@@ -64,6 +64,8 @@ export function isDay(value: string): boolean {
 export const startOf = (m: { day: Day; time: Clock }): number => instant(m.day, m.time);
 
 /** La reserva del club se abre a las 00:00 del día anterior. */
+/** Cuánto antes de abrirse la reserva se avisa a quien le toca. */
+export const BOOKING_REMINDER_MS = 4 * HOUR;
 export const bookingOpensAt = (day: Day): number => instant(addDays(day, -1), '00:00');
 
 export function plusMinutes(clock: Clock, minutes: number): Clock {

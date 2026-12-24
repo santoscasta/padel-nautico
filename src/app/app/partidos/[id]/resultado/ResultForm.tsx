@@ -24,9 +24,12 @@ function withoutEmptyEnd(sets: ReadonlyArray<SetScore>): ReadonlyArray<SetScore>
   return last < 0 ? sets.slice(0, 1) : sets.slice(0, last + 1);
 }
 
-function Games({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+function Games({ set, who, value, onChange }: { set: number; who: string; value: number; onChange: (n: number) => void }) {
   const step = 'grid size-12 flex-none place-items-center rounded-campo border-[1.5px] border-borde bg-blanco hover:bg-niebla disabled:border-linea disabled:text-tinta-suave';
+  const label = `set ${set}, ${who}`;
   return (
+    <div className="flex max-w-full flex-[1_1_9.5rem] flex-col items-center gap-2">
+    <span className="text-center text-menor text-tinta-suave" aria-hidden="true">{who}</span>
     <div className="flex items-center gap-1.5">
       <button type="button" className={step} onClick={() => onChange(clean(value - 1))} disabled={value === 0} aria-label={`Quitar un juego, ${label}`}><Minus aria-hidden="true" size={20} /></button>
       <input
@@ -34,6 +37,7 @@ function Games({ label, value, onChange }: { label: string; value: number; onCha
         value={value} onFocus={(e) => e.target.select()} onChange={(e) => onChange(clean(Number(e.target.value.slice(-1))))}
       />
       <button type="button" className={step} onClick={() => onChange(clean(value + 1))} disabled={value === MAX_GAMES} aria-label={`Sumar un juego, ${label}`}><Plus aria-hidden="true" size={20} /></button>
+    </div>
     </div>
   );
 }
@@ -102,9 +106,9 @@ export function ResultForm({ matchId, me, teams: firstTeams, sets: firstSets, co
             <p className="mb-2 flex flex-wrap justify-between gap-2 px-1 font-semibold" aria-hidden="true">
               Set {i + 1}{played(s) && !isFinishedSet(s) && i === sets.length - 1 && <span className="text-tinta-suave">Sin terminar</span>}
             </p>
-            <div className="flex flex-wrap items-center justify-around gap-y-3">
-              <Games label={`set ${i + 1}, ${pair('a')}`} value={s.a} onChange={(n) => change(i, 'a', n)} />
-              <Games label={`set ${i + 1}, ${pair('b')}`} value={s.b} onChange={(n) => change(i, 'b', n)} />
+            <div className="flex flex-wrap items-end justify-around gap-y-5">
+              <Games set={i + 1} who={pair('a')} value={s.a} onChange={(n) => change(i, 'a', n)} />
+              <Games set={i + 1} who={pair('b')} value={s.b} onChange={(n) => change(i, 'b', n)} />
             </div>
           </fieldset>
         ))}

@@ -71,7 +71,7 @@ export default async function MatchesPage({ searchParams }: PageProps<'/app'>) {
   const createHref = `/app/partidos/nuevo?dia=${day}`;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[208px_minmax(0,640px)_minmax(0,304px)] lg:gap-8">
+    <div className="grid gap-6 lg:grid-rows-[auto_1fr] lg:grid-cols-[208px_minmax(0,640px)_minmax(0,304px)] lg:gap-8">
       <div className="flex flex-col gap-4 lg:col-start-2 lg:row-start-1">
         {me.elo === null && (
           <Banner tone="aviso">

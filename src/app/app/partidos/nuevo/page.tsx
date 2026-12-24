@@ -2,13 +2,22 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Empty } from '@/components/ui/Notice';
 import { hasLead } from '@/lib/domain/commands';
-import { addDays, bookingOpensAt, dayOf, MAX_DAYS_AHEAD, momentText } from '@/lib/domain/time';
+import { addDays, BOOKING_REMINDER_MS, bookingOpensAt, dayOf, MAX_DAYS_AHEAD, momentText, type Day } from '@/lib/domain/time';
 import { freshDeps } from '@/lib/queries';
 import { requireActive } from '@/lib/session';
 import { seatView } from '@/lib/view/match-view';
 import { CreateForm, type DayChoice } from './CreateForm';
 
 export const metadata: Metadata = { title: 'Crear partido' };
+
+function opensText(day: Day, now: number): string | null {
+  const opens = bookingOpensAt(day);
+  if (now >= opens) return null;
+  // El recordatorio sale a las 20:00: si ya ha pasado, no se promete.
+  return now < opens - BOOKING_REMINDER_MS
+    ? `La reserva se abre el ${momentText(opens)}. Te lo recordaremos.`
+    : 'La reserva se abre esta noche a las 00:00.';
+}
 
 export default async function NewMatchPage({ searchParams }: PageProps<'/app/partidos/nuevo'>) {
   const { member: me } = await requireActive();
@@ -24,7 +33,7 @@ export default async function NewMatchPage({ searchParams }: PageProps<'/app/par
       day,
       busy: mine.some((m) => m.day === day),
       hours: hours.filter((h) => hasLead(day, h, now)).map((time) => ({ time, courts: taken[time] ?? [] })),
-      opens: now >= bookingOpensAt(day) ? null : momentText(bookingOpensAt(day)),
+      opens: opensText(day, now),
     };
   }));
 

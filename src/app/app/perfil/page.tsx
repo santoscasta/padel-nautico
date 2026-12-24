@@ -31,7 +31,7 @@ function LevelCard({ me, elo }: { me: Member; elo: number }) {
   return (
     <section className="tarjeta flex flex-col gap-4 p-5" aria-labelledby="nivel">
       <h2 id="nivel" className="text-seccion">Nivel {band.name.toLowerCase()}</h2>
-      <p className="cifras text-nivel text-cesped"><span aria-hidden="true">{isProvisional(me.rated) && '≈'}</span>{formatLevelFine(elo)}</p>
+      <p className="cifras whitespace-nowrap text-nivel text-cesped"><span aria-hidden="true">{isProvisional(me.rated) && '≈'}</span>{formatLevelFine(elo)}</p>
       <Calado elo={elo} rated={me.rated} />
       <p>{band.text}</p>
       <p className="font-semibold">{reliability(me.rated)}</p>
@@ -73,7 +73,7 @@ export default async function ProfilePage() {
   return (
     <div className="mx-auto grid max-w-xl items-start gap-6 lg:max-w-none lg:grid-cols-2 lg:gap-10">
       <div className="flex min-w-0 flex-col gap-6">
-        <header className="flex items-center gap-4">
+        <header className="flex flex-wrap items-center gap-4">
           <span className="cara [--cara:64px]"><Face face={faceOf(me)} /></span>
           <h1 className="min-w-0 break-words text-pagina">{fullName(me)}</h1>
         </header>

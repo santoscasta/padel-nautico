@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { AdminTabs } from '@/components/admin/AdminTabs';
 import { MemberSearch } from '@/components/admin/MemberSearch';
 import { HoursForm } from '@/components/admin/HoursForm';
 import { RequestCard } from '@/components/admin/RequestCard';
 import { ReviewActions } from '@/components/admin/ReviewActions';
 import { ScoreCard } from '@/components/match/ScoreCard';
-import { Count } from '@/components/shell/Nav';
 import { Empty } from '@/components/ui/Notice';
 import { isPlayer } from '@/lib/domain/match';
 import { capital, clockOf, dayOf, dayShort } from '@/lib/domain/time';
@@ -60,16 +60,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/app/admin'
     <div className="flex flex-col gap-6">
       <h1 className="text-pagina">Administración</h1>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-10">
-        <nav aria-label="Secciones de administración" className="dias lg:flex-col lg:self-start lg:overflow-visible">
-          {(Object.keys(SECTIONS) as Section[]).map((s) => (
-            <Link
-              key={s} href={`/app/admin?seccion=${s}`} aria-current={s === section ? 'page' : undefined}
-              className={`flex min-h-12 flex-none items-center gap-2 rounded-campo px-4 font-semibold ${s === section ? 'bg-tinta text-blanco' : 'bg-blanco hover:bg-cielo-suave'}`}
-            >
-              {SECTIONS[s]}{(counts[s] ?? 0) > 0 && <Count n={counts[s] ?? 0} label="pendientes" />}
-            </Link>
-          ))}
-        </nav>
+        <AdminTabs selected={section} tabs={(Object.keys(SECTIONS) as Section[]).map((id) => ({ id, name: SECTIONS[id], count: counts[id] ?? 0 }))} />
         <section aria-labelledby="seccion" className="flex min-w-0 max-w-3xl flex-col gap-5">
           <h2 id="seccion" className="text-seccion">{SECTIONS[section]}</h2>
           {section === 'solicitudes' && <Requests store={store} requests={pending.requests} />}

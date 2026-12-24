@@ -7,6 +7,9 @@ import { cn } from '@/lib/utils/cn';
 
 type Item = Readonly<{ id: string; text: string; href: string; read: boolean; date: string }>;
 
+/** El tanteo de un set («6-4») no se parte entre dos líneas. */
+const unbroken = (text: string) => text.split(/(\d-\d,?)/).map((part, i) => (i % 2 ? <span key={i} className="whitespace-nowrap">{part}</span> : part));
+
 export function NoticeList({ items }: { items: ReadonlyArray<Item> }) {
   const { run, pending, error } = useAct();
   return (
@@ -26,7 +29,7 @@ export function NoticeList({ items }: { items: ReadonlyArray<Item> }) {
             >
               <span className={cn('mt-2 size-2.5 flex-none rounded-full', n.read ? 'bg-transparent' : 'bg-rio')} aria-hidden="true" />
               <span className="min-w-0">
-                <span className={cn('block break-words', !n.read && 'font-semibold')}>{!n.read && <span className="sr-only">Sin leer: </span>}{n.text}</span>
+                <span className={cn('block break-words', !n.read && 'font-semibold')}>{!n.read && <span className="sr-only">Sin leer: </span>}{unbroken(n.text)}</span>
                 <span className="mt-1 block text-menor text-tinta-suave">{n.date}</span>
               </span>
             </Link>

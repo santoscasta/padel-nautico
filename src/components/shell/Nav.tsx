@@ -22,7 +22,7 @@ export function BottomNav() {
             <li key={href}>
               <Link
                 href={href} aria-current={active ? 'page' : undefined}
-                className={cn('flex min-h-16 flex-col items-center justify-center gap-0.5 border-t-3 px-0.5 text-center text-[length:min(var(--text-etiqueta),4.6vw)] font-semibold',
+                className={cn('flex min-h-16 flex-col items-center justify-center gap-0.5 border-t-3 px-0.5 text-center text-[length:min(var(--text-etiqueta),4.6vw)] leading-tight font-semibold',
                   active ? 'border-cesped text-cesped' : 'border-transparent text-tinta-suave hover:text-tinta')}
               >
                 <Icon aria-hidden="true" size={24} />{text}

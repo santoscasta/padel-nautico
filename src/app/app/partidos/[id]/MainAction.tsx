@@ -40,9 +40,11 @@ function Step({ detail: d, open, run, pending }: Props & Pick<ReturnType<typeof 
       return (
         <div className="flex flex-col gap-3">
           <p>{step.text}</p>
-          <button className="boton boton-principal" disabled={pending} onClick={() => run(() => answerResult(view.id, first ? 'confirmar' : 'aceptar'))}>
-            {pending ? 'Guardando…' : first ? 'Confirmar resultado' : 'Aceptar su versión'}
-          </button>
+          {step.accept && (
+            <button className="boton boton-principal" disabled={pending} onClick={() => run(() => answerResult(view.id, first ? 'confirmar' : 'aceptar'))}>
+              {pending ? 'Guardando…' : first ? 'Confirmar resultado' : 'Aceptar su versión'}
+            </button>
+          )}
           {first
             ? <Link href={resultUrl} className="boton boton-secundario">No es correcto</Link>
             : <button className="boton boton-secundario" disabled={pending} onClick={() => run(() => answerResult(view.id, 'rechazar'))}>No estoy de acuerdo</button>}

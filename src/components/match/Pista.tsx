@@ -45,7 +45,7 @@ function Free({ action }: { action: FreeSeat | null }) {
   const inside = (
     <>
       <span className="plaza-cara" aria-hidden="true">{action && <Plus size={22} strokeWidth={2.5} />}</span>
-      <span className="plaza-texto font-semibold" aria-hidden="true">{action?.chosen ? 'Elegida' : 'Libre'}</span>
+      <span className="plaza-texto" aria-hidden="true"><span className="plaza-nombre">{action?.chosen ? 'Elegida' : 'Libre'}</span></span>
     </>
   );
   if (!action) return <div className="plaza plaza-cerrada" aria-hidden="true">{inside}</div>;

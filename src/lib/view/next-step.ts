@@ -1,11 +1,12 @@
 /** Qué puede hacer ahora mismo quien mira la ficha: una sola acción principal, o un texto. */
 import { formatTenths, isAnyLevel } from '@/lib/domain/level';
-import { awaiting, canBookCourt, isFull, isPlayer, resultOpensAt, type Match } from '@/lib/domain/match';
+import { awaiting, canBookCourt, canSeal, isFull, isPlayer, responders, resultOpensAt, type Match } from '@/lib/domain/match';
 import { bookingOpensAt, clockOf, momentText } from '@/lib/domain/time';
 
 export type NextStep =
   | Readonly<{ do: 'unirse' | 'compartir' | 'apuntar-pista' | 'cambiar-hora' | 'resultado'; text?: string }>
-  | Readonly<{ do: 'confirmar' | 'responder'; text: string }>
+  /** `accept` es falso si solo puede decir que no: las parejas han cambiado y no es un rival de verdad. */
+  | Readonly<{ do: 'confirmar' | 'responder'; text: string; accept: boolean }>
   | Readonly<{ do: 'bloqueado' | 'nada'; text: string }>;
 
 const say = (text: string): NextStep => ({ do: 'nada', text });
@@ -20,6 +21,10 @@ function scheduled(m: Match, me: string, now: number, block: string | null): Nex
   if (canBookCourt(m, now)) return { do: 'apuntar-pista' };
   return say(`Partido completo. La reserva se abre el ${momentText(bookingOpensAt(m.day))}.`);
 }
+
+const whyNotSeal = (m: Match, me: string): string => (responders(m).includes(me)
+  ? 'Las parejas no coinciden y nadie puede aceptar esta versión. '
+  : 'Las parejas han cambiado, así que tiene que responder la otra persona que jugó contra quien lo apuntó. ');
 
 export function nextStepFor(m: Match, me: string, now: number, block: string | null): NextStep {
   const inside = isPlayer(m, me);
@@ -36,9 +41,11 @@ export function nextStepFor(m: Match, me: string, now: number, block: string | n
       if (!inside) return say('El resultado está por confirmar.');
       if (!wait?.ids.includes(me)) return say('Esperando a que la otra pareja responda.');
       const until = `Si nadie responde antes del ${momentText(wait.until)}`;
+      const accept = canSeal(m, me);
+      const why = accept ? '' : whyNotSeal(m, me);
       return m.status === 'propuesto'
-        ? { do: 'confirmar', text: `${until}, se dará por confirmado.` }
-        : { do: 'responder', text: `${until}, decidirá un administrador.` };
+        ? { do: 'confirmar', accept, text: `${why}${until}, se dará por confirmado.` }
+        : { do: 'responder', accept, text: `${why}${until}, decidirá un administrador.` };
     }
     case 'en_revision': return say('No hay acuerdo. Lo está revisando un administrador.');
     case 'cerrado': return say('');
@@ -53,7 +60,7 @@ export function isMyTurn(m: Match, me: string, now: number): boolean {
   if (m.status === 'programado') {
     return m.court.state === 'sin_reservar' && m.bookerId === me && canBookCourt(m, now);
   }
-  return awaiting(m)?.ids.includes(me) ?? false;
+  return responders(m).includes(me);
 }
 
 export function shareText(m: Match, day: string, link: string): string {

@@ -15,7 +15,7 @@ export type DayChoice = Readonly<{
   day: string;
   busy: boolean;
   hours: ReadonlyArray<Readonly<{ time: string; courts: ReadonlyArray<number> }>>;
-  /** Cuándo se abre la reserva, o null si ya está abierta. */
+  /** Frase que dice cuándo se abre la reserva, o null si ya está abierta. */
   opens: string | null;
 }>;
 type Props = { days: ReadonlyArray<DayChoice>; initialDay: string; elo: number; gender: Gender; me: SeatView };
@@ -111,7 +111,7 @@ export function CreateForm({ days, initialDay, elo, gender, me }: Props) {
 
         {choice.opens
           ? (
-            <section><h2 className="mb-2 text-seccion">Pista</h2><p>La reserva se abre el {choice.opens}. Te lo recordaremos.</p></section>
+            <section><h2 className="mb-2 text-seccion">Pista</h2><p>{choice.opens}</p></section>
           ) : (
             <div className="flex flex-col gap-3">
               <Choice

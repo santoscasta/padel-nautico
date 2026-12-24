@@ -17,28 +17,23 @@ export function ScoreCard({ title, proposal: p, people, viewerId, full, levels =
   return (
     <section className="tarjeta flex flex-col gap-4 p-4">
       <h2 className="text-seccion">{title}</h2>
-      <table className="w-full table-fixed border-collapse">
-        <caption className="sr-only">{title} por sets</caption>
-        <thead className="text-etiqueta text-tinta-suave">
-          <tr>
-            <th scope="col"><span className="sr-only">Pareja</span></th>
-            {p.sets.map((_, i) => <th key={i} scope="col" className="w-12 font-normal"><span className="sr-only">Set </span>{i + 1}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {(['a', 'b'] as const).map((side) => (
-            <tr key={side} className="border-t border-linea">
-              <th scope="row" className={cn('py-3 pr-2 text-left text-menor', winner === side ? 'font-bold' : 'font-normal')}>
-                {p.teams[side].map((id) => <span key={id} className="block break-words">{name(id)}</span>)}
-                {winner === side && <span className="mt-1 inline-block bg-brote px-2 text-etiqueta font-semibold text-cesped-hondo">Ganan</span>}
-              </th>
+      <ul>
+        {(['a', 'b'] as const).map((side) => (
+          <li key={side} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-linea py-3">
+            <p className={cn('min-w-0 flex-[1_1_7rem] text-menor', winner === side && 'font-bold')}>
+              {p.teams[side].map((id) => <span key={id} className="block">{name(id)}</span>)}
+              {winner === side && <span className="mt-1 inline-block bg-brote px-2 text-etiqueta font-semibold text-cesped-hondo">Ganan</span>}
+            </p>
+            <p className="flex flex-none">
               {p.sets.map((s, i) => (
-                <td key={i} className={cn('cifras text-center text-hora', s[side] < s[side === 'a' ? 'b' : 'a'] && 'text-tinta-suave')}>{s[side]}</td>
+                <span key={i} className={cn('cifras w-[1.4em] text-center text-hora', s[side] < s[side === 'a' ? 'b' : 'a'] && 'text-tinta-suave')}>
+                  <span className="sr-only">Set {i + 1}: </span>{s[side]}<span className="sr-only">. </span>
+                </span>
               ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+            </p>
+          </li>
+        ))}
+      </ul>
       {unfinished && <p className="text-menor text-tinta-suave">El último set se quedó sin terminar.</p>}
       {!winner && <p>Empate: no mueve el nivel.</p>}
       {winner && levels.length > 0 && (
