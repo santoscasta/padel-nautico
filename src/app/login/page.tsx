@@ -7,7 +7,7 @@ import { Pista } from '@/components/match/Pista';
 import { ErrorText } from '@/components/ui/Notice';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { DEMO_LOGINS } from '@/lib/demo/seed';
-import { isDemo } from '@/lib/env';
+import { canSignIn, isDemo } from '@/lib/env';
 import { safePath } from '@/lib/safe-path';
 import { getViewer } from '@/lib/session';
 import type { SeatView } from '@/lib/view/match-view';
@@ -52,6 +52,8 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
                 <button key={l.id} name="id" value={l.id} className={`boton ${i ? 'boton-secundario' : 'boton-principal'}`}>{l.label}</button>
               ))}
             </form>
+          ) : !canSignIn() ? (
+            <p className="rounded-campo bg-cielo-suave px-4 py-3 font-semibold">Todavía no se puede entrar. Abriremos pronto.</p>
           ) : (
             <form action={signIn} className="w-full sm:w-auto">
               <input type="hidden" name="next" value={next} />

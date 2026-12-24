@@ -30,5 +30,8 @@ describe('entorno', () => {
     expect(isDemo()).toBe(true);
     vi.stubEnv('VERCEL', '1');
     expect(isDemo()).toBe(false);
+    vi.stubEnv('VERCEL', '');
+    vi.stubEnv('RAILWAY_ENVIRONMENT_ID', 'x');
+    expect(isDemo()).toBe(false);
   });
 });

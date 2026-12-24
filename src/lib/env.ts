@@ -30,7 +30,13 @@ export const adminEmails = (): ReadonlyArray<string> =>
   (process.env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 
 /** Datos inventados en memoria, para enseñar y probar la app en local. Nunca en un despliegue. */
-export const isDemo = (): boolean => process.env.PALA_DEMO === '1' && !process.env.VERCEL;
+export const isDemo = (): boolean =>
+  process.env.PALA_DEMO === '1' && !process.env.VERCEL && !process.env.RAILWAY_ENVIRONMENT_ID;
+
+/** Sin las claves de Supabase nadie puede entrar: la portada lo dice en vez de ofrecer un botón que falla. */
+export const canSignIn = (): boolean => Boolean(
+  process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY,
+);
 
 export const appUrl = (): string => (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
 

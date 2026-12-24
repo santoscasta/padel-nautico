@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { User } from '@supabase/supabase-js';
 import { DEMO_LOGINS } from '@/lib/demo/seed';
-import { isDemo } from '@/lib/env';
+import { canSignIn, isDemo } from '@/lib/env';
 import { isAdminIdentity, type Identity } from '@/lib/service/members';
 import { getDeps } from '@/lib/store';
 import type { Member } from '@/lib/store/types';
@@ -29,6 +29,7 @@ async function demoIdentity(): Promise<Identity | null> {
 
 export const getIdentity = cache(async (): Promise<Identity | null> => {
   if (isDemo()) return demoIdentity();
+  if (!canSignIn()) return null;
   const supabase = await createServerSupabase();
   const { data: { user } } = await supabase.auth.getUser();
   return user ? identityOf(user) : null;

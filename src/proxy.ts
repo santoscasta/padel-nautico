@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { isDemo } from '@/lib/env';
 import { toLogin, updateSession } from '@/lib/supabase/middleware';
 
 function generateNonce(): string {
@@ -25,7 +26,7 @@ function contentPolicy(nonce: string): string {
 }
 
 async function route(request: NextRequest, headers: Headers): Promise<NextResponse> {
-  if (process.env.PALA_DEMO === '1' && !process.env.VERCEL) {
+  if (isDemo()) {
     const known = request.cookies.has('pala_demo');
     return (known ? null : toLogin(request)) ?? NextResponse.next({ request: { headers } });
   }
