@@ -169,8 +169,8 @@ describe('resultado', () => {
     expect(text('b')).toMatch(/con otras parejas\. Si no es correcto, dilo/);
     expect(text('d')).toMatch(/Confírmalo/);
     const now = start + 3 * HOUR;
-    expect(nextStepFor(out.match, 'b', now, null)).toMatchObject({ do: 'confirmar', accept: false });
-    expect(nextStepFor(out.match, 'd', now, null)).toMatchObject({ do: 'confirmar', accept: true });
+    expect(nextStepFor(out.match, 'b', now, { join: null })).toMatchObject({ do: 'confirmar', accept: false });
+    expect(nextStepFor(out.match, 'd', now, { join: null })).toMatchObject({ do: 'confirmar', accept: true });
     expect([isMyTurn(out.match, 'b', now), isMyTurn(out.match, 'd', now)]).toEqual([false, true]);
     expect(advance(out.match, ctx(start + 27 * HOUR))?.notices.map((n) => n.to)).toEqual(['d']);
     expect(c.counterPropose(out.match, 'b', TEAMS, WIN, ctx(now)).match.status).toBe('discutido');

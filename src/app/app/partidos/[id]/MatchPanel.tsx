@@ -22,7 +22,7 @@ export function MatchPanel({ detail: d, title, initialSeat, children }: Props) {
   const { view: m } = d;
   const firstFree = (m.seats.findIndex((s) => s === null) + 1 || 1) as Seat;
   const chosen = seat && !m.seats[seat - 1] ? seat : firstFree;
-  const canPick = d.step.do === 'unirse' || (d.editable && d.isPlayer);
+  const canPick = ['unirse', 'turno', 'invitado'].includes(d.step.do) || (d.editable && d.isPlayer);
 
   const pick = (n: Seat) => {
     if (d.isPlayer) {
@@ -45,6 +45,7 @@ export function MatchPanel({ detail: d, title, initialSeat, children }: Props) {
           </div>
           <p className="flex flex-wrap items-center gap-x-3 text-tinta-suave">
             {m.visibility === 'privado' && <span className="inline-flex items-center gap-1"><Lock aria-hidden="true" size={18} />Privado</span>}
+            {d.fixture && <strong className="text-tinta">{d.fixture}</strong>}
             <span>{facts}</span>
             {m.court && <span>{m.court}</span>}
           </p>
@@ -57,6 +58,7 @@ export function MatchPanel({ detail: d, title, initialSeat, children }: Props) {
           }) : undefined}
         />
         {canPick && d.isPlayer && m.seats.some((s) => !s) && <p className="text-menor text-tinta-suave">Para cambiar de plaza, pulsa una libre.</p>}
+        {d.waiting && <p className="font-semibold">{d.waiting}</p>}
         <ErrorText>{error}</ErrorText>
         {children}
       </div>

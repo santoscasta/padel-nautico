@@ -54,7 +54,7 @@ async function warnAdmins(deps: Deps, memberId: string): Promise<void> {
   const [person, admins] = await Promise.all([deps.store.getMember(memberId), activeAdmins(deps)]);
   const text = `${fullName(person ?? undefined)} no se ha presentado a ${ABSENCES_TO_WARN} partidos en 90 días.`;
   await Promise.all(admins.filter((a) => a.id !== memberId).map((a) => deps.store.addNotice({
-    to: a.id, kind: 'ausencias', text, mail: false, href: `/app/admin/socios/${memberId}`, push: null,
+    to: a.id, kind: 'ausencias', text, mail: false, href: '/app/admin?seccion=socios&ausencias=1', push: null,
   }, false)));
 }
 

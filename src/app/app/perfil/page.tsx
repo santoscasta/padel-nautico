@@ -91,6 +91,8 @@ export default async function ProfilePage() {
         <section className="tarjeta overflow-hidden" aria-label="Opciones">
           {isAdmin && <Link href="/app/admin" className={row}><span>Administración {work > 0 && <Count n={work} label="pendientes" />}</span><ChevronRight aria-hidden="true" /></Link>}
           <Link href="/app/perfil/editar" className={row}>Editar perfil<ChevronRight aria-hidden="true" /></Link>
+          <Link href="/app/companeros" className={row}>Compañeros<ChevronRight aria-hidden="true" /></Link>
+          <Link href="/app/avisame" className={row}>Avísame si sale un partido<ChevronRight aria-hidden="true" /></Link>
           {me.rated === 0 && me.elo !== null && <Link href="/nivel" className={row}>Repetir cuestionario<ChevronRight aria-hidden="true" /></Link>}
           <details className="plegado border-t border-linea">
             <summary className={row}>Cómo funciona el nivel<ChevronDown aria-hidden="true" /></summary>

@@ -19,8 +19,8 @@ export const freshDeps = cache(async () => {
   return deps;
 });
 
-export async function peopleIn(store: Store, matches: ReadonlyArray<Match>): Promise<People> {
-  const ids = matches.flatMap((m) => m.players.map((p) => p.memberId));
+export async function peopleIn(store: Store, matches: ReadonlyArray<Match>, extra: ReadonlyArray<string> = []): Promise<People> {
+  const ids = [...extra, ...matches.flatMap((m) => m.players.map((p) => p.memberId))];
   return new Map((await store.getMembers([...new Set(ids)])).map((m) => [m.id, m]));
 }
 

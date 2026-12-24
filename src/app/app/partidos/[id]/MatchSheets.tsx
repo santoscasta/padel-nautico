@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import * as act from '@/app/actions/matches';
+import { SocialSheets, type SocialSheet } from './SocialSheets';
 import { Choice } from '@/components/ui/Choice';
 import { Confirm } from '@/components/ui/Confirm';
 import type { RangeKind } from '@/lib/domain/level';
@@ -9,7 +10,7 @@ import { kindOptions, rangeOptions } from '../nuevo/CreateForm';
 import { holderText } from './CourtBlock';
 import type { MatchDetail } from './detail';
 
-export type SheetName =
+export type SheetName = SocialSheet
   | 'unirse' | 'baja' | 'cancelar' | 'hora' | 'abrir' | 'pista' | 'sin-pista' | 'quitar-pista' | 'admin-quitar' | 'admin-cancelar';
 type Props = { detail: MatchDetail; sheet: SheetName | null; seat: Seat; onSeat: (s: Seat) => void; onClose: () => void };
 
@@ -28,6 +29,7 @@ function JoinSheet({ detail: d, seat, onSeat, ...sheet }: Omit<Props, 'sheet'> &
         <span className="capitalize">{d.dayText}</span> a las {d.view.time}
         {partner ? `, con ${bare(partner.name)} de pareja.` : '. Aún no tienes pareja.'} Si luego no puedes, date de baja cuanto antes.
       </p>
+      {d.leavesList && <p className="font-semibold">{d.leavesList}</p>}
       {free.length > 1 && (
         <Choice
           name="plaza" legend="Plaza" value={String(seat)} onChange={(v) => onSeat(Number(v) as Seat)}
@@ -114,6 +116,7 @@ export function MatchSheets({ detail: d, sheet, seat, onSeat, onClose }: Props) 
   return (
     <>
       <JoinSheet detail={d} seat={seat} onSeat={onSeat} {...on('unirse')} />
+      <SocialSheets detail={d} sheet={sheet} onClose={onClose} />
       <CourtSheet detail={d} {...on('pista')} />
       <TimeSheet detail={d} {...on('hora')} />
       {d.elo !== null && <OpenSheet detail={d} elo={d.elo} {...on('abrir')} />}

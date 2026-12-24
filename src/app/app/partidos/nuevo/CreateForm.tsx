@@ -1,13 +1,15 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { createMatch } from '@/app/actions/matches';
+import { ChevronDown } from 'lucide-react';
+import { Checks } from '@/components/ui/Checks';
 import { DayFace } from '@/components/match/DayNav';
 import { MatchCard } from '@/components/match/MatchCard';
 import { Choice } from '@/components/ui/Choice';
 import { Banner, ErrorText } from '@/components/ui/Notice';
 import { useAct } from '@/components/ui/useAct';
-import { formatTenths, rangeAround, type RangeKind } from '@/lib/domain/level';
-import { COURTS, kindText, rangeText, type Gender, type MatchKind, type Visibility } from '@/lib/domain/match';
+import { formatLevel, formatTenths, inRange, rangeAround, type RangeKind } from '@/lib/domain/level';
+import { COURTS, kindFits, kindText, rangeText, type Gender, type MatchKind, type Visibility } from '@/lib/domain/match';
 import { capital, dayLong, dayShort, plusMinutes, MATCH_MINUTES } from '@/lib/domain/time';
 import type { SeatView } from '@/lib/view/match-view';
 
@@ -18,7 +20,10 @@ export type DayChoice = Readonly<{
   /** Frase que dice cuándo se abre la reserva, o null si ya está abierta. */
   opens: string | null;
 }>;
-type Props = { days: ReadonlyArray<DayChoice>; initialDay: string; elo: number; gender: Gender; me: SeatView };
+/** `fits`: con qué rangos y tipos encaja. Se comprueba otra vez al guardar. */
+export type Companion = Readonly<{ id: string; name: string; elo: number | null; gender: Gender }>;
+export type Repeat = Readonly<{ id: string; time: string; names: ReadonlyArray<string>; missing: boolean }>;
+type Props = { companions: ReadonlyArray<Companion>; repeat: Repeat | null; days: ReadonlyArray<DayChoice>; initialDay: string; elo: number; gender: Gender; me: SeatView };
 
 export function rangeOptions(elo: number) {
   const span = (kind: RangeKind) => {
@@ -36,10 +41,37 @@ export function kindOptions(gender: Gender): ReadonlyArray<{ value: MatchKind; l
   return (['todos', ...own] as ReadonlyArray<MatchKind>).map((value) => ({ value, label: kindText[value] }));
 }
 
-export function CreateForm({ days, initialDay, elo, gender, me }: Props) {
+const joinNames = (names: ReadonlyArray<string>): string =>
+  (names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names.join(''));
+
+function RepeatNote({ repeat }: { repeat: Repeat }) {
+  return (
+    <div className="flex flex-col gap-2">
+      {repeat.names.length > 0 && <p>Invitaremos a {joinNames(repeat.names)} {repeat.names.length > 1 ? 'Entrarán cuando acepten.' : 'Entrará cuando acepte.'}</p>}
+      {repeat.missing && <Banner tone="aviso">Uno de los cuatro ya no puede jugar. Quedará una plaza libre.</Banner>}
+    </div>
+  );
+}
+
+function InviteFold({ options, value, onChange }: { options: ReadonlyArray<Companion>; value: ReadonlyArray<string>; onChange: (v: ReadonlyArray<string>) => void }) {
+  return (
+    <details className="plegado">
+      <summary className="flex min-h-12 items-center justify-between gap-3 font-semibold">Invitar a compañeros (opcional)<ChevronDown aria-hidden="true" /></summary>
+      <div className="flex flex-col gap-3 pt-3">
+        <p>Entran los primeros que acepten.</p>
+        {options.length === 0
+          ? <p className="text-tinta-suave">Ninguno de tus compañeros encaja con este nivel y tipo.</p>
+          : <Checks name="invitar" legend="Compañeros" hideLegend value={value} onChange={onChange} options={options.map((c) => ({ value: c.id, label: c.name, hint: c.elo === null ? undefined : `Nivel ${formatLevel(c.elo)}` }))} />}
+      </div>
+    </details>
+  );
+}
+
+export function CreateForm({ companions, repeat, days, initialDay, elo, gender, me }: Props) {
   const [day, setDay] = useState(initialDay);
-  const [time, setTime] = useState<string | null>(null);
-  const [visibility, setVisibility] = useState<Visibility>('abierto');
+  const [time, setTime] = useState<string | null>(repeat?.time ?? null);
+  const [visibility, setVisibility] = useState<Visibility>(repeat ? 'privado' : 'abierto');
+  const [picked, setPicked] = useState<ReadonlyArray<string>>([]);
   const [range, setRange] = useState<RangeKind>('parecido');
   const [kind, setKind] = useState<MatchKind>('todos');
   const [hasCourt, setHasCourt] = useState(false);
@@ -50,6 +82,8 @@ export function CreateForm({ days, initialDay, elo, gender, me }: Props) {
   const choice = days.find((d) => d.day === day) ?? days[0];
   const hour = choice.hours.find((h) => h.time === time) ?? null;
   const open = visibility === 'abierto';
+  const fitting = companions.filter((c) => !open || (c.elo !== null && inRange(c.elo, rangeAround(elo, range)) && kindFits(kind, c.gender)));
+  const invite = picked.filter((id) => fitting.some((c) => c.id === id));
   const wantsCourt = hasCourt && !choice.opens;
   const kinds = kindOptions(gender);
   const missingHour = tried && !hour ? 'Elige una hora.' : null;
@@ -63,7 +97,7 @@ export function CreateForm({ days, initialDay, elo, gender, me }: Props) {
       return;
     }
     if (choice.busy || (wantsCourt && !court)) return;
-    run(() => createMatch({ day, time: hour.time, visibility, range, kind, court: wantsCourt ? court : null }));
+    run(() => createMatch({ day, time: hour.time, visibility, range, kind, court: wantsCourt ? court : null, repeatOf: repeat?.id, invite: repeat ? undefined : invite }));
   };
 
   return (
@@ -99,15 +133,18 @@ export function CreateForm({ days, initialDay, elo, gender, me }: Props) {
           <p className="mt-2 text-menor text-tinta-suave">Dura 1 h 30. Comprueba la hora del turno en el Área de Socios.</p>
         </div>
 
-        <Choice<Visibility>
+        {repeat && <RepeatNote repeat={repeat} />}
+        {!repeat && <Choice<Visibility>
           name="visibilidad" legend="Quién puede verlo" value={visibility} onChange={setVisibility}
           options={[
             { value: 'abierto', label: 'Abierto', hint: 'Lo ven todos los socios.' },
             { value: 'privado', label: 'Privado', hint: 'Solo quien tenga el enlace.' },
           ]}
-        />
+        />}
         {open && <Choice<RangeKind> name="nivel" legend="Nivel" value={range} onChange={setRange} options={rangeOptions(elo)} />}
         {open && kinds.length > 1 && <Choice<MatchKind> name="tipo" legend="Tipo" columns={2} value={kind} onChange={setKind} options={kinds} />}
+
+        {!repeat && companions.length > 0 && <InviteFold options={fitting} value={invite} onChange={setPicked} />}
 
         {choice.opens
           ? (
@@ -131,7 +168,7 @@ export function CreateForm({ days, initialDay, elo, gender, me }: Props) {
         <div className="flex flex-col gap-4">
           <Banner tone="aviso">Crear el partido no reserva la pista. Hay que hacerlo en el Área de Socios.</Banner>
           <ErrorText>{error}</ErrorText>
-          <button className="boton boton-principal" disabled={pending || choice.busy || choice.hours.length === 0}>{pending ? 'Creando…' : 'Crear partido'}</button>
+          <button className="boton boton-principal" disabled={pending || choice.busy || choice.hours.length === 0}>{pending ? 'Creando…' : repeat ? 'Crear e invitar' : 'Crear partido'}</button>
         </div>
       </div>
 

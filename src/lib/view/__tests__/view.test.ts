@@ -13,7 +13,7 @@ const people = new Map([['a', person('a')], ['b', person('b', 2)], ['c', { ...pe
 const four = [...FOUR];
 const thursday = at('2026-12-24', '10:00');
 const friday = at('2026-12-25', '10:00');
-const step = (m: Match, me: string, now = thursday, block: string | null = null) => nextStepFor(m, me, now, block);
+const step = (m: Match, me: string, now = thursday, block: string | null = null) => nextStepFor(m, me, now, { join: block });
 const reserved = { state: 'reservada' as const, number: 2, holderId: 'a' };
 
 describe('matchView', () => {

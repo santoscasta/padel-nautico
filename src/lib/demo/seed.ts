@@ -4,6 +4,8 @@ import { eloOf } from '@/lib/domain/level';
 import type { Gender, Seat } from '@/lib/domain/match';
 import { addDays, dayOf, DAY_MS, HOUR, instant } from '@/lib/domain/time';
 import * as matches from '@/lib/service/matches';
+import * as seats from '@/lib/service/seats';
+import * as social from '@/lib/service/social';
 import { MemoryStore } from '@/lib/store/memory-store';
 import type { Member } from '@/lib/store/types';
 
@@ -76,6 +78,9 @@ async function seed(): Promise<MemoryStore> {
   await matches.counterResult(deps, demoId(12), disputed.id, teams([6, 11, 12, 1]), [{ a: 6, b: 2 }, { a: 5, b: 7 }]);
   await matches.answerResult(deps, demoId(6), disputed.id, 'rechazar');
 
+  await social.reportAbsences(deps, demoId(6), disputed.id, [demoId(11)]);
+  await social.reportAbsences(deps, demoId(12), disputed.id, [demoId(11)]);
+
   const yesterday = await make({ day: -1, time: '19:30', who: [2, 6, 1, 12], court: 3 });
   goTo(instant(addDays(today, -1), '21:15'));
   await matches.proposeResult(deps, demoId(2), yesterday.id, teams([2, 6, 1, 12]), [{ a: 6, b: 3 }, { a: 4, b: 6 }, { a: 3, b: 3 }]);
@@ -88,7 +93,16 @@ async function seed(): Promise<MemoryStore> {
   await make({ day: 2, time: '12:00', who: [12, 7], kind: 'femenino' });
   await make({ day: 2, time: '19:30', who: [8, 5], range: 'parecido' });
   await make({ day: 2, time: '19:30', who: [6] });
-  await make({ day: 3, time: '12:00', who: [4, 10, 2, 7] });
+  const full = await make({ day: 3, time: '12:00', who: [4, 10, 2, 7] });
+  await seats.waitForSeat(deps, demoId(1), full.id, null);
+  const dropped = await make({ day: 6, time: '19:30', who: [5, 8, 6, 9], range: 'cualquiera' });
+  await seats.waitForSeat(deps, demoId(1), dropped.id, null);
+  await matches.leaveMatch(deps, demoId(9), dropped.id);
+  await social.saveCompanions(deps, demoId(1), [demoId(3), demoId(4), demoId(2)]);
+  await social.saveCompanions(deps, demoId(2), [demoId(1)]);
+  await matches.createMatch(deps, demoId(2), {
+    day: addDays(today, 4), time: '19:30', visibility: 'privado', range: 'cualquiera', kind: 'todos', court: null, invite: [demoId(1)],
+  });
   await make({ day: 5, time: '19:30', who: [3], range: 'cualquiera' });
   return store;
 }

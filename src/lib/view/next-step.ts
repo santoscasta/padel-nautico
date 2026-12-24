@@ -1,20 +1,40 @@
 /** Qué puede hacer ahora mismo quien mira la ficha: una sola acción principal, o un texto. */
 import { formatTenths, isAnyLevel } from '@/lib/domain/level';
 import { awaiting, canBookCourt, canSeal, isFull, isPlayer, responders, resultOpensAt, type Match } from '@/lib/domain/match';
+import { inviteFor } from '@/lib/domain/access';
+import { heldUntil, seatsFor, waiterOf } from '@/lib/domain/waitlist';
 import { bookingOpensAt, clockOf, momentText } from '@/lib/domain/time';
 
 export type NextStep =
   | Readonly<{ do: 'unirse' | 'compartir' | 'apuntar-pista' | 'cambiar-hora' | 'resultado'; text?: string }>
   /** `accept` es falso si solo puede decir que no: las parejas han cambiado y no es un rival de verdad. */
   | Readonly<{ do: 'confirmar' | 'responder'; text: string; accept: boolean }>
+  /** Plaza guardada para quien mira, invitación, o la lista de espera. */
+  | Readonly<{ do: 'turno' | 'invitado' | 'esperar' | 'en-espera'; text: string }>
   | Readonly<{ do: 'bloqueado' | 'nada'; text: string }>;
+
+/** Por qué no puede unirse o esperar quien mira, y cómo se llama quien le invita. */
+export type Gate = Readonly<{ join: string | null; wait?: string | null; inviter?: string | null }>;
 
 const say = (text: string): NextStep => ({ do: 'nada', text });
 
-function scheduled(m: Match, me: string, now: number, block: string | null): NextStep {
-  if (!isPlayer(m, me)) return block ? { do: 'bloqueado', text: block } : { do: 'unirse' };
+const TEXT_WAIT = 'Está completo. Si alguien se cae, te avisamos por orden.';
+const TEXT_ALL_FULL = 'El partido y la lista de espera están completos.';
+
+function outside(m: Match, me: string, { join, wait = join, inviter }: Gate): NextStep {
+  const waiter = waiterOf(m, me);
+  if (waiter?.until && join === null) return { do: 'turno', text: `Hay una plaza para ti hasta las ${clockOf(waiter.until)}.` };
+  if (join === null) return inviter && inviteFor(m, me)?.answer === null ? { do: 'invitado', text: `${inviter} te invita a este partido.` } : { do: 'unirse' };
+  if (waiter) return { do: 'en-espera', text: `Eres el ${m.waiting.indexOf(waiter) + 1}.º de la lista de espera.` };
+  if (wait === null) return { do: 'esperar', text: isFull(m) ? TEXT_WAIT : join };
+  return { do: 'bloqueado', text: wait === TEXT_ALL_FULL ? wait : join };
+}
+
+function scheduled(m: Match, me: string, now: number, gate: Gate): NextStep {
+  if (!isPlayer(m, me)) return outside(m, me, gate);
   if (m.court.state === 'no_conseguida' && m.organizerId === me) return { do: 'cambiar-hora' };
-  if (!isFull(m)) return { do: 'compartir' };
+  if (heldUntil(m) !== null) return say('Estamos avisando a la lista de espera.');
+  if (!isFull(m)) return m.fixture ? say('Esperando a que contesten los demás.') : { do: 'compartir' };
   if (m.court.state === 'reservada') {
     return say('Todo listo. Llegad con tiempo: si el titular no aparece en 10 minutos, se anula la pista.');
   }
@@ -26,10 +46,10 @@ const whyNotSeal = (m: Match, me: string): string => (responders(m).includes(me)
   ? 'Las parejas no coinciden y nadie puede aceptar esta versión. '
   : 'Las parejas han cambiado, así que tiene que responder la otra persona que jugó contra quien lo apuntó. ');
 
-export function nextStepFor(m: Match, me: string, now: number, block: string | null): NextStep {
+export function nextStepFor(m: Match, me: string, now: number, gate: Gate): NextStep {
   const inside = isPlayer(m, me);
   switch (m.status) {
-    case 'programado': return scheduled(m, me, now, block);
+    case 'programado': return scheduled(m, me, now, gate);
     case 'por_resultado':
       if (now < resultOpensAt(m)) {
         return say(inside ? `Podrás apuntar el resultado a partir de las ${clockOf(resultOpensAt(m))}.` : 'Este partido se está jugando.');
@@ -52,6 +72,12 @@ export function nextStepFor(m: Match, me: string, now: number, block: string | n
     case 'sin_resultado': return say('Este partido se quedó sin resultado.');
     case 'cancelado': return say(m.reason ? `Partido cancelado. ${m.reason}` : 'Partido cancelado.');
   }
+}
+
+/** Partido en el que quien mira tiene una plaza guardada o una invitación sin contestar. */
+export function offerFor(m: Match, me: string): 'turno' | 'invitacion' | null {
+  if (waiterOf(m, me)?.until && seatsFor(m, me) > 0) return 'turno';
+  return inviteFor(m, me)?.answer === null && seatsFor(m, me) > 0 && !m.fixture ? 'invitacion' : null;
 }
 
 /** Partidos en los que alguien espera algo de esta persona. */

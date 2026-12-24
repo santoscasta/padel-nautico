@@ -11,6 +11,7 @@ import { Empty } from '@/components/ui/Notice';
 import { isPlayer } from '@/lib/domain/match';
 import { capital, clockOf, dayOf, dayShort } from '@/lib/domain/time';
 import { freshDeps, peopleIn, pendingForAdmin } from '@/lib/queries';
+import { absencesFor } from '@/lib/view/absences';
 import { requireActive } from '@/lib/session';
 import type { Store } from '@/lib/store/types';
 
@@ -46,12 +47,28 @@ async function Reviews({ store, reviews, me }: { store: Store; reviews: Pending[
   ));
 }
 
+type MembersProps = { store: Store; me: string; text: string; onlyAbsent: boolean; now: number };
+
+async function Members({ store, me, text, onlyAbsent, now }: MembersProps) {
+  const absences = await absencesFor(store, me, now);
+  const found = onlyAbsent ? await store.getMembers([...absences.keys()]) : await store.searchMembers(text);
+  return (
+    <MemberSearch
+      text={text} meId={me} onlyAbsent={onlyAbsent}
+      members={found.map(({ id, status, firstName, lastName, memberNumber, email }) => ({
+        id, status, firstName: firstName ?? '', lastName: lastName ?? '', memberNumber: memberNumber ?? '', email: email ?? '',
+        absences: absences.get(id) ?? [],
+      }))}
+    />
+  );
+}
+
 export default async function AdminPage({ searchParams }: PageProps<'/app/admin'>) {
   const { member: me, isAdmin } = await requireActive();
   if (!isAdmin) notFound();
-  const { seccion, q } = await searchParams;
+  const { seccion, q, ausencias } = await searchParams;
   const section: Section = typeof seccion === 'string' && Object.hasOwn(SECTIONS, seccion) ? (seccion as Section) : 'solicitudes';
-  const { store } = await freshDeps();
+  const { store, now } = await freshDeps();
   const pending = await pendingForAdmin(me.id);
   const counts: Partial<Record<Section, number>> = { solicitudes: pending.requests.length, resultados: pending.reviews.length };
   const text = typeof q === 'string' ? q.slice(0, 60) : '';
@@ -66,11 +83,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/app/admin'
           {section === 'solicitudes' && <Requests store={store} requests={pending.requests} />}
           {section === 'resultados' && <Reviews store={store} reviews={pending.reviews} me={me.id} />}
           {section === 'socios' && (
-            <MemberSearch
-              text={text} meId={me.id}
-              members={(await store.searchMembers(text)).map(({ id, status, firstName, lastName, memberNumber, email }) =>
-                ({ id, status, firstName: firstName ?? '', lastName: lastName ?? '', memberNumber: memberNumber ?? '', email: email ?? '' }))}
-            />
+            <Members store={store} me={me.id} text={text} onlyAbsent={ausencias === '1'} now={now()} />
           )}
           {section === 'horas' && <HoursForm hours={await store.getHours()} />}
         </section>

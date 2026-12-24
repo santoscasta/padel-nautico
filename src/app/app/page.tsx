@@ -5,6 +5,7 @@ import { DayNav } from '@/components/match/DayNav';
 import { MatchCard } from '@/components/match/MatchCard';
 import { Calado } from '@/components/profile/Calado';
 import { Banner, Empty } from '@/components/ui/Notice';
+import { availabilityText } from '@/lib/domain/availability';
 import { inRange, isProvisional, levelBand, levelOf } from '@/lib/domain/level';
 import { isFull, isPlayer, kindFits, statusTag, type Match } from '@/lib/domain/match';
 import {
@@ -59,7 +60,7 @@ export default async function MatchesPage({ searchParams }: PageProps<'/app'>) {
   const all = todos === '1';
 
   const matches = await store.listScheduled(today, days[MAX_DAYS_AHEAD], me.id);
-  const people = await peopleIn(store, matches);
+  const [people, availability] = await Promise.all([peopleIn(store, matches), store.social.getAvailability(me.id)]);
   const visible = matches.filter((m) => all || suits(m, me));
   const list = visible.filter((m) => m.day === day).toSorted(byNeed);
   const hidden = matches.filter((m) => m.day === day).length - list.length;
@@ -101,10 +102,16 @@ export default async function MatchesPage({ searchParams }: PageProps<'/app'>) {
         >
           <span className="interruptor" aria-hidden="true" />Solo los que puedo jugar
         </Link>
+        <Link href="/app/avisame" className="flex min-h-12 items-center justify-between gap-3 rounded-campo bg-blanco px-4 py-2 font-semibold hover:bg-cielo-suave">
+          <span className="min-w-0">{availabilityText(availability)}</span><ChevronRight aria-hidden="true" className="flex-none" />
+        </Link>
         {busy && <Banner>Ya juegas este día, así que no puedes unirte a otro.</Banner>}
         {list.map((m) => <MatchCard key={m.id} match={matchView(m, people, me.id)} canJoin={canJoin(m)} />)}
         {list.length === 0 && hidden === 0 && (
-          <Empty actions={<Link href={createHref} className="boton boton-principal">Crear partido</Link>}>
+          <Empty actions={<>
+            <Link href={createHref} className="boton boton-principal">Crear partido</Link>
+            {!availability.on && <Link href="/app/avisame" className="boton boton-secundario">Avísame si sale un partido</Link>}
+          </>}>
             Nadie ha creado partido para {day === today ? 'hoy' : `el ${weekdayOf(day)}`}. Crea el primero y compártelo.
           </Empty>
         )}

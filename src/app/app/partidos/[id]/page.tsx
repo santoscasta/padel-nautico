@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { joinBlock } from '@/lib/domain/access';
+import { inviteFor, joinBlock, waitBlock } from '@/lib/domain/access';
 import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { PushPrompt } from '@/components/push/PushPrompt';
@@ -32,15 +32,23 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
 
   const now = clock();
   const inside = isPlayer(match, me.id);
+  const { social } = store;
+  const inviter = inviteFor(match, me.id)?.by;
   const [people, mine, hours, taken, levels] = await Promise.all([
-    peopleIn(store, [match]), store.listForMember(me.id), store.getHours(), store.courtsTaken(match.day),
+    peopleIn(store, [match], inviter ? [inviter] : []), store.listForMember(me.id), store.getHours(), store.courtsTaken(match.day),
     inside && match.status === 'cerrado' ? store.levelsIn([match.id]) : [],
   ]);
-  const block = inside ? null : joinBlock(
-    match, { id: me.id, elo: me.elo, level: me.elo === null ? null : levelOf(me.elo), gender: me.gender },
-    { now, busyThatDay: mine.some((m) => m.day === match.day && m.id !== match.id), hasLink: code === match.code },
-  );
-  const detail = detailOf({ match, people, me, isAdmin, now, block, code, hours, taken });
+  const [companions, hopeful, reported, repeated] = await Promise.all([
+    social.companions(me.id).then((ids) => store.getMembers(ids)), inside ? [] : social.hopefulFor(me.id),
+    inside ? social.absencesBy(me.id) : [], inside ? social.repeatOf(match.id) : null,
+  ]);
+  const who = { id: me.id, elo: me.elo, level: me.elo === null ? null : levelOf(me.elo), gender: me.gender };
+  const opts = { now, busyThatDay: mine.some((m) => m.day === match.day && m.id !== match.id), hasLink: code === match.code };
+  const block = inside ? null : joinBlock(match, who, opts);
+  const detail = detailOf({
+    match, people, me, isAdmin, now, block, waitBlock: inside ? null : waitBlock(match, who, opts), code, hours, taken,
+    companions: companions.filter((p) => p.status === 'aprobado'), hopeful, reported, repeated,
+  });
   const wanted = SEATS.find((s) => String(s) === one(query.plaza) && !detail.view.seats[s - 1]) ?? null;
   const publicKey = inside && detail.editable ? (await pushKeys(deps)).publicKey : null;
   const showScores = inside || isAdmin;
@@ -50,9 +58,9 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
       <Link href={`/app?dia=${match.day}`} className="enlace inline-flex min-h-12 items-center gap-1 self-start">
         <ChevronLeft aria-hidden="true" size={20} />Partidos
       </Link>
-      {query.creado && inside && <Banner tone="bien" role="status">Partido creado. Compártelo para completar los cuatro.</Banner>}
+      {query.creado && inside && <Banner tone="bien" role="status">{match.repeatOf ? 'Partido creado. Hemos invitado a los demás.' : 'Partido creado. Compártelo para completar los cuatro.'}</Banner>}
       {publicKey && <PushPrompt memberId={me.id} publicKey={publicKey} />}
-      <MatchPanel detail={detail} title={capital(dayLong(match.day))} initialSeat={detail.step.do === 'unirse' ? wanted : null}>
+      <MatchPanel detail={detail} title={capital(dayLong(match.day))} initialSeat={['unirse', 'turno', 'invitado'].includes(detail.step.do) ? wanted : null}>
         {match.final && <ScoreCard title="Resultado" proposal={match.final} people={people} viewerId={me.id} full={inside || isAdmin} levels={levels} />}
         {!match.final && showScores && match.proposal && (
           <ScoreCard title={match.counter ? 'Primera versión' : 'Resultado apuntado'} proposal={match.proposal} people={people} viewerId={me.id} full />

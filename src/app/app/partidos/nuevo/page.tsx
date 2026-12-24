@@ -2,11 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Empty } from '@/components/ui/Notice';
 import { hasLead } from '@/lib/domain/commands';
-import { addDays, BOOKING_REMINDER_MS, bookingOpensAt, dayOf, MAX_DAYS_AHEAD, momentText, type Day } from '@/lib/domain/time';
+import { addDays, BOOKING_REMINDER_MS, bookingOpensAt, dayOf, MAX_DAYS_AHEAD, momentText, weekdayOf, type Day } from '@/lib/domain/time';
 import { freshDeps } from '@/lib/queries';
 import { requireActive } from '@/lib/session';
 import { seatView } from '@/lib/view/match-view';
-import { CreateForm, type DayChoice } from './CreateForm';
+import { shortName } from '@/lib/service/deps';
+import { canRepeat, repeatInvitees } from '@/lib/service/seats';
+import { redirect } from 'next/navigation';
+import { CreateForm, type DayChoice, type Repeat } from './CreateForm';
 
 export const metadata: Metadata = { title: 'Crear partido' };
 
@@ -19,10 +22,30 @@ function opensText(day: Day, now: number): string | null {
     : 'La reserva se abre esta noche a las 00:00.';
 }
 
+const WEEK = 7;
+/** El próximo mismo día de la semana, desde mañana. */
+function sameWeekday(source: Day, today: Day): Day {
+  const days = Array.from({ length: WEEK }, (_, i) => addDays(today, i + 1));
+  return days.find((d) => weekdayOf(d) === weekdayOf(source)) ?? days[0];
+}
+
+async function repeatOf(deps: Awaited<ReturnType<typeof freshDeps>>, me: string, id: unknown): Promise<(Repeat & { day: Day }) | null> {
+  if (typeof id !== 'string') return null;
+  const source = await deps.store.getMatch(id);
+  if (!source || !canRepeat(source, me)) return null;
+  const live = await deps.store.social.repeatOf(id);
+  if (live) redirect(`/app/partidos/${live.id}`);
+  const invitees = await repeatInvitees(deps, me, id);
+  return { id, time: source.time, day: sameWeekday(source.day, dayOf(deps.now())), names: invitees.map(shortName), missing: invitees.length < 3 };
+}
+
 export default async function NewMatchPage({ searchParams }: PageProps<'/app/partidos/nuevo'>) {
   const { member: me } = await requireActive();
-  const { dia } = await searchParams;
-  const { store, now: clock } = await freshDeps();
+  const { dia, repetir } = await searchParams;
+  const deps = await freshDeps();
+  const { store, now: clock } = deps;
+  const repeat = await repeatOf(deps, me.id, repetir);
+  const companions = repeat ? [] : await store.getMembers(await store.social.companions(me.id));
   const now = clock();
   const today = dayOf(now);
   const [hours, mine] = await Promise.all([store.getHours(), store.listForMember(me.id)]);
@@ -39,14 +62,15 @@ export default async function NewMatchPage({ searchParams }: PageProps<'/app/par
 
   return (
     <div className="mx-auto max-w-xl lg:max-w-none">
-      <h1 className="mb-6 text-pagina">Crear partido</h1>
+      <h1 className="mb-6 text-pagina">{repeat ? 'Repetir partido' : 'Crear partido'}</h1>
       {me.elo === null ? (
         <Empty actions={<Link href="/nivel" className="boton boton-principal">Contestar cinco preguntas</Link>}>
           Antes de jugar, contesta cinco preguntas para saber tu nivel.
         </Empty>
       ) : (
         <CreateForm
-          days={days} initialDay={days.find((d) => d.day === dia)?.day ?? today} elo={me.elo} gender={me.gender}
+          repeat={repeat} companions={companions.filter((p) => p.status === 'aprobado').map((p) => ({ id: p.id, name: shortName(p), elo: p.elo, gender: p.gender }))}
+          days={days} initialDay={days.find((d) => d.day === (repeat?.day ?? dia))?.day ?? today} elo={me.elo} gender={me.gender}
           me={seatView(me, me.id, 1, me.id, false)}
         />
       )}

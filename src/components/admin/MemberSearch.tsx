@@ -1,7 +1,10 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import Form from 'next/form';
 import { correctMember, readmit, suspend } from '@/app/actions/members';
+import { Absences } from './Absences';
+import type { AbsenceView } from '@/lib/view/absences';
 import { Confirm } from '@/components/ui/Confirm';
 import { Empty, ErrorText } from '@/components/ui/Notice';
 import { Sheet } from '@/components/ui/Sheet';
@@ -9,7 +12,7 @@ import { TextField } from '@/components/ui/TextField';
 import { useAct } from '@/components/ui/useAct';
 import type { MemberStatus } from '@/lib/store/types';
 
-type Row = Readonly<{ id: string; status: MemberStatus; firstName: string; lastName: string; memberNumber: string; email: string }>;
+type Row = Readonly<{ id: string; status: MemberStatus; firstName: string; lastName: string; memberNumber: string; email: string; absences: ReadonlyArray<AbsenceView> }>;
 const STATUS: Record<MemberStatus, string> = {
   pendiente: 'Pendiente', aprobado: 'Aprobado', rechazado: 'Rechazado', suspendido: 'Suspendido', borrado: 'Dado de baja',
 };
@@ -48,6 +51,7 @@ function MemberRow({ member: m, isMe }: { member: Row; isMe: boolean }) {
         </div>
         <span className={`px-2 text-etiqueta font-semibold ${m.status === 'aprobado' ? 'bg-brote' : 'bg-cielo-suave'}`}>{STATUS[m.status]}</span>
       </div>
+      <Absences memberId={m.id} name={name} list={m.absences} />
       <ErrorText>{error}</ErrorText>
       <div className="flex flex-wrap gap-3">
         <button className="boton boton-secundario" onClick={() => setSheet('corregir')}>Corregir datos<span className="sr-only"> de {name}</span></button>
@@ -65,7 +69,9 @@ function MemberRow({ member: m, isMe }: { member: Row; isMe: boolean }) {
   );
 }
 
-export function MemberSearch({ text, members, meId }: { text: string; members: ReadonlyArray<Row>; meId: string }) {
+type Props = { text: string; members: ReadonlyArray<Row>; meId: string; onlyAbsent: boolean };
+
+export function MemberSearch({ text, members, meId, onlyAbsent }: Props) {
   return (
     <>
       <Form action="/app/admin" className="flex flex-wrap items-end gap-3" role="search">
@@ -76,8 +82,14 @@ export function MemberSearch({ text, members, meId }: { text: string; members: R
         </div>
         <button className="boton boton-principal">Buscar</button>
       </Form>
+      <Link
+        href={`/app/admin?seccion=socios${onlyAbsent ? '' : '&ausencias=1'}`} scroll={false} role="switch" aria-checked={onlyAbsent}
+        className="flex min-h-12 items-center gap-3 self-start font-semibold"
+      >
+        <span className="interruptor" aria-hidden="true" />Con ausencias
+      </Link>
       {members.length === 0
-        ? <Empty>No encontramos a nadie con esos datos.</Empty>
+        ? <Empty>{onlyAbsent ? 'Nadie tiene ausencias marcadas.' : 'No encontramos a nadie con esos datos.'}</Empty>
         : <ul className="flex flex-col gap-3">{members.map((m) => <MemberRow key={m.id} member={m} isMe={m.id === meId} />)}</ul>}
       {members.length === 50 && <p>Hay más. Busca por nombre o número para encontrarlos.</p>}
     </>

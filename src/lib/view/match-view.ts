@@ -4,6 +4,7 @@ import {
   isPlayer, kindText, rangeText, SEATS, slotAt, statusTag,
   type Match, type MatchStatus, type Seat, type StatusTag, type Visibility,
 } from '@/lib/domain/match';
+import { heldUntil, waiterOf } from '@/lib/domain/waitlist';
 import { MATCH_MINUTES, plusMinutes } from '@/lib/domain/time';
 import { fullName, shortName } from '@/lib/service/deps';
 import type { Member } from '@/lib/store/types';
@@ -45,11 +46,15 @@ export function seatView(m: Member | undefined, memberId: string, seat: Seat, vi
   };
 }
 
+/** Mientras la plaza está guardada, solo la ve libre quien tiene el turno. */
+const tagFor = (m: Match, viewerId: string): StatusTag =>
+  (m.status === 'programado' && heldUntil(m) !== null && !waiterOf(m, viewerId)?.until ? { text: 'Avisando a la lista', tone: 'cielo' } : statusTag(m));
+
 export function matchView(m: Match, people: People, viewerId: string, full = false): MatchView {
   const open = m.visibility === 'abierto';
   return {
     id: m.id, day: m.day, time: m.time, end: plusMinutes(m.time, MATCH_MINUTES), status: m.status, visibility: m.visibility,
-    range: open ? rangeText(m.range) : null, kind: open ? kindText[m.kind] : null, tag: statusTag(m),
+    range: open ? rangeText(m.range) : null, kind: open ? kindText[m.kind] : null, tag: tagFor(m, viewerId),
     court: m.court.state === 'reservada' && m.players.length < 4 ? `Pista ${m.court.number}` : null,
     seats: SEATS.map((seat) => {
       const slot = slotAt(m, seat);
