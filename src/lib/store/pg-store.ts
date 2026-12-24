@@ -2,20 +2,18 @@ import { z } from 'zod';
 import { MAX_DEVICES, type Device } from '@/lib/domain/device';
 import type { NoticeDraft } from '@/lib/domain/match';
 import type { Db } from './db';
+import { MATCH, MEMBER } from './sql';
+import { PgSocial } from './pg-social';
 import { commitPayload, levelFrom, matchFrom, memberFrom, memberPatchRow, memberRow, noticeFrom, noticeRow } from './rows';
 import { searchWords } from './search';
 import {
   DEFAULT_HOURS,
-  type Commit, type CommitResult, type MailState, type Member, type MemberPatch, type MemberStatus, type OutgoingMail, type OutgoingPush, type Store, type VapidKeys,
+  type Commit, type CommitResult, type MailState, type Member, type MemberPatch, type MemberStatus, type OutgoingMail, type OutgoingPush, type SocialStore, type Store, type VapidKeys,
 } from './types';
 
 type Row = Record<string, unknown>;
 const iso = (ms: number): string => new Date(ms).toISOString();
 
-/** Las filas viajan como JSON, para que fechas y números lleguen igual con cualquier cliente de Postgres. */
-const MATCH = `select to_jsonb(m) || jsonb_build_object('club_match_players',
-  (select coalesce(jsonb_agg(to_jsonb(p)), '[]') from club_match_players p where p.match_id = m.id)) as r from club_matches m`;
-const MEMBER = 'select to_jsonb(t) as r from club_members t';
 const LEVEL = 'select to_jsonb(l) as r from club_level_changes l';
 
 /** Los identificadores llegan en la dirección: uno mal escrito es «no existe», no un error. */
@@ -23,7 +21,10 @@ const isId = (id: string): boolean => z.guid().safeParse(id).success;
 
 /** Quien lo llama ya ha comprobado quién pide. */
 export class PgStore implements Store {
-  constructor(private readonly db: Db, private readonly clock: () => number = Date.now) {}
+  readonly social: SocialStore;
+  constructor(private readonly db: Db, private readonly clock: () => number = Date.now) {
+    this.social = new PgSocial(db);
+  }
 
   private async all(sql: string, ...params: unknown[]): Promise<Row[]> {
     return (await this.db.query(sql, params)).rows;

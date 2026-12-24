@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { joinBlock } from '@/lib/domain/access';
 import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { PushPrompt } from '@/components/push/PushPrompt';
 import { ScoreCard } from '@/components/match/ScoreCard';
 import { Banner } from '@/components/ui/Notice';
 import { levelOf } from '@/lib/domain/level';
-import { isPlayer, joinBlock, SEATS } from '@/lib/domain/match';
+import { isPlayer, SEATS } from '@/lib/domain/match';
 import { capital, dayLong } from '@/lib/domain/time';
 import { freshDeps, peopleIn } from '@/lib/queries';
 import { canSee } from '@/lib/service/matches';

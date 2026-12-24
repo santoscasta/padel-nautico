@@ -1,7 +1,8 @@
+import { joinBlock } from '../access';
 import { describe, expect, it } from 'vitest';
 import { advance, nextAt } from '../advance';
 import * as c from '../commands';
-import { joinBlock, statusTag, type Joiner, type Match } from '../match';
+import { statusTag, type Joiner, type Match } from '../match';
 import { eloOf } from '../level';
 import { DAY_MS, HOUR, MINUTE, startOf } from '../time';
 import { at, ctx, FOUR, match, person, SATURDAY, TEAMS, WIN } from './helpers';

@@ -2,14 +2,18 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { advance, type Ctx, type Person } from '@/lib/domain/advance';
 import * as cmd from '@/lib/domain/commands';
-import { ELO_MIN, levelOf, rangeAround, type RangeKind } from '@/lib/domain/level';
+import { isLinked, joinBlock } from '@/lib/domain/access';
+import { slotOf } from '@/lib/domain/availability';
+import { ELO_MIN, inRange, levelOf, rangeAround, type RangeKind } from '@/lib/domain/level';
 import {
-  isPlayer, joinBlock, kindFits, TEXT_DAY_TAKEN, TEXT_NO_LEVEL,
+  isPlayer, kindFits, NO_EXTRA, TEXT_DAY_TAKEN, TEXT_NO_LEVEL,
   type Match, type MatchKind, type Outcome, type Seat, type Teams, type Visibility,
 } from '@/lib/domain/match';
 import type { SetScore } from '@/lib/domain/score';
-import { addDays, bookingOpensAt, dayOf, isDay, MAX_DAYS_AHEAD, momentText, type Clock, type Day } from '@/lib/domain/time';
+import { ANNOUNCE_DELAY_MS } from '@/lib/domain/waitlist';
+import { addDays, bookingOpensAt, dayOf, instant, isDay, MAX_DAYS_AHEAD, momentText, type Clock, type Day } from '@/lib/domain/time';
 import type { CommitResult, Member } from '@/lib/store/types';
+import { checkInvitees, repeatInvitees, stopWaitingThatDay } from './seats';
 import { activeAdmins, NotFoundError, shortName, TEXT_NO_MATCH, type Deps } from './deps';
 
 const { RuleError } = cmd;
@@ -18,17 +22,29 @@ const DUE_BATCH = 50;
 export const TEXT_BUSY = 'Alguien ha cambiado el partido a la vez. Inténtalo otra vez.';
 export const TEXT_COURTS_FULL = 'Las 4 pistas están ocupadas a esa hora. Elige otra.';
 
+const MAX_HEARD_PER_DAY = 2;
+/** A quién proponer el partido, solo cuando toca hacerlo. */
+async function interestedIn(deps: Deps, m: Match): Promise<Ctx['interested']> {
+  const now = deps.now();
+  if (m.announceAt === null || m.announceAt > now) return [];
+  const found = await deps.store.social.seekers(slotOf(m.day, m.time), m.day, instant(dayOf(now), '00:00'));
+  return found
+    .filter(({ member }) => inRange(member.elo as number, m.range) && kindFits(m.kind, member.gender))
+    .map(({ member, heard }) => ({ id: member.id, sound: heard < MAX_HEARD_PER_DAY }));
+}
+
 async function contextFor(deps: Deps, m: Match, extra: ReadonlyArray<string> = []): Promise<Ctx> {
-  const [people, admins] = await Promise.all([
+  const [people, admins, interested] = await Promise.all([
     deps.store.getMembers([...m.players.map((p) => p.memberId), ...extra]),
     activeAdmins(deps),
+    interestedIn(deps, m),
   ]);
   const byId = new Map(people.map((p) => [p.id, p]));
   const person = (id: string): Person => {
     const p = byId.get(id);
     return { id, name: shortName(p), elo: p?.elo ?? ELO_MIN, rated: p?.rated ?? 0 };
   };
-  return { now: deps.now(), person, admins: admins.map((a) => a.id) };
+  return { now: deps.now(), person, admins: admins.map((a) => a.id), interested };
 }
 
 const save = (deps: Deps, before: Match, out: Outcome): Promise<CommitResult> =>
@@ -36,6 +52,7 @@ const save = (deps: Deps, before: Match, out: Outcome): Promise<CommitResult> =>
 
 function explain(result: CommitResult, m: Match): never {
   if (result === 'dia_ocupado') throw new RuleError(TEXT_DAY_TAKEN);
+  if (result === 'ya_repetido') throw new RuleError('Ya se ha repetido este partido.');
   if (result === 'pista_ocupada') {
     throw new RuleError(`La pista ${m.court.number} ya está apuntada en otro partido a las ${m.time}. Revisa el número.`);
   }
@@ -62,7 +79,7 @@ export async function settleDue(deps: Deps): Promise<number> {
   return due.length;
 }
 
-async function command(
+export async function command(
   deps: Deps, matchId: string, actorId: string, run: (m: Match, ctx: Ctx) => Outcome | Promise<Outcome>,
 ): Promise<Match> {
   for (let i = 0; i < MAX_TRIES; i += 1) {
@@ -79,14 +96,14 @@ async function command(
 }
 
 /** Órdenes que solo dependen de ser jugador; el dominio comprueba el papel. */
-async function asPlayer(deps: Deps, matchId: string, actor: string, run: (m: Match, ctx: Ctx) => Outcome | Promise<Outcome>) {
+export async function asPlayer(deps: Deps, matchId: string, actor: string, run: (m: Match, ctx: Ctx) => Outcome | Promise<Outcome>) {
   return command(deps, matchId, actor, (m, ctx) => {
     if (!isPlayer(m, actor)) throw new NotFoundError(TEXT_NO_MATCH);
     return run(m, ctx);
   });
 }
 
-async function playable(deps: Deps, id: string): Promise<Member & { elo: number }> {
+export async function playable(deps: Deps, id: string): Promise<Member & { elo: number }> {
   const member = await deps.store.getMember(id);
   if (member?.status !== 'aprobado') throw new NotFoundError(TEXT_NO_MATCH);
   if (member.elo === null) throw new RuleError(TEXT_NO_LEVEL);
@@ -94,7 +111,7 @@ async function playable(deps: Deps, id: string): Promise<Member & { elo: number 
 }
 
 export const canSee = (m: Match, viewer: { id: string; isAdmin: boolean }, code?: string | null): boolean =>
-  m.visibility === 'abierto' || viewer.isAdmin || isPlayer(m, viewer.id) || (Boolean(code) && code === m.code);
+  m.visibility === 'abierto' || viewer.isAdmin || isLinked(m, viewer.id) || (Boolean(code) && code === m.code);
 
 export type NewMatch = Readonly<{
   day: Day;
@@ -103,6 +120,9 @@ export type NewMatch = Readonly<{
   range: RangeKind;
   kind: MatchKind;
   court: number | null;
+  /** Partido que se repite: se invita a los otros tres. */
+  repeatOf?: string | null;
+  invite?: ReadonlyArray<string>;
 }>;
 
 async function assertHour(deps: Deps, day: Day, time: Clock): Promise<void> {
@@ -111,8 +131,17 @@ async function assertHour(deps: Deps, day: Day, time: Clock): Promise<void> {
   if (((await deps.store.courtsTaken(day))[time] ?? []).length >= 4) throw new RuleError(TEXT_COURTS_FULL);
 }
 
-const busyOn = async (deps: Deps, memberId: string, day: Day, except?: string): Promise<boolean> =>
+export const busyOn = async (deps: Deps, memberId: string, day: Day, except?: string): Promise<boolean> =>
   (await deps.store.listForMember(memberId)).some((m) => m.day === day && m.id !== except);
+
+async function withInvites(deps: Deps, actor: string, m: Match, { repeatOf, invite = [] }: NewMatch): Promise<Outcome> {
+  const repeated = repeatOf ? (await repeatInvitees(deps, actor, repeatOf)).map((p) => p.id) : [];
+  const ids = repeatOf ? repeated : invite;
+  if (ids.length === 0) return { match: m, notices: [], levels: [] };
+  const allowed = repeatOf ? repeated : await deps.store.social.companions(actor);
+  const muted = await checkInvitees(deps, actor, m, ids, allowed);
+  return cmd.invite(m, actor, ids, muted, await contextFor(deps, m));
+}
 
 export async function createMatch(deps: Deps, actor: string, input: NewMatch): Promise<Match> {
   const me = await playable(deps, actor);
@@ -128,7 +157,8 @@ export async function createMatch(deps: Deps, actor: string, input: NewMatch): P
   if (input.court !== null && now < bookingOpensAt(input.day)) {
     throw new RuleError(`La reserva se abre el ${momentText(bookingOpensAt(input.day))}.`);
   }
-  const match: Match = {
+  const draft: Match = {
+    ...NO_EXTRA, known: [actor], announceAt: open ? now + ANNOUNCE_DELAY_MS : null, repeatOf: input.repeatOf ?? null,
     id: randomUUID(), code: randomBytes(12).toString('base64url'), day: input.day, time: input.time,
     visibility: input.visibility,
     range: rangeAround(me.elo, open ? input.range : 'cualquiera'), kind: open ? input.kind : 'todos',
@@ -139,13 +169,16 @@ export async function createMatch(deps: Deps, actor: string, input: NewMatch): P
     status: 'programado', proposal: null, counter: null, final: null, reviewAt: null, reason: null,
     createdAt: now, tickedAt: now, version: 1,
   };
-  const result = await deps.store.commit({ match, expected: null, notices: [], levels: [] });
-  return result === 'ok' ? match : explain(result, match);
+  const { match, notices } = await withInvites(deps, actor, draft, input);
+  const result = await deps.store.commit({ match, expected: null, notices, levels: [] });
+  if (result !== 'ok') return explain(result, match);
+  await stopWaitingThatDay(deps, actor, match);
+  return match;
 }
 
 export async function joinMatch(deps: Deps, actor: string, matchId: string, seat: Seat, code: string | null) {
   const me = await playable(deps, actor);
-  return command(deps, matchId, actor, async (m, ctx) => {
+  const joined = await command(deps, matchId, actor, async (m, ctx) => {
     if (!canSee(m, { id: actor, isAdmin: false }, code)) throw new NotFoundError(TEXT_NO_MATCH);
     if (!isPlayer(m, actor)) {
       const block = joinBlock(m, { id: actor, elo: me.elo, level: levelOf(me.elo), gender: me.gender }, {
@@ -155,6 +188,8 @@ export async function joinMatch(deps: Deps, actor: string, matchId: string, seat
     }
     return cmd.join(m, actor, seat, ctx);
   });
+  await stopWaitingThatDay(deps, actor, joined);
+  return joined;
 }
 
 export const moveSeat = (deps: Deps, actor: string, id: string, seat: Seat) =>
@@ -205,6 +240,9 @@ export const adminDecide = (deps: Deps, admin: string, id: string, verdict: cmd.
 
 /** Saca a una persona de sus partidos por jugar y, si se va del todo, deja sin resultado los que estén a medias. */
 export async function leaveAll(deps: Deps, memberId: string, forGood: boolean): Promise<void> {
+  for (const m of await deps.store.social.hopefulFor(memberId)) {
+    await command(deps, m.id, memberId, (now, ctx) => cmd.stopWaiting(now, memberId, ctx));
+  }
   const mine = await deps.store.listForMember(memberId);
   for (const m of mine.filter((x) => !['cerrado', 'sin_resultado', 'cancelado'].includes(x.status))) {
     await command(deps, m.id, memberId, (now, ctx) => {

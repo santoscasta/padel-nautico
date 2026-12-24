@@ -1,11 +1,12 @@
 import Link from 'next/link';
+import { joinBlock } from '@/lib/domain/access';
 import { ChevronRight } from 'lucide-react';
 import { DayNav } from '@/components/match/DayNav';
 import { MatchCard } from '@/components/match/MatchCard';
 import { Calado } from '@/components/profile/Calado';
 import { Banner, Empty } from '@/components/ui/Notice';
 import { inRange, isProvisional, levelBand, levelOf } from '@/lib/domain/level';
-import { isFull, isPlayer, joinBlock, kindFits, statusTag, type Match } from '@/lib/domain/match';
+import { isFull, isPlayer, kindFits, statusTag, type Match } from '@/lib/domain/match';
 import {
   addDays, bookingOpensAt, capital, dayLong, dayOf, dayShort, MAX_DAYS_AHEAD, weekdayOf, type Day,
 } from '@/lib/domain/time';

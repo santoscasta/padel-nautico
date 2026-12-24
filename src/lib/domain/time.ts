@@ -80,6 +80,7 @@ export const minutesOf = (clock: Clock): number => {
 };
 
 const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+export const WEEKDAYS_FROM_MONDAY: ReadonlyArray<string> = [...WEEKDAYS.slice(1), WEEKDAYS[0]];
 const MONTHS = [
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',

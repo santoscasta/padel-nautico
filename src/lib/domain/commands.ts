@@ -1,12 +1,14 @@
 /** Órdenes sobre un partido. Cada una devuelve el resultado nuevo o lanza RuleError con el texto para el socio. */
 import {
-  closeWith, holderReminder, notify, playerIds, toReview, when, withoutResult, type Ctx,
+  closeSeats, closeWith, holderReminder, notify, playerIds, toReview, when, withoutResult, type Ctx,
 } from './advance';
 import type { LevelRange } from './level';
 import {
   awaiting, canBookCourt, canSeal, COURTS, freeSeats, inTeam, isFull, isPlayer, type Match, type MatchKind, type NoticeDraft, type Outcome, partnerSeat, type Proposal, resultClosesAt, resultOpensAt, type Seat, type Slot, slotAt, type Teams, TEXT_FULL,
 } from './match';
+import { hopefulIds } from './notices';
 import { scoreError, scoreText, type SetScore } from './score';
+import { ANNOUNCE_DELAY_MS, dropWaiter, offerSeats, restartTurns, seatsFor } from './waitlist';
 import { bookingOpensAt, clockOf, MIN_LEAD_MINUTES, MINUTE, momentText, startOf, type Clock } from './time';
 
 export class RuleError extends Error {}
@@ -35,7 +37,15 @@ export function join(m: Match, actor: string, seat: Seat, ctx: Ctx): Outcome {
   need(!isPlayer(m, actor), 'Ya estás en este partido.');
   need(!isFull(m), TEXT_FULL);
   need(freeSeats(m).includes(seat), 'Esa plaza se acaba de ocupar. Elige otra.');
-  const match: Match = { ...m, players: [...m.players, { memberId: actor, seat, joinedAt: ctx.now }] };
+  need(seatsFor(m, actor) > 0, 'La plaza está guardada para la lista de espera.');
+  const match: Match = {
+    ...m,
+    players: [...m.players, { memberId: actor, seat, joinedAt: ctx.now }],
+    waiting: m.waiting.filter((w) => w.memberId !== actor),
+    missed: m.missed.filter((w) => w.memberId !== actor),
+    invites: m.invites.map((i) => (i.memberId === actor ? { ...i, answer: 'si' } : i)),
+    known: m.known.includes(actor) ? m.known : [...m.known, actor],
+  };
   const text = isFull(match)
     ? `Ya sois cuatro para el ${when(m)}.`
     : `${ctx.person(actor).name} se une al partido del ${when(m)}.`;
@@ -54,17 +64,21 @@ const oldest = (players: ReadonlyArray<Slot>): Slot =>
 
 function removePlayer(m: Match, gone: string, ctx: Ctx): Outcome {
   const players = m.players.filter((p) => p.memberId !== gone);
-  if (players.length === 0) return only({ ...m, players, status: 'cancelado', reason: 'Se quedó sin jugadores.' });
+  if (players.length === 0) {
+    const empty: Match = { ...closeSeats(m), players, status: 'cancelado', reason: 'Se quedó sin jugadores.' };
+    return only(empty, notify(empty, hopefulIds(m), 'cancelado', `Se ha cancelado el partido del ${when(m)}.`, true));
+  }
 
   const organizerId = m.organizerId === gone ? oldest(players).memberId : m.organizerId;
   const wasHolder = m.court.state === 'reservada' && m.court.holderId === gone;
-  const match: Match = {
+  const { match, notices: offered } = offerSeats({
     ...m,
     players,
+    known: m.known.includes(gone) ? m.known : [...m.known, gone],
     organizerId,
     bookerId: m.bookerId === gone ? organizerId : m.bookerId,
     court: wasHolder ? { state: 'sin_reservar', number: null, holderId: null } : m.court,
-  };
+  }, ctx.now);
   const name = ctx.person(gone).name;
   const text = wasHolder
     ? `${name} se ha dado de baja del ${when(m)} y la reserva estaba a su nombre. Confirmad qué pasa con la pista.`
@@ -73,6 +87,7 @@ function removePlayer(m: Match, gone: string, ctx: Ctx): Outcome {
     ...notify(match, playerIds(match), wasHolder ? 'baja_titular' : 'baja', text, true),
     ...(organizerId !== m.organizerId
       ? notify(match, [organizerId], 'organizas', `Ahora organizas tú el partido del ${when(m)}.`, false) : []),
+    ...offered,
   ]);
 }
 
@@ -85,7 +100,7 @@ export function leave(m: Match, actor: string, ctx: Ctx): Outcome {
 export function adminRemove(m: Match, target: string, reason: string, ctx: Ctx): Outcome {
   scheduled(m, ctx);
   need(isPlayer(m, target), 'Esa persona ya no está en el partido.');
-  const out = removePlayer(m, target, ctx);
+  const out = removePlayer({ ...m, barred: [...m.barred, target] }, target, ctx);
   const told = notify(m, [target], 'quitado',
     `Un administrador te ha quitado del partido del ${when(m)}. Motivo: ${reason}`, true)
     .map((n) => ({ ...n, href: '/app' }));
@@ -138,10 +153,15 @@ export function changeTime(m: Match, actor: string, time: Clock, ctx: Ctx): Outc
   need(m.court.state !== 'reservada', 'Quita primero la pista apuntada.');
   need(time !== m.time, 'Elige una hora distinta.');
   need(hasLead(m.day, time, ctx.now), TEXT_TOO_SOON);
-  const match: Match = { ...m, time, court: { state: 'sin_reservar', number: null, holderId: null } };
-  const day = when(m).split(',')[0];
-  return only(match, notify(match, others(m, actor), 'hora',
-    `El partido del ${day} pasa de las ${m.time} a las ${time}. Si no te viene bien, date de baja.`, true));
+  const moved: Match = { ...m, time, court: { state: 'sin_reservar', number: null, holderId: null } };
+  const { match, notices: offered } = restartTurns(moved, ctx.now);
+  const text = `El partido del ${when(m).split(',')[0]} pasa de las ${m.time} a las ${time}.`;
+  const again = offered.map((n) => n.to);
+  return only(match, [
+    ...notify(match, others(m, actor), 'hora', `${text} Si no te viene bien, date de baja.`, true),
+    ...notify(match, hopefulIds(m).filter((id) => !again.includes(id)), 'hora', text, true),
+    ...offered,
+  ]);
 }
 
 export function openToAll(m: Match, actor: string, range: LevelRange, kind: MatchKind, ctx: Ctx): Outcome {
@@ -149,16 +169,56 @@ export function openToAll(m: Match, actor: string, range: LevelRange, kind: Matc
   organizer(m, actor);
   need(m.visibility === 'privado', 'El partido ya está abierto a todos.');
   need(!isFull(m), 'El partido ya está completo.');
-  return only({ ...m, visibility: 'abierto', range, kind });
+  return only({ ...m, visibility: 'abierto', range, kind, announceAt: ctx.now + ANNOUNCE_DELAY_MS });
 }
 
 export function cancel(m: Match, actor: string, reason: string | null, asAdmin: boolean, ctx: Ctx): Outcome {
   scheduled(m, ctx);
   if (!asAdmin) organizer(m, actor);
-  const match: Match = { ...m, status: 'cancelado', reason };
+  const match: Match = { ...closeSeats(m), status: 'cancelado', reason };
   const why = reason ? ` Motivo: ${reason}` : '';
   return only(match, notify(match, others(m, actor), 'cancelado',
-    `Se ha cancelado el partido del ${when(m)}.${holderReminder(m, ctx)}${why}`, true));
+    `Se ha cancelado el partido del ${when(m)}.${holderReminder(m, ctx)}${why}`, true).concat(
+    notify(match, hopefulIds(m), 'cancelado', `Se ha cancelado el partido del ${when(m)}.`, true)));
+}
+
+/** Quien llama ya ha comprobado que puede esperar (`waitBlock`). */
+export function wait(m: Match, actor: string, ctx: Ctx): Outcome {
+  scheduled(m, ctx);
+  return only({
+    ...m,
+    waiting: [...m.waiting, { memberId: actor, since: ctx.now, until: null }],
+    missed: m.missed.filter((w) => w.memberId !== actor),
+  });
+}
+
+/** Sale de la lista, o dice que no a la plaza que se le ofrecía. */
+export function stopWaiting(m: Match, actor: string, ctx: Ctx): Outcome {
+  return { ...dropWaiter(m, actor, ctx.now), levels: [] };
+}
+
+export const MAX_INVITES = 8;
+/** `muted`: quienes no quieren invitaciones de esa persona. Cuentan igual, para que no se note. */
+export function invite(m: Match, actor: string, ids: ReadonlyArray<string>, muted: ReadonlyArray<string>, ctx: Ctx): Outcome {
+  scheduled(m, ctx);
+  player(m, actor);
+  need(!isFull(m), 'El partido ya está completo.');
+  const fresh = [...new Set(ids)].filter((id) => !isPlayer(m, id) && !m.invites.some((i) => i.memberId === id));
+  need(fresh.length > 0, 'Esas personas ya están invitadas.');
+  need(m.invites.length + fresh.length <= MAX_INVITES, `Puedes invitar a ${MAX_INVITES} personas por partido.`);
+  const match: Match = {
+    ...m,
+    invites: [...m.invites, ...fresh.map((memberId) => ({ memberId, by: actor, at: ctx.now, answer: null, muted: muted.includes(memberId) }))],
+  };
+  return only(match, notify(match, fresh.filter((id) => !muted.includes(id)), 'invitacion',
+    `${ctx.person(actor).name} te invita a un partido: ${when(m)}.`, true));
+}
+
+export function declineInvite(m: Match, actor: string, ctx: Ctx): Outcome {
+  const mine = m.invites.find((i) => i.memberId === actor && !i.muted && i.answer === null);
+  if (!mine) return only(m);
+  const match: Match = { ...m, invites: m.invites.map((i) => (i === mine ? { ...i, answer: 'no' } : i)) };
+  return only(match, notify(match, [mine.by], 'invitacion_no', `${ctx.person(actor).name} no puede jugar el ${when(m)}.`, false));
 }
 
 function checkedProposal(m: Match, actor: string, teams: Teams, sets: ReadonlyArray<SetScore>, now: number): Proposal {

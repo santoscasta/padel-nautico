@@ -1,6 +1,6 @@
 /** Modelo del partido y consultas que no lo cambian. */
 import type { LevelRange, Tenths } from './level';
-import { formatTenths, inRange, isAnyLevel } from './level';
+import { formatTenths, isAnyLevel } from './level';
 import type { PushDraft } from './notice-push';
 import type { LevelChange } from './rating';
 import type { SetScore } from './score';
@@ -23,7 +23,32 @@ export type Teams = Readonly<{ a: readonly [string, string]; b: readonly [string
 export type Proposal = Readonly<{ by: string; at: number; teams: Teams; sets: ReadonlyArray<SetScore> }>;
 export type Court = Readonly<{ state: CourtState; number: number | null; holderId: string | null }>;
 
-export type Match = Readonly<{
+/** `until`: hasta cuándo se le guarda la plaza, si es su turno. */
+export type Waiter = Readonly<{ memberId: string; since: number; until: number | null }>;
+/** `muted`: la otra persona no quiere invitaciones de quien la hizo. No la ve, y a quien invita no se le dice. */
+export type Invite = Readonly<{ memberId: string; by: string; at: number; answer: 'si' | 'no' | null; muted: boolean }>;
+/** Partido de un cruce de torneo o liga: solo entran esos cuatro y las parejas no cambian. */
+export type FixtureRef = Readonly<{ competitionId: string; fixtureId: string; title: string; decisive: boolean; teams: Teams }>;
+
+export type MatchExtra = Readonly<{
+  waiting: ReadonlyArray<Waiter>;
+  /** Turnos perdidos, para decírselo a quien llega tarde. */
+  missed: ReadonlyArray<Readonly<{ memberId: string; until: number }>>;
+  invites: ReadonlyArray<Invite>;
+  /** A quién ha quitado un administrador: no puede apuntarse a la espera. */
+  barred: ReadonlyArray<string>;
+  /** Quien ha estado o ya fue avisado: no se le vuelve a proponer. */
+  known: ReadonlyArray<string>;
+  /** Cuándo proponerlo a quien le venga bien («Avísame»). */
+  announceAt: number | null;
+  repeatOf: string | null;
+  fixture: FixtureRef | null;
+}>;
+export const NO_EXTRA: MatchExtra = {
+  waiting: [], missed: [], invites: [], barred: [], known: [], announceAt: null, repeatOf: null, fixture: null,
+};
+
+export type Match = MatchExtra & Readonly<{
   id: string;
   code: string;
   day: Day;
@@ -133,26 +158,6 @@ export type Joiner = Readonly<{ id: string; elo: number | null; level: Tenths | 
 export const TEXT_NO_LEVEL = 'Antes de jugar, contesta cinco preguntas para saber tu nivel.';
 export const TEXT_DAY_TAKEN = 'Ya tienes un partido ese día. El club permite un turno por persona y día.';
 export const TEXT_FULL = 'El partido se acaba de completar.';
-
-/** Primera razón por la que no puede unirse, en el orden del diseño (§3.4). */
-export function joinBlock(
-  m: Match,
-  who: Joiner,
-  opts: Readonly<{ now: number; busyThatDay: boolean; hasLink: boolean }>,
-): string | null {
-  if (who.elo === null) return TEXT_NO_LEVEL;
-  if (m.status !== 'programado' || opts.now >= startOf(m)) return 'Este partido ya no admite jugadores.';
-  if (isFull(m)) return TEXT_FULL;
-  if (opts.busyThatDay) return TEXT_DAY_TAKEN;
-  if (m.visibility === 'privado') {
-    return opts.hasLink ? null : 'A un partido privado se entra solo con su enlace.';
-  }
-  if (!kindFits(m.kind, who.gender)) return `Es un partido ${m.kind}.`;
-  if (!inRange(who.elo, m.range)) {
-    return `Es para niveles de ${formatTenths(m.range.min)} a ${formatTenths(m.range.max)} y el tuyo es ${formatTenths(who.level ?? 10)}.`;
-  }
-  return null;
-}
 
 export type StatusTag = Readonly<{ text: string; tone: 'oro' | 'cesped' | 'cielo' | 'casco' | 'brote' | 'niebla' }>;
 

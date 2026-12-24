@@ -24,8 +24,11 @@ export const pushAt = ({ starts }: PushDraft, now: number): number =>
 
 const on = (m: Match): string => `${dayShort(m.day)}, ${m.time}`;
 
-const URGENT: ReadonlySet<string> = new Set(['baja', 'baja_titular', 'quitado', 'pista', 'sin_pista', 'hora', 'cancelado']);
-const TEXTS: Readonly<Record<string, (m: Match) => string>> = {
+const URGENT: ReadonlySet<string> = new Set([
+  'baja', 'baja_titular', 'quitado', 'pista', 'sin_pista', 'hora', 'cancelado',
+  'turno', 'plaza_libre',
+]);
+const TEXTS: Readonly<Record<string, (m: Match, to: string) => string>> = {
   completo: (m) => `Ya sois cuatro para el ${on(m)}.`,
   baja: (m) => `Queda una plaza libre en tu partido del ${on(m)}.`,
   baja_titular: (m) => `Revisad la pista del ${on(m)}: el titular se ha dado de baja.`,
@@ -43,10 +46,14 @@ const TEXTS: Readonly<Record<string, (m: Match) => string>> = {
   confirmar: (m) => `Confirma el resultado del ${on(m)} antes del ${momentText(awaiting(m)?.until ?? 0)}.`,
   responder: (m) => `Responde al resultado del ${on(m)} antes del ${momentText(awaiting(m)?.until ?? 0)}.`,
   discutido: () => 'La otra pareja apunta otro resultado. Respóndele en Pala.',
+  turno: (m, to) => `Hay una plaza para ti el ${on(m)}. Contesta antes de las ${clockOf(m.waiting.find((w) => w.memberId === to)?.until ?? 0)}.`,
+  plaza_libre: (m) => `Hay una plaza libre el ${on(m)}. Entra quien llegue antes.`,
+  invitacion: (m) => `Te invitan a un partido: ${on(m)}.`,
+  avisame: (m) => `Sale un partido para ti: ${on(m)}. ${m.players.length === 3 ? 'Falta 1' : `Faltan ${4 - m.players.length}`}.`,
   revision_admin: () => 'Hay un resultado por revisar.',
 };
 
-export function pushFor(kind: string, m: Match): PushDraft | null {
-  const text = TEXTS[kind]?.(m);
+export function pushFor(kind: string, m: Match, to: string): PushDraft | null {
+  const text = TEXTS[kind]?.(m, to);
   return text ? { text, starts: URGENT.has(kind) ? startOf(m) : null } : null;
 }

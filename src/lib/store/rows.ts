@@ -1,6 +1,6 @@
 /** Traducción entre las filas de la base de datos y el dominio. */
 import { nextAt } from '@/lib/domain/advance';
-import type { Match, NoticeDraft, Proposal, Seat } from '@/lib/domain/match';
+import { NO_EXTRA, type Match, type MatchExtra, type NoticeDraft, type Proposal, type Seat } from '@/lib/domain/match';
 import { pushAt } from '@/lib/domain/notice-push';
 import type { Commit, LevelEntry, Member, MemberPatch, Notice } from './types';
 
@@ -55,6 +55,7 @@ export function memberRow(m: Member): Row {
 export function matchFrom(r: Row): Match {
   const players = (r.club_match_players ?? []) as ReadonlyArray<Row>;
   return {
+    ...NO_EXTRA, ...(r.extra as Partial<MatchExtra> | null), repeatOf: text(r.repeat_of),
     id: String(r.id),
     code: String(r.code),
     day: String(r.day).slice(0, 10),
@@ -89,6 +90,9 @@ export const noticeRow = (n: NoticeDraft, now: number): Row => ({
   push_text: n.push?.text ?? null, push_at: n.push ? iso(pushAt(n.push, now)) : null,
 });
 
+const extraRow = ({ waiting, missed, invites, barred, known, announceAt, fixture }: MatchExtra): Row =>
+  ({ waiting, missed, invites, barred, known, announceAt, fixture });
+
 export function commitPayload({ match: m, expected, notices, levels }: Commit, now: number): Row {
   return {
     expected,
@@ -100,6 +104,7 @@ export function commitPayload({ match: m, expected, notices, levels }: Commit, n
       status: m.status, proposal: m.proposal, counter: m.counter, final: m.final,
       review_at: iso(m.reviewAt), reason: m.reason,
       created_at: iso(m.createdAt), ticked_at: iso(m.tickedAt), next_at: iso(nextAt(m)), version: m.version,
+      repeat_of: m.repeatOf, extra: extraRow(m),
     },
     players: m.players.map((p) => ({ member_id: p.memberId, seat: p.seat, joined_at: iso(p.joinedAt) })),
     levels: levels.map((l) => ({ member_id: l.memberId, before: l.before, after: l.after, outcome: l.outcome })),

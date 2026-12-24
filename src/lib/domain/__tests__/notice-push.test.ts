@@ -35,7 +35,7 @@ describe('texto del móvil', () => {
   });
   it('unirse sin completar se queda en la campana', () => {
     expect(join(match(['a']), 'b', 2, ctx(now)).notices[0].push).toBeNull();
-    expect(pushFor('resultado', match())).toBeNull();
+    expect(pushFor('resultado', match(), 'a')).toBeNull();
   });
   it('la víspera a las 08:00 recuerda la reserva pendiente al encargado', () => {
     const morning = at('2026-12-25', '08:01');

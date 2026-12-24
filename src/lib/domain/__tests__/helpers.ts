@@ -1,5 +1,5 @@
 import type { Ctx, Person } from '../advance';
-import type { Match, Seat, Teams } from '../match';
+import { NO_EXTRA, type Match, type Seat, type Teams } from '../match';
 import { instant } from '../time';
 
 export const SATURDAY = '2026-12-26';
@@ -14,7 +14,7 @@ export function ctx(now: number, people: ReadonlyArray<Person> = [], admins: Rea
 export function match(ids: ReadonlyArray<string> = ['a'], patch: Partial<Match> = {}): Match {
   const createdAt = at('2026-12-21', '10:00');
   return {
-    id: 'm1', code: 'codigo', day: SATURDAY, time: '19:30', visibility: 'abierto', range: { min: 25, max: 35 },
+    ...NO_EXTRA, id: 'm1', code: 'codigo', day: SATURDAY, time: '19:30', visibility: 'abierto', range: { min: 25, max: 35 },
     kind: 'todos', organizerId: ids[0], bookerId: ids[0],
     players: ids.map((memberId, i) => ({ memberId, seat: (i + 1) as Seat, joinedAt: createdAt + i })),
     court: { state: 'sin_reservar', number: null, holderId: null }, status: 'programado',

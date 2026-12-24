@@ -10,6 +10,7 @@ import {
   type Commit, type CommitResult, type LevelEntry, type Member, type MemberStatus, type Notice, type MailState, type OutgoingMail,
   type OutgoingPush, type Store, type VapidKeys,
 } from './types';
+import { MemorySocial } from './memory-social';
 import { matchesWords, searchWords } from './search';
 
 type StoredNotice = Notice & Readonly<{ memberId: string; mailState: string; pushText: string | null; pushState: string; pushAt: number | null }>;
@@ -19,6 +20,11 @@ const plays = (m: Match, id: string): boolean => m.players.some((p) => p.memberI
 const byStart = (a: Match, b: Match): number => `${a.day}${a.time}`.localeCompare(`${b.day}${b.time}`);
 
 export class MemoryStore implements Store {
+  readonly social: MemorySocial = new MemorySocial({
+    matches: () => [...this.matches.values()],
+    members: () => [...this.members.values()],
+    heard: (id, since) => this.notices.filter((n) => n.memberId === id && n.kind === 'avisame' && n.pushText && n.createdAt >= since).length,
+  });
   private members = new Map<string, Member>();
   private matches = new Map<string, Match>();
   private levels: ReadonlyArray<LevelEntry> = [];
@@ -75,6 +81,7 @@ export class MemoryStore implements Store {
     this.levels = this.levels.filter((l) => l.memberId !== id);
     this.photos.delete(id);
     this.devices = this.devices.filter((d) => d.memberId !== id);
+    this.social.forget(id);
     if (!m) return;
     this.members.set(id, {
       ...m, status: 'borrado', firstName: null, lastName: null, memberNumber: null, gender: 'nd', email: null,
@@ -116,6 +123,8 @@ export class MemoryStore implements Store {
       const sameCourt = (m: Match) => m.time === match.time && m.court.number === match.court.number;
       if (match.court.number && rest.some(sameCourt)) return 'pista_ocupada';
     }
+    const twin = (m: Match) => active(m) && m.id !== match.id && m.repeatOf === match.repeatOf;
+    if (match.repeatOf && active(match) && [...this.matches.values()].some(twin)) return 'ya_repetido';
     if (levels.some((l) => this.members.get(l.memberId)?.elo !== l.before)) return 'conflicto';
 
     const now = this.clock();
@@ -216,6 +225,7 @@ export class MemoryStore implements Store {
   async purge(now: number) {
     const limit = now - 90 * DAY_MS;
     this.notices = this.notices.filter((n) => n.createdAt >= limit);
+    this.social.purge(now);
     return [...this.members.values()]
       .filter((m) => m.status === 'rechazado' && (m.decidedAt ?? now) < limit).map((m) => m.id);
   }

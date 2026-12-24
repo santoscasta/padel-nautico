@@ -8,10 +8,11 @@ import {
   type Match, type NoticeDraft, type Outcome, type Proposal,
   responders,
 } from './match';
-import { pushFor } from './notice-push';
+import { hopefulIds, notify, playerIds, when } from './notices';
 import { rate, type LevelChange } from './rating';
 import { scoreText, winnerOf } from './score';
-import { addDays, BOOKING_REMINDER_MS, bookingOpensAt, dayShort, HOUR, instant, MINUTE, momentText, startOf } from './time';
+import { endTurns, expireOffers, seatsFor, waitSteps } from './waitlist';
+import { addDays, BOOKING_REMINDER_MS, bookingOpensAt, HOUR, instant, MINUTE, momentText, startOf } from './time';
 
 export type Person = Readonly<{ id: string; name: string; elo: number; rated: number }>;
 export type Ctx = Readonly<{
@@ -19,6 +20,8 @@ export type Ctx = Readonly<{
   person: (id: string) => Person;
   /** Administradores en activo. */
   admins: ReadonlyArray<string>;
+  /** A quién le viene bien este partido, si toca proponerlo. `sound` es falso si hoy ya ha recibido bastantes. */
+  interested?: ReadonlyArray<Readonly<{ id: string; sound: boolean }>>;
 }>;
 
 /** Un recordatorio que llega más tarde que esto ya no dice la verdad. */
@@ -26,19 +29,7 @@ const REMINDER_GRACE = 3 * HOUR;
 /** Los que siguen siendo ciertos más tarde aguantan hasta la siguiente tarea diaria. */
 const LONG_GRACE = 25 * HOUR;
 
-export const when = (m: Match): string => `${dayShort(m.day)}, ${m.time}`;
-export const hrefOf = (m: Match): string => `/app/partidos/${m.id}`;
-export const playerIds = (m: Match): ReadonlyArray<string> => m.players.map((p) => p.memberId);
-
-export function notify(
-  m: Match,
-  to: ReadonlyArray<string>,
-  kind: string,
-  text: string,
-  mail: boolean,
-): ReadonlyArray<NoticeDraft> {
-  return [...new Set(to)].map((id) => ({ to: id, kind, text, mail, href: hrefOf(m), push: pushFor(kind, m) }));
-}
+export { hrefOf, notify, playerIds, when } from './notices';
 
 export const holderReminder = (m: Match, ctx: Ctx): string =>
   m.court.state === 'reservada' && m.court.holderId
@@ -99,7 +90,37 @@ function dayBeforeNotice(m: Match): ReadonlyArray<NoticeDraft> {
     : notify(m, playerIds(m), 'falta_pista', `Mañana jugáis a las ${m.time} y no hay ninguna pista apuntada.`, true);
 }
 
-function startMatch(m: Match): Outcome {
+const ANNOUNCE_LEAD_MS = 90 * MINUTE;
+/** «Avísame»: se propone una sola vez a cada persona. */
+function announce(m: Match, ctx: Ctx): Outcome {
+  const match: Match = { ...m, announceAt: null };
+  const open = m.visibility === 'abierto' && !m.fixture && seatsFor(m, null) > 0 && startOf(m) - ctx.now >= ANNOUNCE_LEAD_MS;
+  if (!open) return { match, notices: [], levels: [] };
+  const skip = [...playerIds(m), ...hopefulIds(m), ...m.known];
+  const targets = (ctx.interested ?? []).filter((t) => !skip.includes(t.id));
+  const missing = 4 - m.players.length;
+  const text = `Sale un partido para ti: ${when(m)}. ${missing === 1 ? 'Falta 1' : `Faltan ${missing}`}.`;
+  return {
+    match: { ...match, known: [...m.known, ...targets.map((t) => t.id)] },
+    notices: targets.flatMap((t) => notify(match, [t.id], 'avisame', text, false).map((n) => (t.sound ? n : { ...n, push: null }))),
+    levels: [],
+  };
+}
+
+function plazaSteps(m: Match): ReadonlyArray<Step> {
+  const { expireAt, lastCallAt } = waitSteps(m);
+  return [
+    ...(expireAt === null ? [] : [change(expireAt, (ctx) => ({ ...expireOffers(m, ctx.now), levels: [] }))]),
+    ...(lastCallAt === null ? [] : [change(lastCallAt, () => ({ ...endTurns(m), levels: [] }))]),
+    ...(m.announceAt === null ? [] : [change(m.announceAt, (ctx) => announce(m, ctx))]),
+  ];
+}
+
+/** Al empezar o cancelarse ya nadie espera. */
+export const closeSeats = (m: Match): Match => ({ ...m, waiting: [], missed: [], announceAt: null });
+
+function startMatch(before: Match): Outcome {
+  const m = closeSeats(before);
   if (isFull(m)) return { match: { ...m, status: 'por_resultado' }, notices: [], levels: [] };
   const match: Match = { ...m, status: 'cancelado', reason: 'No llegasteis a cuatro.' };
   return {
@@ -123,6 +144,7 @@ function steps(m: Match): ReadonlyArray<Step> {
               `La reserva para el ${when(m)} ya está abierta. Resérvala y apúntala en Pala.`, false), m)]
           : []),
         reminder(instant(addDays(m.day, -1), '20:00'), () => dayBeforeNotice(m), m),
+        ...plazaSteps(m),
         change(start, () => startMatch(m)),
       ];
     case 'por_resultado':

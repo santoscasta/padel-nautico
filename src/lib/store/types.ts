@@ -1,3 +1,5 @@
+import type { Absence } from '@/lib/domain/absences';
+import type { Availability, SlotKey } from '@/lib/domain/availability';
 import type { Device } from '@/lib/domain/device';
 import type { Gender, Match, NoticeDraft } from '@/lib/domain/match';
 import type { LevelChange } from '@/lib/domain/rating';
@@ -37,7 +39,7 @@ export type Notice = Readonly<{
 }>;
 
 export type LevelEntry = LevelChange & Readonly<{ matchId: string; createdAt: number }>;
-export type CommitResult = 'ok' | 'conflicto' | 'dia_ocupado' | 'pista_ocupada';
+export type CommitResult = 'ok' | 'conflicto' | 'dia_ocupado' | 'pista_ocupada' | 'ya_repetido';
 export type Commit = Readonly<{
   match: Match;
   /** Versión que se leyó, o null si el partido es nuevo. */
@@ -65,7 +67,43 @@ export interface PushStore {
   initVapid(keys: VapidKeys): Promise<VapidKeys>;
 }
 
+/** Quien quiere que le avisen a esa hora, y cuántas propuestas le han sonado desde un momento dado. */
+export type Seeker = Readonly<{ member: Member; heard: number }>;
+
+/** Lo que una persona guarda sobre otras, y lo que busca. Nada de esto lo ve la otra persona. */
+export interface SocialStore {
+  getAvailability(memberId: string): Promise<Availability>;
+  setAvailability(memberId: string, value: Availability): Promise<void>;
+  /** Socios aprobados y con nivel que buscan en esa franja y no juegan ese día. */
+  seekers(slot: SlotKey, day: Day, since: number): Promise<ReadonlyArray<Seeker>>;
+
+  companions(memberId: string): Promise<ReadonlyArray<string>>;
+  addCompanions(memberId: string, ids: ReadonlyArray<string>): Promise<void>;
+  removeCompanion(memberId: string, id: string): Promise<void>;
+  /** De esas personas, con cuáles ha coincidido en un partido ya empezado. */
+  playedWith(memberId: string, ids: ReadonlyArray<string>): Promise<ReadonlyArray<string>>;
+
+  mutes(memberId: string): Promise<ReadonlyArray<string>>;
+  /** De esas personas, cuáles no quieren invitaciones de `memberId`. */
+  mutedBy(memberId: string, ids: ReadonlyArray<string>): Promise<ReadonlyArray<string>>;
+  setMute(memberId: string, id: string, on: boolean): Promise<void>;
+  invitesSince(memberId: string, since: number): Promise<number>;
+
+  /** Partidos por jugar en los que espera plaza o tiene una invitación que puede ver. */
+  hopefulFor(memberId: string): Promise<ReadonlyArray<Match>>;
+  /** La repetición viva de un partido. */
+  repeatOf(matchId: string): Promise<Match | null>;
+
+  /** Sustituye lo que esa persona había marcado en el partido. */
+  reportAbsences(matchId: string, by: string, ids: ReadonlyArray<string>, matchStart: number): Promise<void>;
+  absencesBy(memberId: string): Promise<ReadonlyArray<Absence>>;
+  /** Solo para administradores. Sin `memberId`, las de todos. */
+  absencesOf(since: number, memberId?: string): Promise<ReadonlyArray<Absence>>;
+  dismissAbsence(matchId: string, memberId: string): Promise<void>;
+}
+
 export interface Store extends PushStore {
+  readonly social: SocialStore;
   getMember(id: string): Promise<Member | null>;
   getMembers(ids: ReadonlyArray<string>): Promise<ReadonlyArray<Member>>;
   membersByEmail(emails: ReadonlyArray<string>): Promise<ReadonlyArray<Member>>;
