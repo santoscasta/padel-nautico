@@ -39,7 +39,7 @@ Next.js 16 (App Router), React 19, Tailwind 4 y Supabase.
 2. Configura las variables de `.env.example` en Railway, con `ADMIN_EMAILS` y `PRIVACY_CONTACT`, y vuelve a desplegar.
 3. En Supabase, activa Google y permite la dirección `/auth/callback`.
 
-En Railway (`railway.json`) el propio servidor lanza cada hora los plazos y los recordatorios (`src/instrumentation.ts`).
+En Railway el propio servidor lanza cada hora los plazos y los recordatorios (`src/instrumentation.ts`).
 Con una sola copia del servidor no hace falta nada más. Sin las claves de Supabase, la portada avisa de que aún no está abierta.
 
 En Vercel, `vercel.json` lanza `/api/cron/plazos` una vez al día. La app cierra los plazos también al abrirse, así que funciona
