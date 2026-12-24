@@ -112,10 +112,7 @@ export default async function MatchesPage({ searchParams }: PageProps<'/app'>) {
         {busy && <Banner>Ya juegas este día, así que no puedes unirte a otro.</Banner>}
         {list.map((m) => <MatchCard key={m.id} match={matchView(m, people, me.id)} canJoin={canJoin(m)} />)}
         {list.length === 0 && hidden === 0 && (
-          <Empty actions={<>
-            <Link href={createHref} className="boton boton-principal">Crear partido</Link>
-            {!availability.on && <Link href="/app/avisame" className="boton boton-secundario">Avísame si sale un partido</Link>}
-          </>}>
+          <Empty actions={<Link href={createHref} className="boton boton-principal">Crear partido</Link>}>
             Nadie ha creado partido para {day === today ? 'hoy' : `el ${weekdayOf(day)}`}. Crea el primero y compártelo.
           </Empty>
         )}

@@ -4,13 +4,13 @@ import { ChevronRight, Trophy } from 'lucide-react';
 import { running } from '@/lib/competitions/load';
 import { entryOf, proposalTasks, tasksOf, type FixtureTask } from '@/lib/competitions/summary';
 import type { Deps } from '@/lib/service/deps';
+import { cn } from '@/lib/utils/cn';
 
-/** Una fila bajo el título de Partidos, solo si hay algo abierto o en juego. */
+/** Una fila fija bajo el título de Partidos: destaca si hay algo abierto o en juego. */
 export async function CompetitionsRow({ deps }: { deps: Deps }) {
   const entry = entryOf(await running(deps), deps.now());
-  if (!entry) return null;
   return (
-    <Link href={entry.href} className="flex min-h-14 items-center gap-3 rounded-campo bg-oro-suave px-4 py-2 font-semibold hover:bg-oro">
+    <Link href={entry.href} className={cn('flex min-h-14 items-center gap-3 rounded-campo px-4 py-2 font-semibold', entry.live ? 'bg-oro-suave hover:bg-oro' : 'bg-blanco hover:bg-cielo-suave')}>
       <Trophy aria-hidden="true" size={22} className="flex-none" />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{entry.text}</span>
       <ChevronRight aria-hidden="true" className="flex-none" />

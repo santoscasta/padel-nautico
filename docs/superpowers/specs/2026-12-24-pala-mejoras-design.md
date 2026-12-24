@@ -74,7 +74,7 @@ En Perfil, las filas nuevas van tras «Editar perfil», en este orden: «Avisos 
 - Quien crea el partido no sabe a quién ni a cuántos se ha avisado.
 
 **Pantallas**
-- **Partidos:** debajo de «Solo los que puedo jugar», una fila: «Avísame si sale un partido» o, si está encendido, «Te avisamos: martes noche, sábado mañana» (con más de dos franjas, «Te avisamos en 5 franjas»). También como botón secundario cuando el día está vacío.
+- **Partidos:** debajo de «Solo los que puedo jugar», una fila: «Avísame si sale un partido» o, si está encendido, «Te avisamos: martes noche, sábado mañana» (con más de dos franjas, «Te avisamos en 5 franjas»). No se repite cuando el día está vacío.
 - **`/app/avisame`:** título «Avísame si sale un partido». Texto: «Marca cuándo te viene bien. Te avisaremos si sale un partido de tu nivel.» Interruptor «Avisarme», rejilla y botón «Guardar».
 - **Rejilla:** una fila por día. A 320 px, el nombre del día arriba y debajo tres casillas de 48 px de alto a partes iguales; desde 768 px, tabla de cuatro columnas. Marcada: fondo `brote`, borde `cesped` de 2 px y marca de verificación. Cada casilla se lee «Martes, noche, desde las 18:00».
 - Al guardar: «Guardado. Te avisaremos.» Sin ninguna franja: «Marca al menos una franja o apaga los avisos.» Sin nivel: «Te falta el nivel para poder jugar.» → «Contestar cinco preguntas». Sin avisos en el dispositivo: «Los verás en la campana. Para recibirlos en el móvil, activa los avisos.» → «Activar avisos».
@@ -288,7 +288,7 @@ Ganar, **3 puntos**; empatar, 1; perder, 0. Quien no juega, 0. Con igualdad a pu
 - **Cancelar la competición** exige motivo, cancela las fechas pendientes y conserva lo jugado.
 
 ### 9.6 Pantallas y textos
-- **Entrada en Partidos:** una fila bajo el título, solo si hay algo abierto o en juego: «Liga de primavera · Inscripción hasta el 12 de marzo».
+- **Entrada en Partidos:** una fila fija bajo el título. Con algo abierto o en juego, destacada: «Liga de primavera · Inscripción hasta el 12 de marzo». Si no, «Torneos y liga», que lleva a la lista.
 - **`/app/competiciones`:** «Torneos y liga», con «Inscripción abierta», «En juego» y «Terminadas». Vacío: «Ahora no hay torneos ni liga. Los verás aquí cuando se abra la inscripción.»
 - **Ficha en inscripción:** fechas, nivel, tipo, «7 de 12 parejas», lista de parejas y botón «Inscribirme con mi pareja». Hoja: compañeros que encajan o «Enviar enlace a mi pareja». Aviso: «Los socios verán vuestros nombres y resultados en esta competición.»
 - Estados propios: «Esperando a que Jaime L. acepte.» · «Estáis inscritos.» · «Sois la 1.ª pareja en reserva.» Quien recibe la propuesta: «Aceptar» / «No, gracias». Retirarse: «¿Os retiráis? Se retira la pareja entera y no se puede deshacer.» «Retirarnos» / «Seguir».

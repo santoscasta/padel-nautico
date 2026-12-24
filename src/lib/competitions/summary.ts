@@ -44,19 +44,21 @@ export function cardOf(s: CompetitionState, now: number, people: People, me: str
   };
 }
 
-export type Entry = Readonly<{ href: string; text: string }>;
+/** `live`: hay algo abierto o en juego. */
+export type Entry = Readonly<{ href: string; text: string; live: boolean }>;
 
-/** La fila de Partidos: una sola, aunque haya varias. */
-export function entryOf(states: ReadonlyArray<CompetitionState>, now: number): Entry | null {
+/** La fila de Partidos: una sola, aunque haya varias. Sin ninguna, lleva igualmente a la lista. */
+export function entryOf(states: ReadonlyArray<CompetitionState>, now: number): Entry {
   const open = states.filter((s) => sectionOf(s, now) === 'abierta')
     .toSorted((a, b) => a.competition.closesOn.localeCompare(b.competition.closesOn));
   const live = [...open, ...states.filter((s) => sectionOf(s, now) === 'en_juego')];
   const [first] = live;
-  if (!first) return null;
+  if (!first) return { href: '/app/competiciones', text: 'Torneos y liga', live: false };
   const more = live.length > 1 ? ` · y ${live.length - 1} más` : '';
   return {
     href: live.length > 1 ? '/app/competiciones' : `/app/competiciones/${first.competition.id}`,
     text: `${first.competition.name} · ${statusLine(first, now)}${more}`,
+    live: true,
   };
 }
 

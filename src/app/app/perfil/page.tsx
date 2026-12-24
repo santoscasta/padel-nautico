@@ -94,6 +94,7 @@ export default async function ProfilePage() {
           <PushSwitch memberId={me.id} publicKey={publicKey} className={row} />
           <Link href="/app/avisame" className={row}>Avísame si sale un partido<ChevronRight aria-hidden="true" /></Link>
           <Link href="/app/companeros" className={row}>Compañeros<ChevronRight aria-hidden="true" /></Link>
+          <Link href="/app/competiciones" className={row}>Torneos y liga<ChevronRight aria-hidden="true" /></Link>
           {me.rated === 0 && me.elo !== null && <Link href="/nivel" className={row}>Repetir cuestionario<ChevronRight aria-hidden="true" /></Link>}
           <details className="plegado border-t border-linea">
             <summary className={row}>Cómo funciona el nivel<ChevronDown aria-hidden="true" /></summary>

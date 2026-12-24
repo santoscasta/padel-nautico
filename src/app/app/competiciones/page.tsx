@@ -26,7 +26,7 @@ function Row({ card: c }: { card: Card }) {
 }
 
 export default async function CompetitionsPage() {
-  const { member: me } = await requireActive('/app/competiciones');
+  const { member: me, isAdmin } = await requireActive('/app/competiciones');
   const deps = await freshDeps();
   const states = [...await running(deps), ...await deps.store.competitions.list(['terminada', 'cancelada'], FINISHED_SHOWN)];
   const people = await peopleOf(deps, states);
@@ -37,7 +37,7 @@ export default async function CompetitionsPage() {
         <Back href="/app">Partidos</Back>
         <h1 className="text-pagina">Torneos y liga</h1>
       </div>
-      {states.length === 0 && <Empty>Ahora no hay torneos ni liga. Los verás aquí cuando se abra la inscripción.</Empty>}
+      {states.length === 0 && <Empty actions={isAdmin && <Link href="/app/admin?seccion=competiciones" className="boton boton-principal">Crear competición</Link>}>Ahora no hay torneos ni liga. Los verás aquí cuando se abra la inscripción.</Empty>}
       {SECTIONS.map(([key, title]) => {
         const list = states.filter((s) => sectionOf(s, now) === key);
         return list.length > 0 && (
