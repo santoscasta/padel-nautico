@@ -1,31 +1,44 @@
-# Padeljarto
+# Pala
 
-Private PWA for running padel tournaments among 12–30 friends. Next.js 16 App Router + Supabase + Tailwind v4.
+App web para que los socios de un club náutico organicen partidos de pádel acordes a su nivel. Es una iniciativa de
+socios: no es una app oficial del club y **no reserva pistas**, que se siguen reservando en el Área de Socios.
 
-## Local setup
+- Diseño de producto: [docs/superpowers/specs/2026-12-24-club-nautico-design.md](docs/superpowers/specs/2026-12-24-club-nautico-design.md)
+- Datos públicos del club y sus fuentes: [docs/club/datos-del-club.md](docs/club/datos-del-club.md)
 
-1. `pnpm install`
-2. Copy `.env.example` → `.env.local` and fill values.
-3. Start Supabase locally: `supabase start`
-4. Apply migrations: `supabase db reset`
-5. Run dev server: `pnpm dev`
+## Verla en local con datos inventados
 
-## Tests
+```bash
+npm install
+```
 
-- Unit + integration: `pnpm test`
-- Watch: `pnpm test:watch`
-- Coverage gate: 80% on `src/lib/domain/**`
+```bash
+npm run build && npm run demo
+```
 
-## Deploy
+Abre `http://localhost:3210` y entra como socia, como administrador o como persona nueva. No necesita base de datos.
 
-- App: Vercel (connect this repo; set env vars from `.env.example`).
-- Database: Supabase project; push migrations with `supabase db push`.
-- Edge function: `supabase functions deploy notify --no-verify-jwt`.
+## Comprobaciones
 
-## Architecture
+`npm run lint`, `npm run typecheck`, `npm test` (con cobertura mínima del 80 %) y `npm run build`.
+`npm run icons` regenera los iconos y la imagen social.
 
-- `src/lib/domain/**` — pure logic (rating, bracket, scoring). Fully unit-tested.
-- `src/lib/repositories/**` — `Repository` interface + `InMemoryRepository` + `SupabaseRepository`. Contract tests run against both.
-- `src/app/**` — Next.js App Router, server actions, and UI.
-- `supabase/migrations/**` — schema, RLS, triggers, RPCs.
-- `supabase/functions/notify/**` — email dispatcher.
+## Cómo está hecha
+
+Next.js 16 (App Router), React 19, Tailwind 4 y Supabase.
+
+- `src/lib/domain`: reglas puras (nivel, tanteo, plazos, partido). Sin red ni reloj propio.
+- `src/lib/service`: casos de uso. Ponen al día los plazos vencidos antes de leer o cambiar un partido.
+- `src/lib/store`: almacén con dos versiones, Supabase y memoria (pruebas y demostración).
+- `src/app`: pantallas y acciones de servidor. Cada una comprueba la sesión por su cuenta.
+- `supabase/migrations`: `20261224000000_pala_club.sql` crea las tablas `club_*`. El navegador no accede a la base de datos.
+
+## Publicarla
+
+1. Haz copia de seguridad de la base de datos y aplica las migraciones pendientes.
+2. Configura las variables de `.env.example` en Vercel, con `ADMIN_EMAILS`, `CRON_SECRET` y `PRIVACY_CONTACT`.
+3. En Supabase, activa Google y permite la dirección `/auth/callback`.
+
+`vercel.json` lanza `/api/cron/plazos` una vez al día. La app cierra los plazos también al abrirse, así que funciona
+igual; pero los recordatorios por correo salen con esa frecuencia. Para que salgan cada hora, llama a la misma dirección
+con `Authorization: Bearer <CRON_SECRET>` desde `pg_cron` de Supabase o con un plan de Vercel que lo permita.

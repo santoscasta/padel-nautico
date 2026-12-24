@@ -486,7 +486,7 @@ Todos salen en la app. Los marcados con ✉ van también por correo si «Avisos 
 | Un administrador quita a un jugador ✉ | Ese jugador; los demás reciben «Baja» | Un administrador te ha quitado del partido del [partido]. Motivo: [motivo]. |
 | 90 min tras el inicio, sin resultado | Jugadores | ¿Cómo quedó el partido? Apunta el resultado. |
 | Resultado apuntado ✉ | Rivales | [Nombre] ha apuntado [tanteo]. Confírmalo antes del [fecha y hora]. |
-| 24 h sin respuesta ✉ | Quienes deben responder | Quedan 24 horas para responder al resultado del [partido]. |
+| 24 h sin respuesta ✉ | Quienes deben responder | Responde al resultado del [partido] antes del [día y hora]. |
 | Resultado discutido ✉ | Pareja que propuso | La otra pareja apunta otro resultado: [tanteo]. Acéptalo o recházalo antes del [fecha y hora]. |
 | En revisión ✉ | Jugadores y administradores | No hay acuerdo en el resultado del [partido]. Decidirá un administrador. |
 | Resultado cerrado | Los cuatro, también quien lo cierra | Resultado confirmado: [tanteo]. Tu nivel pasa de [x,xx] a [x,xx]. (Empate: Tu nivel no cambia.) |
