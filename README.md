@@ -25,23 +25,23 @@ Abre `http://localhost:3210` y entra como socia, como administrador o como perso
 
 ## Cómo está hecha
 
-Next.js 16 (App Router), React 19, Tailwind 4 y Supabase.
+Next.js 16 (App Router), React 19, Tailwind 4 y Postgres.
 
 - `src/lib/domain`: reglas puras (nivel, tanteo, plazos, partido). Sin red ni reloj propio.
 - `src/lib/service`: casos de uso. Ponen al día los plazos vencidos antes de leer o cambiar un partido.
-- `src/lib/store`: almacén con dos versiones, Supabase y memoria (pruebas y demostración).
+- `src/lib/store`: almacén con dos versiones, Postgres y memoria (pruebas y demostración).
 - `src/app`: pantallas y acciones de servidor. Cada una comprueba la sesión por su cuenta.
-- `supabase/migrations`: `20261224000000_pala_club.sql` crea las tablas `club_*`. El navegador no accede a la base de datos.
+- `src/lib/auth`: entrada con Google (OpenID Connect) y sesiones guardadas en la base de datos.
+- `db/migrations`: tablas y funciones. `npm start` aplica las que falten antes de arrancar.
 
 ## Publicarla
 
-1. Haz copia de seguridad de la base de datos y aplica las migraciones pendientes.
-2. Configura las variables de `.env.example` en Railway, con `ADMIN_EMAILS` y `PRIVACY_CONTACT`, y vuelve a desplegar.
-3. En Supabase, activa Google y permite la dirección `/auth/callback`.
+Todo está en Railway: la app y su Postgres.
+
+1. En el servicio de la app, pon las variables de `.env.example`. `DATABASE_URL` es `${{Postgres.DATABASE_URL}}`.
+2. En Google Cloud, crea un cliente de OAuth de tipo «Aplicación web» con la dirección de vuelta `<dirección de la app>/auth/callback`
+   y copia su ID y su secreto en `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`.
+3. `railway up`.
 
 En Railway el propio servidor lanza cada hora los plazos y los recordatorios (`src/instrumentation.ts`).
-Con una sola copia del servidor no hace falta nada más. Sin las claves de Supabase, la portada avisa de que aún no está abierta.
-
-En Vercel, `vercel.json` lanza `/api/cron/plazos` una vez al día. La app cierra los plazos también al abrirse, así que funciona
-igual; pero los recordatorios por correo salen con esa frecuencia. Para que salgan cada hora, llama a la misma dirección
-con `Authorization: Bearer <CRON_SECRET>` desde `pg_cron` de Supabase o con un plan de Vercel que lo permita.
+Con una sola copia del servidor no hace falta nada más. Sin base de datos o sin Google, la portada avisa de que aún no está abierta.

@@ -11,7 +11,8 @@ export default defineConfig({
     coverage: {
       include: [
         "src/lib/{domain,service,view}/**/*.ts",
-        "src/lib/store/{rows,memory-store}.ts",
+        "src/lib/store/{rows,memory-store,pg-store}.ts",
+        "src/lib/auth/*.ts",
         "src/lib/{env,safe-path}.ts",
       ],
       exclude: ["**/__tests__/**"],

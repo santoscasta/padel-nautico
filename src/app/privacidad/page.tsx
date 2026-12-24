@@ -40,7 +40,7 @@ export default function PrivacyPage() {
         <p>En tu perfil, «Borrar mi cuenta» elimina tus datos y tu acceso. En los partidos ya jugados aparecerás como «Socio dado de baja».</p>
       </Part>
       <Part title="Dónde está">
-        <p>Los datos se guardan en Supabase y la app funciona en Vercel. Se entra con Google, y los correos se envían con Resend. Usamos solo las cookies necesarias para mantener tu sesión.</p>
+        <p>La app y sus datos están en Railway, en servidores de Europa. Se entra con Google, y los correos se envían con Resend. Usamos solo las cookies necesarias para mantener tu sesión.</p>
       </Part>
       {contact && <Part title="Responsable y contacto"><p>{contact}</p></Part>}
     </Plain>

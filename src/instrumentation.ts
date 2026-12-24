@@ -7,7 +7,7 @@ const FIRST_RUN = 60 * 1000;
  */
 export function register(): void {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
-  if (!process.env.RAILWAY_ENVIRONMENT_ID || !process.env.SUPABASE_SERVICE_ROLE_KEY) return;
+  if (!process.env.RAILWAY_ENVIRONMENT_ID || !process.env.DATABASE_URL) return;
   // Si nadie ha puesto una contraseña para la tarea, vale una que solo conoce este proceso.
   process.env.CRON_SECRET ||= crypto.randomUUID();
   const url = `http://127.0.0.1:${process.env.PORT ?? 3000}/api/cron/plazos`;

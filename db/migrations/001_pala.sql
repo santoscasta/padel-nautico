@@ -1,5 +1,21 @@
--- Pala: partidos de pádel entre socios. Tablas nuevas; las de torneos se conservan intactas.
--- Ninguna tabla club_* es accesible con las claves del navegador: solo escribe y lee el servidor.
+-- Pala: partidos de pádel entre socios. Solo el servidor se conecta a esta base de datos.
+
+-- Con qué cuenta de Google entra cada persona. `id` es también el del socio.
+create table public.club_accounts (
+  id         uuid primary key default gen_random_uuid(),
+  google_id  text not null unique,
+  email      text,
+  name       text,
+  created_at timestamptz not null default now()
+);
+
+-- Del identificador que lleva la cookie solo se guarda la huella.
+create table public.club_sessions (
+  token_hash bytea primary key,
+  account_id uuid not null references public.club_accounts(id) on delete cascade,
+  expires_at timestamptz not null
+);
+create index club_sessions_account_idx on public.club_sessions (account_id);
 
 create table public.club_members (
   id            uuid primary key,
@@ -100,6 +116,12 @@ create table public.club_notices (
 create index club_notices_member_idx on public.club_notices (member_id, created_at desc);
 create index club_notices_mail_idx on public.club_notices (created_at) where mail_state = 'pendiente';
 
+-- Fotos ya reducidas, de 1 MB como mucho; las sirve la app a socios aprobados.
+create table public.club_photos (
+  member_id uuid primary key references public.club_members(id) on delete cascade,
+  webp      bytea not null check (octet_length(webp) <= 1048576)
+);
+
 create table public.club_settings (
   key   text primary key,
   value jsonb not null
@@ -110,7 +132,7 @@ insert into public.club_settings (key, value) values
 -- Guarda un partido entero (plazas, niveles y avisos) o nada.
 -- Devuelve: ok | conflicto (otro cambio se adelantó) | dia_ocupado | pista_ocupada
 create function public.club_commit(p jsonb) returns text
-language plpgsql security definer set search_path = ''
+language plpgsql set search_path = ''
 as $$
 declare
   r              public.club_matches := jsonb_populate_record(null::public.club_matches, p -> 'match');
@@ -166,31 +188,33 @@ exception
 end;
 $$;
 
--- Borra los datos de una persona. Sus partidos jugados quedan a nombre de «Socio dado de baja».
+-- Borra los datos y el acceso de una persona. Sus partidos jugados quedan a nombre de «Socio dado de baja».
 create function public.club_forget(p_id uuid) returns void
-language plpgsql security definer set search_path = ''
+language plpgsql set search_path = ''
 as $$
 begin
   delete from public.club_notices where member_id = p_id;
   delete from public.club_level_changes where member_id = p_id;
+  delete from public.club_photos where member_id = p_id;
   update public.club_members set
     status = 'borrado', first_name = null, last_name = null, member_number = null, gender = 'nd', email = null,
     elo = null, rated = 0, played = 0, won = 0, mail = false, photo = null, reason = null
   where id = p_id;
-  -- Solo existe si la base viene de la app anterior.
-  if to_regclass('public.profiles') is not null then
-    execute 'update public.profiles set display_name = $1, email = null, avatar_url = null where id = $2'
-      using 'Socio dado de baja', p_id;
-  end if;
+  delete from public.club_accounts where id = p_id;
 end;
 $$;
 
--- Conservación: avisos y solicitudes rechazadas, 90 días. Devuelve las cuentas que hay que borrar.
+-- Conservación: sesiones caducadas, y avisos y solicitudes rechazadas, 90 días. Devuelve las cuentas que hay que borrar.
 create function public.club_purge(p_now timestamptz) returns setof uuid
-language plpgsql security definer set search_path = ''
+language plpgsql set search_path = ''
 as $$
 begin
   delete from public.club_notices where created_at < p_now - interval '90 days';
+  delete from public.club_sessions where expires_at < p_now;
+  -- Quien entró con Google pero nunca llegó a pedir el alta.
+  delete from public.club_accounts a where a.created_at < p_now - interval '90 days'
+    and not exists (select 1 from public.club_members m where m.id = a.id)
+    and not exists (select 1 from public.club_sessions s where s.account_id = a.id);
   return query select id from public.club_members
     where status = 'rechazado' and decided_at < p_now - interval '90 days';
 end;
@@ -199,7 +223,7 @@ $$;
 -- Reserva correos por enviar sin que dos procesos cojan el mismo.
 create function public.club_claim_mail(p_limit int)
 returns table (id uuid, email text, body text, href text)
-language sql security definer set search_path = ''
+language sql set search_path = ''
 as $$
   with picked as (
     select n.id from public.club_notices n
@@ -212,36 +236,3 @@ as $$
   select c.id, m.email, c.text, c.href from claimed c
   join public.club_members m on m.id = c.member_id where m.email is not null;
 $$;
-
-alter table public.club_members       enable row level security;
-alter table public.club_matches       enable row level security;
-alter table public.club_match_players enable row level security;
-alter table public.club_level_changes enable row level security;
-alter table public.club_notices       enable row level security;
-alter table public.club_settings      enable row level security;
-
--- Cierra el acceso directo con las claves del navegador, también a los nombres y correos de la app anterior.
-revoke all on all tables in schema public from anon, authenticated;
-revoke all on all sequences in schema public from anon, authenticated;
-revoke execute on all functions in schema public from public, anon, authenticated;
-alter default privileges in schema public revoke all on tables from anon, authenticated;
-alter default privileges in schema public revoke execute on functions from public, anon, authenticated;
-grant all on public.club_members, public.club_matches, public.club_match_players, public.club_level_changes,
-  public.club_notices, public.club_settings to service_role;
-grant execute on function public.club_commit(jsonb), public.club_forget(uuid), public.club_purge(timestamptz),
-  public.club_claim_mail(int) to service_role;
-
--- El alta ya no copia el nombre de Google a las tablas antiguas, y una cuenta se puede borrar aunque jugara torneos.
-drop trigger if exists on_auth_user_created on auth.users;
-alter table if exists public.profiles drop constraint if exists profiles_id_fkey;
-
--- Fotos: cajón privado; las sirve la app a socios aprobados. Las antiguas dejan de ser públicas.
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('club-fotos', 'club-fotos', false, 1048576, array['image/webp'])
-on conflict (id) do nothing;
-update storage.buckets set public = false where id = 'avatars';
-
--- El navegador ya no sube nada: se quitan los permisos de escritura del cajón antiguo.
-drop policy if exists "avatars_insert_own" on storage.objects;
-drop policy if exists "avatars_update_own" on storage.objects;
-drop policy if exists "avatars_delete_own" on storage.objects;

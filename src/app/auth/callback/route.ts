@@ -1,22 +1,30 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { appUrl } from '@/lib/env';
+import { ATTEMPT_COOKIE, ATTEMPT_OPTIONS, SESSION_COOKIE, sessionOptions } from '@/lib/auth/cookies';
+import { finishGoogle, readAttempt } from '@/lib/auth/google';
+import { openSession, SESSION_DAYS } from '@/lib/auth/sessions';
+import { appUrl, canSignIn } from '@/lib/env';
 import { safePath } from '@/lib/safe-path';
-import { createServerSupabase } from '@/lib/supabase/server';
+import { getDb } from '@/lib/store/db';
 
-export async function GET(request: NextRequest) {
-  const { searchParams } = request.nextUrl;
-  const code = searchParams.get('code');
-  const next = safePath(searchParams.get('next'));
-  // Detrás del servidor de Railway, `request.url` lleva la dirección interna.
-  const origin = appUrl();
-  const failed = NextResponse.redirect(new URL(`/login?error=1&next=${encodeURIComponent(next)}`, origin));
-  if (!code) return failed;
+// Detrás del servidor de Railway, `request.url` lleva la dirección interna: se usa siempre la pública.
+function goTo(path: string): NextResponse {
+  const response = NextResponse.redirect(new URL(path, appUrl()));
+  response.cookies.set(ATTEMPT_COOKIE, '', { ...ATTEMPT_OPTIONS, maxAge: 0 });
+  return response;
+}
+
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const attempt = readAttempt(request.cookies.get(ATTEMPT_COOKIE)?.value);
+  const next = safePath(attempt?.next ?? null);
+  const failed = () => goTo(`/login?error=1&next=${encodeURIComponent(next)}`);
+  if (!attempt || !canSignIn()) return failed();
   try {
-    const supabase = await createServerSupabase();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    return error ? failed : NextResponse.redirect(new URL(next, origin));
+    const token = await openSession(getDb(), await finishGoogle(request.nextUrl.search, attempt));
+    const response = goTo(next);
+    response.cookies.set(SESSION_COOKIE, token, sessionOptions(SESSION_DAYS));
+    return response;
   } catch (err: unknown) {
-    console.error('[auth/callback]', err instanceof Error ? err.message : 'desconocido');
-    return failed;
+    console.error('[entrada]', err instanceof Error ? err.message : 'desconocido');
+    return failed();
   }
 }

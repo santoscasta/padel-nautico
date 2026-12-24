@@ -2,15 +2,15 @@ import 'server-only';
 import { demoStore } from '@/lib/demo/seed';
 import { adminEmails, isDemo } from '@/lib/env';
 import type { Deps } from '@/lib/service/deps';
-import { createAdminSupabase } from '@/lib/supabase/admin';
-import { SupabaseStore } from './supabase-store';
+import { getDb } from './db';
+import { PgStore } from './pg-store';
 import type { Store } from './types';
 
 let real: Store | null = null;
 
 async function getStore(): Promise<Store> {
   if (isDemo()) return demoStore();
-  real ??= new SupabaseStore(createAdminSupabase());
+  real ??= new PgStore(getDb());
   return real;
 }
 

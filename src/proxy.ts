@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { isDemo } from '@/lib/env';
-import { toLogin, updateSession } from '@/lib/supabase/middleware';
+import { SESSION_COOKIE } from '@/lib/auth/cookies';
+import { canSignIn, isDemo } from '@/lib/env';
 
 function generateNonce(): string {
   const bytes = new Uint8Array(16);
@@ -21,28 +21,23 @@ function contentPolicy(nonce: string): string {
     `frame-ancestors 'none'`,
     `object-src 'none'`,
     `base-uri 'self'`,
-    `form-action 'self' https://*.supabase.co https://accounts.google.com`,
+    `form-action 'self' https://accounts.google.com`,
   ].join('; ');
 }
 
-async function route(request: NextRequest, headers: Headers): Promise<NextResponse> {
-  if (isDemo()) {
-    const known = request.cookies.has('pala_demo');
-    return (known ? null : toLogin(request)) ?? NextResponse.next({ request: { headers } });
-  }
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    return NextResponse.next({ request: { headers } });
-  }
-  // Si Supabase falla no se tumba la web entera: cada página vuelve a comprobar la sesión por su cuenta.
-  try {
-    return await updateSession(request, headers);
-  } catch (err: unknown) {
-    console.error('[proxy] no se ha podido renovar la sesión:', err instanceof Error ? err.message : 'desconocido');
-    return NextResponse.next({ request: { headers } });
-  }
+/** Primer filtro, sin consultar la base de datos: cada página vuelve a comprobar la sesión por su cuenta. */
+function toLogin(request: NextRequest): NextResponse | null {
+  const { pathname, search } = request.nextUrl;
+  if (pathname !== '/app' && !pathname.startsWith('/app/')) return null;
+  if (!isDemo() && !canSignIn()) return null;
+  if (request.cookies.has(isDemo() ? 'pala_demo' : SESSION_COOKIE)) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = '/login';
+  url.search = `?next=${encodeURIComponent(`${pathname}${search}`)}`;
+  return NextResponse.redirect(url);
 }
 
-export async function proxy(request: NextRequest): Promise<NextResponse> {
+export function proxy(request: NextRequest): NextResponse {
   const nonce = generateNonce();
   const policy = contentPolicy(nonce);
   // Next lee el nonce de la cabecera de la petición para firmar sus propios scripts.
@@ -50,7 +45,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   headers.set('x-nonce', nonce);
   headers.set('content-security-policy', policy);
 
-  const response = await route(request, headers);
+  const response = toLogin(request) ?? NextResponse.next({ request: { headers } });
   response.headers.set('content-security-policy', policy);
   return response;
 }

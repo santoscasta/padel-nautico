@@ -2,22 +2,16 @@ import 'server-only';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { User } from '@supabase/supabase-js';
+import { SESSION_COOKIE } from '@/lib/auth/cookies';
+import { identityOf } from '@/lib/auth/sessions';
 import { DEMO_LOGINS } from '@/lib/demo/seed';
 import { canSignIn, isDemo } from '@/lib/env';
 import { isAdminIdentity, type Identity } from '@/lib/service/members';
 import { getDeps } from '@/lib/store';
+import { getDb } from '@/lib/store/db';
 import type { Member } from '@/lib/store/types';
-import { createServerSupabase } from '@/lib/supabase/server';
 
 export const DEMO_COOKIE = 'pala_demo';
-
-function identityOf(user: User): Identity {
-  const google = user.identities?.find((i) => i.provider === 'google')?.identity_data;
-  const verified = google?.email && google.email_verified !== false ? String(google.email).toLowerCase() : null;
-  const name = google?.full_name ?? google?.name;
-  return { id: user.id, email: user.email?.toLowerCase() ?? null, googleEmail: verified, name: name ? String(name) : null };
-}
 
 async function demoIdentity(): Promise<Identity | null> {
   const id = (await cookies()).get(DEMO_COOKIE)?.value;
@@ -30,9 +24,8 @@ async function demoIdentity(): Promise<Identity | null> {
 export const getIdentity = cache(async (): Promise<Identity | null> => {
   if (isDemo()) return demoIdentity();
   if (!canSignIn()) return null;
-  const supabase = await createServerSupabase();
-  const { data: { user } } = await supabase.auth.getUser();
-  return user ? identityOf(user) : null;
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return token ? identityOf(getDb(), token) : null;
 });
 
 export type Viewer = Readonly<{ identity: Identity; member: Member | null; isAdmin: boolean }>;
