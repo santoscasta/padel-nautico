@@ -22,7 +22,7 @@ export async function sourcesFor(deps: Deps, s: CompetitionState, viewer: Viewer
   const [people, matches] = await Promise.all([
     peopleOf(deps, [s]), deps.store.competitions.matches(visible.flatMap((f) => f.matchId ?? [])),
   ]);
-  return { people, viewer, matches: new Map(matches.map((m) => [m.id, m])) };
+  return { people, viewer, matches: new Map(matches.map((m) => [m.id, m])), now: deps.now() };
 }
 
 export const running = (deps: Deps): Promise<ReadonlyArray<CompetitionState>> =>

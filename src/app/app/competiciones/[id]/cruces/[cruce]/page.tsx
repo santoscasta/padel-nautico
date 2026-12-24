@@ -45,7 +45,7 @@ export default async function ProposeDatePage({ params }: PageProps<'/app/compet
       <header className="-mt-2 flex flex-col gap-1">
         <h1 className="text-pagina">Proponer fecha</h1>
         <p>{view.roundName}{rival && `, contra ${pairText(rival.names)}`}</p>
-        <p>Tenéis hasta el {view.deadline} para jugarlo.</p>
+        {view.due && <p>Tenéis hasta el {view.due} para jugarlo.</p>}
       </header>
       {days.length > 0 ? <DateForm competitionId={id} fixtureId={fixture.id} days={days} /> : (
         <>

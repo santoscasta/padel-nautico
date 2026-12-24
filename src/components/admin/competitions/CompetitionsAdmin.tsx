@@ -80,7 +80,7 @@ function OpenFixtures({ state, sources }: Loaded) {
           <li key={f.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-linea py-3 first:border-t-0">
             <span className="min-w-0 flex-[1_1_14rem] [overflow-wrap:anywhere]">
               <span className="block">{versus(f)}</span>
-              <span className="block text-menor text-tinta-suave">{f.roundName}. {f.date?.when ?? f.state}. Hasta el {f.deadline}.</span>
+              <span className="block text-menor text-tinta-suave">{f.roundName}. {f.date?.when ?? f.state}.{f.due && ` Hasta el ${f.due}.`}</span>
             </span>
             {!f.mine && <MoreDays id={state.competition.id} fixtureId={f.id} label={versus(f)} />}
           </li>

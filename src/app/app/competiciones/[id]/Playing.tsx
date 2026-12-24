@@ -21,7 +21,7 @@ function MyFixture({ id, fixture: f }: { id: string; fixture: FixtureView }) {
       </p>
       {f.date
         ? <p className="cifras">{f.date.when}</p>
-        : <p>{f.state === 'Sin fecha' ? `Tenéis hasta el ${f.deadline} para jugarlo.` : `${f.state}.`}</p>}
+        : <p>{f.due ? `Tenéis hasta el ${f.due} para jugarlo.` : `${f.state}.`}</p>}
       {f.canPropose && <Link href={`/app/competiciones/${id}/cruces/${f.id}`} className="boton boton-principal sm:self-start">Proponer fecha</Link>}
       {f.date && (
         <Link href={`/app/partidos/${f.date.matchId}`} className="boton boton-principal sm:self-start">

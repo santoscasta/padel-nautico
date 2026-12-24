@@ -37,7 +37,7 @@ export function FixtureCard({ competitionId, fixture: f, bracket, compact = fals
       {!f.bye && !f.future && (
         <p className={cn('mt-2 border-t border-linea pt-2', f.done ? 'cifras text-base' : 'text-tinta-suave')}>
           {f.date ? f.date.when : f.state}
-          {!f.done && <span className="block text-etiqueta text-tinta-suave">Hasta el {f.deadline}</span>}
+          {f.due && <span className="block text-etiqueta text-tinta-suave">Hasta el {f.due}</span>}
         </p>
       )}
       {f.date && <Link href={`/app/partidos/${f.date.matchId}`} className="enlace inline-flex min-h-12 items-center">{f.date.todo === 'contestar' ? 'Contestar' : 'Ver el partido'}</Link>}

@@ -29,7 +29,8 @@ export type FixtureView = Readonly<{
   bye: boolean;
   /** Aún no se conocen los dos rivales. */
   future: boolean;
-  deadline: string;
+  /** Último día para jugarlo; nada si ya pasó o se jugó, lo decide un administrador o la competición no sigue. */
+  due: string | null;
   mine: boolean;
   /** Quien mira puede proponer fecha. */
   canPropose: boolean;
@@ -70,16 +71,21 @@ function stateOf(f: Fixture): string {
   }
 }
 
-type Sources = Readonly<{ people: People; viewer: Viewer; matches: ReadonlyMap<string, Match> }>;
+function dueOf(s: CompetitionState, f: Fixture, now: number): string | null {
+  const toPlay = f.status === 'sin_fecha' || (f.status === 'con_fecha' && !f.reported);
+  return toPlay && s.competition.status === 'en_juego' && now < endOf(f.deadline) ? dayLong(f.deadline) : null;
+}
 
-export function fixtureView(s: CompetitionState, f: Fixture, { people, viewer, matches }: Sources): FixtureView {
+type Sources = Readonly<{ people: People; viewer: Viewer; matches: ReadonlyMap<string, Match>; now: number }>;
+
+export function fixtureView(s: CompetitionState, f: Fixture, { people, viewer, matches, now }: Sources): FixtureView {
   const mine = playersOf(s, f).includes(viewer.id);
   const match = f.matchId ? matches.get(f.matchId) : undefined;
   const shows = (mine || viewer.isAdmin) && f.status === 'con_fecha' && f.matchId !== null && f.matchAt !== null;
   return {
     id: f.id, round: f.round, roundName: roundName(s, f.round), group: groupLabel(s, f.group),
     sides: [sideOf(s, f, f.home, people, viewer.id), sideOf(s, f, f.away, people, viewer.id)],
-    state: stateOf(f), done: !isOpen(f), bye: f.bye, future: f.status === 'futuro', deadline: dayLong(f.deadline), mine,
+    state: stateOf(f), done: !isOpen(f), bye: f.bye, future: f.status === 'futuro', due: dueOf(s, f, now), mine,
     canPropose: mine && s.competition.status === 'en_juego' && f.status === 'sin_fecha',
     date: shows ? {
       matchId: f.matchId as string, when: whenText(f.matchAt as number),

@@ -15,7 +15,7 @@ async function look(s: CompetitionState, viewer: { id: string; isAdmin: boolean 
   const people = new Map((await club.store.getMembers(memberIds(s))).map((m) => [m.id, m]));
   const ids = s.fixtures.flatMap((f) => f.matchId ?? []);
   const matches = new Map((await club.store.competitions.matches(ids)).map((m) => [m.id, m]));
-  return { people, viewer, matches };
+  return { people, viewer, matches, now: club.now };
 }
 
 describe('día y hora de un cruce pendiente', () => {
@@ -89,6 +89,7 @@ describe('en juego', () => {
     const late = await club.state(id);
     const pending = decisionsOf(late, await look(late, { id: player, isAdmin: true }));
     expect(pending.length).toBeGreaterThan(1);
+    expect(pending.map((d) => d.fixture.due).filter(Boolean)).toEqual([]);
     expect(pending.filter((d) => d.blocked === 'Juegas este cruce. Tiene que decidir otro administrador.')).toHaveLength(1);
   });
 
@@ -134,5 +135,24 @@ it('en una competición cancelada ya no se ofrece poner fecha', async () => {
   const f = await club.firstOpen(id);
   const [me] = await club.players(id, f);
   const s = await admin.cancelAll(club.deps, 'admin', id, 'Obras.');
-  expect(roundsOf(s, await look(s, { id: me, isAdmin: false })).flatMap((r) => r.fixtures).some((x) => x.canPropose)).toBe(false);
+  const shown = roundsOf(s, await look(s, { id: me, isAdmin: false })).flatMap((r) => r.fixtures);
+  expect(shown.some((x) => x.canPropose || x.due !== null)).toBe(false);
+});
+
+it('el límite solo sale mientras el cruce está por jugar', async () => {
+  const id = await club.playing('liga');
+  const f = await club.firstOpen(id);
+  const s = await club.state(id);
+  const dueWith = async (patch: Partial<typeof f>) => {
+    const next = { ...s, fixtures: s.fixtures.map((x) => (x.id === f.id ? { ...x, ...patch } : x)) };
+    return roundsOf(next, await look(next, { id: 'a1', isAdmin: false })).flatMap((r) => r.fixtures).find((x) => x.id === f.id)?.due;
+  };
+  expect(await dueWith({})).toMatch(/enero/);
+  expect(await dueWith({ status: 'con_fecha' })).toMatch(/enero/);
+  expect(await dueWith({ status: 'con_fecha', reported: true })).toBeNull();
+  expect(await dueWith({ status: 'por_decidir' })).toBeNull();
+  club.at(f.deadline, '23:59');
+  expect(await dueWith({ status: 'con_fecha' })).toMatch(/enero/);
+  club.at('2027-01-20');
+  expect(await dueWith({ status: 'con_fecha' })).toBeNull();
 });
