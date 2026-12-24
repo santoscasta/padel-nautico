@@ -7,6 +7,7 @@ import { Calado } from '@/components/profile/Calado';
 import { DeleteAccount } from '@/components/profile/DeleteAccount';
 import { InstallApp } from '@/components/profile/InstallApp';
 import { MailSwitch } from '@/components/profile/MailSwitch';
+import { PushSwitch } from '@/components/push/PushSwitch';
 import { Count } from '@/components/shell/Nav';
 import { Empty } from '@/components/ui/Notice';
 import { canSendMail, isDemo } from '@/lib/env';
@@ -14,6 +15,7 @@ import { formatLevelFine, isProvisional, levelBand, PROVISIONAL_MATCHES } from '
 import { clockOf, dayCompact, dayOf } from '@/lib/domain/time';
 import { freshDeps, pendingForAdmin } from '@/lib/queries';
 import { fullName } from '@/lib/service/deps';
+import { pushKeys } from '@/lib/service/push';
 import { requireActive } from '@/lib/session';
 import type { LevelEntry, Member } from '@/lib/store/types';
 import { faceOf } from '@/lib/view/match-view';
@@ -66,8 +68,10 @@ const row = 'flex min-h-14 w-full items-center justify-between gap-3 border-t bo
 
 export default async function ProfilePage() {
   const { member: me, isAdmin } = await requireActive();
-  const { store } = await freshDeps();
-  const [entries, pending] = await Promise.all([store.levelsOf(me.id, 5), isAdmin ? pendingForAdmin(me.id) : null]);
+  const deps = await freshDeps();
+  const [entries, pending, { publicKey }] = await Promise.all([
+    deps.store.levelsOf(me.id, 5), isAdmin ? pendingForAdmin(me.id) : null, pushKeys(deps),
+  ]);
   const work = pending ? pending.requests.length + pending.reviews.length : 0;
 
   return (
@@ -92,6 +96,7 @@ export default async function ProfilePage() {
             <summary className={row}>Cómo funciona el nivel<ChevronDown aria-hidden="true" /></summary>
             <p className="px-5 pb-5">Va de 1,0 a 7,0. Sube si ganas y baja si pierdes, y se mueve más cuando el resultado sorprende. Solo cuentan los resultados confirmados. Nadie puede cambiarlo a mano.</p>
           </details>
+          <PushSwitch memberId={me.id} publicKey={publicKey} className={row} />
           {(canSendMail() || isDemo()) && <MailSwitch on={me.mail} className={row} />}
           <InstallApp className={row} />
           <Link href="/privacidad" className={row}>Privacidad<ChevronRight aria-hidden="true" /></Link>

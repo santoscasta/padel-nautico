@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { MAX_DEVICES, type Device } from '@/lib/domain/device';
 import type { NoticeDraft } from '@/lib/domain/match';
 import type { Db } from './db';
-import { commitPayload, levelFrom, matchFrom, memberFrom, memberPatchRow, memberRow, noticeFrom } from './rows';
+import { commitPayload, levelFrom, matchFrom, memberFrom, memberPatchRow, memberRow, noticeFrom, noticeRow } from './rows';
 import { searchWords } from './search';
 import {
   DEFAULT_HOURS,
-  type Commit, type CommitResult, type MailState, type Member, type MemberPatch, type MemberStatus, type OutgoingMail, type Store,
+  type Commit, type CommitResult, type MailState, type Member, type MemberPatch, type MemberStatus, type OutgoingMail, type OutgoingPush, type Store, type VapidKeys,
 } from './types';
 
 type Row = Record<string, unknown>;
@@ -22,7 +23,7 @@ const isId = (id: string): boolean => z.guid().safeParse(id).success;
 
 /** Quien lo llama ya ha comprobado quién pide. */
 export class PgStore implements Store {
-  constructor(private readonly db: Db) {}
+  constructor(private readonly db: Db, private readonly clock: () => number = Date.now) {}
 
   private async all(sql: string, ...params: unknown[]): Promise<Row[]> {
     return (await this.db.query(sql, params)).rows;
@@ -106,7 +107,7 @@ export class PgStore implements Store {
     return Object.fromEntries(found.map((r) => [String(r.time), r.courts as number[]]));
   }
   async commit(change: Commit) {
-    const [row] = await this.all('select club_commit($1::jsonb) as r', JSON.stringify(commitPayload(change)));
+    const [row] = await this.all('select club_commit($1::jsonb) as r', JSON.stringify(commitPayload(change, this.clock())));
     return row.r as CommitResult;
   }
 
@@ -129,16 +130,42 @@ export class PgStore implements Store {
     await this.all(
       `update club_notices set read_at = now() where member_id = $1 and read_at is null and ($2 = 'todos' or id::text = $2)`, memberId, id);
   }
-  async addNotice({ to, kind, text, href, mail }: NoticeDraft, force: boolean) {
-    await this.all(`insert into club_notices (member_id, kind, text, href, mail_state)
-      select id, $2, $3, $4, case when $5::boolean and ($6::boolean or mail) and email is not null then 'pendiente' else 'no' end
-      from club_members where id = $1 and status <> 'borrado'`, to, kind, text, href, mail, force);
+  async addNotice(draft: NoticeDraft, force: boolean) {
+    await this.all('select club_notify($1::jsonb, $2)', JSON.stringify([noticeRow(draft, this.clock())]), force);
   }
   async claimMail(limit: number) {
     return (await this.all('select * from club_claim_mail($1)', limit)) as unknown as OutgoingMail[];
   }
   async mailDone(id: string, state: MailState) {
     await this.all('update club_notices set mail_state = $2 where id = $1', id, state);
+  }
+
+  async saveDevice(memberId: string, { endpoint, p256dh, auth }: Device, sessionHash: Uint8Array | null) {
+    await this.all(`insert into club_devices (endpoint, member_id, p256dh, auth, session_hash) values ($1, $2, $3, $4, $5)
+      on conflict (endpoint) do update set member_id = excluded.member_id, p256dh = excluded.p256dh, auth = excluded.auth,
+        session_hash = excluded.session_hash, created_at = now()`, endpoint, memberId, p256dh, auth, sessionHash);
+    await this.all(`delete from club_devices where endpoint in (
+      select endpoint from club_devices where member_id = $1 order by created_at desc offset $2)`, memberId, MAX_DEVICES);
+  }
+  async hasDevice(memberId: string, endpoint: string) {
+    return (await this.all('select 1 from club_devices where member_id = $1 and endpoint = $2', memberId, endpoint)).length === 1;
+  }
+  async removeDevice(endpoint: string, memberId?: string) {
+    await this.all('delete from club_devices where endpoint = $1 and ($2::uuid is null or member_id = $2)', endpoint, memberId ?? null);
+  }
+  async claimPush(now: number, limit: number) {
+    return (await this.all('select * from club_claim_push($1, $2)', iso(now), limit)) as unknown as OutgoingPush[];
+  }
+  async pushDone(id: string, state: MailState) {
+    await this.all('update club_notices set push_state = $2 where id = $1', id, state);
+  }
+  async getVapid() {
+    const [row] = await this.all(`select value from club_settings where key = 'vapid'`);
+    return row ? (row.value as VapidKeys) : null;
+  }
+  async initVapid(keys: VapidKeys) {
+    await this.all(`insert into club_settings (key, value) values ('vapid', $1::jsonb) on conflict (key) do nothing`, JSON.stringify(keys));
+    return (await this.getVapid()) ?? keys;
   }
 
   async getHours() {

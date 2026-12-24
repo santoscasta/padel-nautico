@@ -1,16 +1,18 @@
 /** Almacén en memoria con las mismas reglas que la base de datos. Para pruebas y para el modo demo local. */
 import { randomUUID } from 'node:crypto';
 import { nextAt } from '@/lib/domain/advance';
+import { pushAt } from '@/lib/domain/notice-push';
+import { MAX_DEVICES, type Device } from '@/lib/domain/device';
 import type { Match } from '@/lib/domain/match';
 import { DAY_MS } from '@/lib/domain/time';
 import {
   DEFAULT_HOURS,
   type Commit, type CommitResult, type LevelEntry, type Member, type MemberStatus, type Notice, type MailState, type OutgoingMail,
-  type Store,
+  type OutgoingPush, type Store, type VapidKeys,
 } from './types';
 import { matchesWords, searchWords } from './search';
 
-type StoredNotice = Notice & Readonly<{ memberId: string; mailState: string }>;
+type StoredNotice = Notice & Readonly<{ memberId: string; mailState: string; pushText: string | null; pushState: string; pushAt: number | null }>;
 
 const active = (m: Match): boolean => m.status !== 'cancelado';
 const plays = (m: Match, id: string): boolean => m.players.some((p) => p.memberId === id);
@@ -22,6 +24,8 @@ export class MemoryStore implements Store {
   private levels: ReadonlyArray<LevelEntry> = [];
   private notices: ReadonlyArray<StoredNotice> = [];
   private photos = new Map<string, Uint8Array>();
+  private devices: ReadonlyArray<Device & Readonly<{ memberId: string }>> = [];
+  private vapid: VapidKeys | null = null;
   private hours: ReadonlyArray<string> = DEFAULT_HOURS;
 
   constructor(private readonly clock: () => number = Date.now) {}
@@ -70,6 +74,7 @@ export class MemoryStore implements Store {
     this.notices = this.notices.filter((n) => n.memberId !== id);
     this.levels = this.levels.filter((l) => l.memberId !== id);
     this.photos.delete(id);
+    this.devices = this.devices.filter((d) => d.memberId !== id);
     if (!m) return;
     this.members.set(id, {
       ...m, status: 'borrado', firstName: null, lastName: null, memberNumber: null, gender: 'nd', email: null,
@@ -146,10 +151,14 @@ export class MemoryStore implements Store {
   async addNotice(draft: Commit['notices'][number], force: boolean) {
     const m = this.members.get(draft.to);
     if (!m || m.status === 'borrado') return;
-    const wantsMail = draft.mail && (force || m.mail) && Boolean(m.email);
-    this.notices = [...this.notices, {
+    const hasDevice = this.devices.some((d) => d.memberId === m.id);
+    const wantsMail = draft.mail && (force || (m.mail && !hasDevice)) && Boolean(m.email);
+    const { push = null } = draft;
+    const older = (n: StoredNotice) => push && n.memberId === m.id && n.href === draft.href && n.pushState === 'pendiente';
+    this.notices = [...this.notices.map((n) => (older(n) ? { ...n, pushState: 'no' } : n)), {
       id: randomUUID(), memberId: m.id, kind: draft.kind, text: draft.text, href: draft.href,
       readAt: null, createdAt: this.clock(), mailState: wantsMail ? 'pendiente' : 'no',
+      pushText: push?.text ?? null, pushState: push && hasDevice ? 'pendiente' : 'no', pushAt: push && pushAt(push, this.clock()),
     }];
   }
   async claimMail(limit: number): Promise<ReadonlyArray<OutgoingMail>> {
@@ -163,6 +172,35 @@ export class MemoryStore implements Store {
   }
   async mailDone(id: string, state: MailState) {
     this.notices = this.notices.map((n) => (n.id === id ? { ...n, mailState: state } : n));
+  }
+
+  async saveDevice(memberId: string, device: Device) {
+    const rest = this.devices.filter((d) => d.endpoint !== device.endpoint);
+    const mine = [{ ...device, memberId }, ...rest.filter((d) => d.memberId === memberId)].slice(0, MAX_DEVICES);
+    this.devices = [...mine, ...rest.filter((d) => d.memberId !== memberId)];
+  }
+  async hasDevice(memberId: string, endpoint: string) {
+    return this.devices.some((d) => d.memberId === memberId && d.endpoint === endpoint);
+  }
+  async removeDevice(endpoint: string, memberId?: string) {
+    this.devices = this.devices.filter((d) => d.endpoint !== endpoint || (memberId !== undefined && d.memberId !== memberId));
+  }
+  async claimPush(now: number, limit: number): Promise<ReadonlyArray<OutgoingPush>> {
+    const picked = this.notices.filter((n) => n.pushState === 'pendiente' && (n.pushAt ?? Infinity) <= now).slice(0, limit);
+    const ids = picked.map((n) => n.id);
+    this.notices = this.notices.map((n) => (ids.includes(n.id) ? { ...n, pushState: 'enviando' } : n));
+    return picked.map((n) => ({
+      id: n.id, body: n.pushText ?? '', tag: n.href,
+      devices: this.devices.filter((d) => d.memberId === n.memberId).map(({ endpoint, p256dh, auth }) => ({ endpoint, p256dh, auth })),
+    }));
+  }
+  async pushDone(id: string, state: MailState) {
+    this.notices = this.notices.map((n) => (n.id === id ? { ...n, pushState: state } : n));
+  }
+  async getVapid() { return this.vapid; }
+  async initVapid(keys: VapidKeys) {
+    this.vapid ??= keys;
+    return this.vapid;
   }
 
   async getHours() { return this.hours; }

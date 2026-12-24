@@ -59,6 +59,7 @@ export async function requestAccess(deps: Deps, who: Identity, input: unknown): 
   for (const a of await activeAdmins(deps)) {
     await deps.store.addNotice({
       to: a.id, kind: 'alta', text: 'Hay una solicitud de alta por revisar.', mail: true, href: '/app/admin',
+      push: { text: 'Hay una solicitud de alta por revisar.', starts: null },
     }, false);
   }
 }
@@ -85,7 +86,9 @@ export function parseReason(input: string): string {
   return /[.!?]$/.test(reason) ? reason : `${reason}.`;
 }
 
-const account = (to: string, text: string, href: string) => ({ to, kind: 'cuenta', text, mail: true, href });
+const account = (to: string, text: string, href: string) => ({
+  to, kind: 'cuenta', text, mail: true, href, push: { text: 'Hay novedades sobre tu cuenta.', starts: null },
+});
 const alreadyDone = () => new RuleError('Otro administrador ya lo ha resuelto.');
 
 export async function approve(deps: Deps, id: string): Promise<void> {

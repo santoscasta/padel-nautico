@@ -4,7 +4,7 @@ import { unstable_rethrow } from 'next/navigation';
 import { after } from 'next/server';
 import { ZodError } from 'zod';
 import { RuleError } from '@/lib/domain/commands';
-import { sendQueuedMail } from '@/lib/outbox';
+import { sendQueued } from '@/lib/outbox';
 import { getRateLimiter } from '@/lib/security/rate-limit';
 import { NotFoundError, type Deps } from '@/lib/service/deps';
 import { FormError, type FieldErrors } from '@/lib/service/members';
@@ -22,7 +22,7 @@ async function attempt(viewer: Viewer, work: (deps: Deps) => Promise<Done>): Pro
     const limit = await getRateLimiter().check(viewer.identity.id);
     if (!limit.ok) return no('Has hecho muchos cambios seguidos. Espera un minuto.');
     const done = await work(await getDeps());
-    after(sendQueuedMail);
+    after(sendQueued);
     refresh();
     return { ok: true, ...done };
   } catch (e: unknown) {

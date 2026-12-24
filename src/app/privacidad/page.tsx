@@ -20,6 +20,7 @@ export default function PrivacyPage() {
       {!contact && <Banner tone="aviso">Texto provisional. Falta indicar quién es el responsable de los datos antes de abrir la app a los socios.</Banner>}
       <Part title="Qué guardamos">
         <p>Tu nombre y apellidos, tu número de socio, el correo con el que entras, tu nivel, si juegas partidos femeninos o masculinos, tus partidos y resultados, y tu foto si la subes.</p>
+        <p>Si activas los avisos, guardamos un identificador de tu dispositivo para enviártelos.</p>
         <p>No pedimos teléfono, fecha de nacimiento, DNI ni ubicación. No hay publicidad ni seguimiento de terceros.</p>
       </Part>
       <Part title="Quién lo ve">
@@ -41,6 +42,7 @@ export default function PrivacyPage() {
       </Part>
       <Part title="Dónde está">
         <p>La app y sus datos están en Railway, en servidores de Europa. Se entra con Google, y los correos se envían con Resend. Usamos solo las cookies necesarias para mantener tu sesión.</p>
+        <p>Los avisos en el móvil pasan, cifrados, por el servicio de Apple, Google o Mozilla, según tu dispositivo.</p>
       </Part>
       {contact && <Part title="Responsable y contacto"><p>{contact}</p></Part>}
     </Plain>

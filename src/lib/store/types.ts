@@ -1,3 +1,4 @@
+import type { Device } from '@/lib/domain/device';
 import type { Gender, Match, NoticeDraft } from '@/lib/domain/match';
 import type { LevelChange } from '@/lib/domain/rating';
 import type { Clock, Day } from '@/lib/domain/time';
@@ -47,8 +48,24 @@ export type Commit = Readonly<{
 /** «pendiente» lo devuelve a la cola para otro intento. */
 export type MailState = 'enviado' | 'fallido' | 'pendiente';
 export type OutgoingMail = Readonly<{ id: string; email: string; body: string; href: string }>;
+export type OutgoingPush = Readonly<{ id: string; body: string; tag: string; devices: ReadonlyArray<Device> }>;
+export type VapidKeys = Readonly<{ publicKey: string; privateKey: string }>;
 
-export interface Store {
+/** Avisos en el móvil. */
+export interface PushStore {
+  /** Guarda el dispositivo mientras dure esa sesión y olvida los más antiguos si la persona tiene demasiados. */
+  saveDevice(memberId: string, device: Device, sessionHash: Uint8Array | null): Promise<void>;
+  hasDevice(memberId: string, endpoint: string): Promise<boolean>;
+  /** Con `memberId`, solo si es suyo. */
+  removeDevice(endpoint: string, memberId?: string): Promise<void>;
+  claimPush(now: number, limit: number): Promise<ReadonlyArray<OutgoingPush>>;
+  pushDone(id: string, state: MailState): Promise<void>;
+  getVapid(): Promise<VapidKeys | null>;
+  /** Guarda las claves si aún no hay y devuelve las que valen. */
+  initVapid(keys: VapidKeys): Promise<VapidKeys>;
+}
+
+export interface Store extends PushStore {
   getMember(id: string): Promise<Member | null>;
   getMembers(ids: ReadonlyArray<string>): Promise<ReadonlyArray<Member>>;
   membersByEmail(emails: ReadonlyArray<string>): Promise<ReadonlyArray<Member>>;
@@ -79,7 +96,7 @@ export interface Store {
   listNotices(memberId: string, limit: number): Promise<ReadonlyArray<Notice>>;
   countUnread(memberId: string): Promise<number>;
   markRead(memberId: string, id: string | 'todos'): Promise<void>;
-  /** Avisos de cuenta. `force` los manda por correo aunque el socio lo tenga apagado. */
+  /** `force`, para los avisos de cuenta: van por correo aunque el socio lo tenga apagado o reciba avisos en el móvil. */
   addNotice(draft: NoticeDraft, force: boolean): Promise<void>;
   claimMail(limit: number): Promise<ReadonlyArray<OutgoingMail>>;
   mailDone(id: string, state: MailState): Promise<void>;

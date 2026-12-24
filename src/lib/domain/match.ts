@@ -1,6 +1,7 @@
 /** Modelo del partido y consultas que no lo cambian. */
 import type { LevelRange, Tenths } from './level';
 import { formatTenths, inRange, isAnyLevel } from './level';
+import type { PushDraft } from './notice-push';
 import type { LevelChange } from './rating';
 import type { SetScore } from './score';
 import { bookingOpensAt, HOUR, DAY_MS, MINUTE, startOf, type Clock, type Day } from './time';
@@ -46,7 +47,7 @@ export type Match = Readonly<{
   version: number;
 }>;
 
-export type NoticeDraft = Readonly<{ to: string; kind: string; text: string; mail: boolean; href: string }>;
+export type NoticeDraft = Readonly<{ to: string; kind: string; text: string; mail: boolean; href: string; push?: PushDraft | null }>;
 export type Outcome = Readonly<{
   match: Match;
   notices: ReadonlyArray<NoticeDraft>;

@@ -70,7 +70,7 @@ function removePlayer(m: Match, gone: string, ctx: Ctx): Outcome {
     ? `${name} se ha dado de baja del ${when(m)} y la reserva estaba a su nombre. Confirmad qué pasa con la pista.`
     : `${name} se ha dado de baja del ${when(m)}. Queda una plaza libre.`;
   return only(match, [
-    ...notify(match, playerIds(match), 'baja', text, true),
+    ...notify(match, playerIds(match), wasHolder ? 'baja_titular' : 'baja', text, true),
     ...(organizerId !== m.organizerId
       ? notify(match, [organizerId], 'organizas', `Ahora organizas tú el partido del ${when(m)}.`, false) : []),
   ]);

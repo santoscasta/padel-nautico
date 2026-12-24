@@ -1,6 +1,7 @@
 /** Traducción entre las filas de la base de datos y el dominio. */
 import { nextAt } from '@/lib/domain/advance';
-import type { Match, Proposal, Seat } from '@/lib/domain/match';
+import type { Match, NoticeDraft, Proposal, Seat } from '@/lib/domain/match';
+import { pushAt } from '@/lib/domain/notice-push';
 import type { Commit, LevelEntry, Member, MemberPatch, Notice } from './types';
 
 type Row = Record<string, unknown>;
@@ -83,7 +84,12 @@ export function matchFrom(r: Row): Match {
   };
 }
 
-export function commitPayload({ match: m, expected, notices, levels }: Commit): Row {
+export const noticeRow = (n: NoticeDraft, now: number): Row => ({
+  to: n.to, kind: n.kind, text: n.text, href: n.href, mail: n.mail,
+  push_text: n.push?.text ?? null, push_at: n.push ? iso(pushAt(n.push, now)) : null,
+});
+
+export function commitPayload({ match: m, expected, notices, levels }: Commit, now: number): Row {
   return {
     expected,
     match: {
@@ -97,7 +103,7 @@ export function commitPayload({ match: m, expected, notices, levels }: Commit): 
     },
     players: m.players.map((p) => ({ member_id: p.memberId, seat: p.seat, joined_at: iso(p.joinedAt) })),
     levels: levels.map((l) => ({ member_id: l.memberId, before: l.before, after: l.after, outcome: l.outcome })),
-    notices: notices.map((n) => ({ to: n.to, kind: n.kind, text: n.text, href: n.href, mail: n.mail })),
+    notices: notices.map((n) => noticeRow(n, now)),
   };
 }
 

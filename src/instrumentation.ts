@@ -1,8 +1,8 @@
-const HOUR = 60 * 60 * 1000;
+const EVERY = 5 * 60 * 1000;
 const FIRST_RUN = 60 * 1000;
 
 /**
- * En Railway el servidor está siempre encendido, así que él mismo lanza cada hora la tarea de plazos y avisos.
+ * En Railway el servidor está siempre encendido, así que él mismo lanza cada cinco minutos la tarea de plazos y avisos.
  * En Vercel lo hace `vercel.json`.
  */
 export function register(): void {
@@ -20,5 +20,5 @@ export function register(): void {
     }
   };
   setTimeout(run, FIRST_RUN).unref();
-  setInterval(run, HOUR).unref();
+  setInterval(run, EVERY).unref();
 }

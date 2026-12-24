@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { NextRequest } from 'next/server';
-import { sendQueuedMail } from '@/lib/outbox';
+import { sendQueued } from '@/lib/outbox';
 import { settleDue } from '@/lib/service/matches';
 import { getDeps } from '@/lib/store';
 
@@ -28,6 +28,6 @@ export async function GET(request: NextRequest) {
       console.error('plazos: no se pudo borrar una cuenta caducada', error);
     }
   }
-  const mailed = await sendQueuedMail();
-  return Response.json({ settled, expired: expired.length - failed, failed, mailed });
+  const sent = await sendQueued();
+  return Response.json({ settled, expired: expired.length - failed, failed, ...sent });
 }

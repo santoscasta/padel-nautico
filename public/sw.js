@@ -33,3 +33,33 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.pathname.startsWith('/_next/static/')) event.respondWith(fromCacheFirst(request));
 });
+
+// Avisos en el móvil. El contenido llega cifrado y solo se abre dentro de la app.
+const readPush = (event) => {
+  try {
+    return event.data?.json() ?? {};
+  } catch {
+    return {};
+  }
+};
+
+self.addEventListener('push', (event) => {
+  const { body, tag, href } = readPush(event);
+  event.waitUntil(self.registration.showNotification('Pala', {
+    body: body ?? 'Tienes un aviso nuevo.', tag, renotify: Boolean(tag), lang: 'es',
+    icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data: { href: href ?? '/app/avisos' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.href ?? '/app/avisos', self.location.origin);
+  if (url.origin !== self.location.origin) return;
+  event.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window' });
+    const tab = open.find((c) => new URL(c.url).pathname.startsWith('/app'));
+    if (!tab) return self.clients.openWindow(url.href);
+    await tab.focus();
+    return tab.navigate(url.href).catch(() => self.clients.openWindow(url.href));
+  })());
+});

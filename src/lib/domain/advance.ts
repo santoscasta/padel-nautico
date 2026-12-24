@@ -8,6 +8,7 @@ import {
   type Match, type NoticeDraft, type Outcome, type Proposal,
   responders,
 } from './match';
+import { pushFor } from './notice-push';
 import { rate, type LevelChange } from './rating';
 import { scoreText, winnerOf } from './score';
 import { addDays, BOOKING_REMINDER_MS, bookingOpensAt, dayShort, HOUR, instant, MINUTE, momentText, startOf } from './time';
@@ -36,7 +37,7 @@ export function notify(
   text: string,
   mail: boolean,
 ): ReadonlyArray<NoticeDraft> {
-  return [...new Set(to)].map((id) => ({ to: id, kind, text, mail, href: hrefOf(m) }));
+  return [...new Set(to)].map((id) => ({ to: id, kind, text, mail, href: hrefOf(m), push: pushFor(kind, m) }));
 }
 
 export const holderReminder = (m: Match, ctx: Ctx): string =>
@@ -68,7 +69,7 @@ export function toReview(m: Match, at: number, ctx: Ctx): Outcome {
     match,
     notices: [
       ...notify(match, playerIds(m), 'revision', text, true),
-      ...notify(match, admins, 'revision', text, true).map((n) => ({ ...n, href: '/app/admin?seccion=resultados' })),
+      ...notify(match, admins, 'revision_admin', text, true).map((n) => ({ ...n, href: '/app/admin?seccion=resultados' })),
     ],
     levels: [],
   };
@@ -116,6 +117,10 @@ function steps(m: Match): ReadonlyArray<Step> {
         ...(m.court.state !== 'reservada'
           ? [reminder(bookingOpensAt(m.day) - BOOKING_REMINDER_MS, () => notify(m, [m.bookerId], 'reserva',
               `Esta noche a las 00:00 se abre la reserva para el ${when(m)}. Te toca reservar la pista.`, true), m)]
+          : []),
+        ...(m.court.state === 'sin_reservar'
+          ? [reminder(instant(addDays(m.day, -1), '08:00'), () => notify(m, [m.bookerId], 'reserva_abierta',
+              `La reserva para el ${when(m)} ya está abierta. Resérvala y apúntala en Pala.`, false), m)]
           : []),
         reminder(instant(addDays(m.day, -1), '20:00'), () => dayBeforeNotice(m), m),
         change(start, () => startMatch(m)),

@@ -19,7 +19,7 @@ const code = () => randomUUID().replaceAll('-', '').slice(0, 16);
 const make = (players: string[], patch: Partial<Match> = {}): Match => match(players, { id: randomUUID(), code: code(), ...patch });
 
 async function commit(m: Match, expected: number | null, levels: LevelChange[] = [], notices: NoticeDraft[] = []) {
-  const { rows } = await db.query<{ r: string }>('select public.club_commit($1) r', [commitPayload({ match: m, expected, levels, notices })]);
+  const { rows } = await db.query<{ r: string }>('select public.club_commit($1) r', [commitPayload({ match: m, expected, levels, notices }, Date.now())]);
   return rows[0].r;
 }
 async function load(id: string): Promise<Match> {

@@ -2,7 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { after } from 'next/server';
 import type { Match } from '@/lib/domain/match';
-import { sendQueuedMail } from '@/lib/outbox';
+import { sendQueued } from '@/lib/outbox';
 import { settleDue } from '@/lib/service/matches';
 import { getDeps } from '@/lib/store';
 import type { Store } from '@/lib/store/types';
@@ -12,7 +12,7 @@ import type { People } from '@/lib/view/match-view';
 export const freshDeps = cache(async () => {
   const deps = await getDeps();
   try {
-    if ((await settleDue(deps)) > 0) after(sendQueuedMail);
+    if ((await settleDue(deps)) > 0) after(sendQueued);
   } catch (e: unknown) {
     console.error('[plazos]', e instanceof Error ? e.message : 'desconocido');
   }

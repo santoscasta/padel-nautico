@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Bell } from 'lucide-react';
 import { Brand, River } from '@/components/brand/Brand';
+import { PushSync } from '@/components/push/PushSync';
 import { BottomNav, Count, TopNav } from '@/components/shell/Nav';
 import { ToastProvider } from '@/components/ui/Toast';
 import { freshDeps, pendingForAdmin } from '@/lib/queries';
@@ -29,6 +30,7 @@ export default async function AppLayout({ children }: LayoutProps<'/app'>) {
       <River />
       <main id="contenido" tabIndex={-1} className="mx-auto max-w-[1200px] px-4 pb-32 pt-6 outline-none lg:px-8 lg:pb-16 lg:pt-10">{children}</main>
       <BottomNav />
+      <PushSync memberId={member.id} />
     </ToastProvider>
   );
 }

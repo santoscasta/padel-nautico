@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
+import { PushPrompt } from '@/components/push/PushPrompt';
 import { ScoreCard } from '@/components/match/ScoreCard';
 import { Banner } from '@/components/ui/Notice';
 import { levelOf } from '@/lib/domain/level';
@@ -9,6 +10,7 @@ import { isPlayer, joinBlock, SEATS } from '@/lib/domain/match';
 import { capital, dayLong } from '@/lib/domain/time';
 import { freshDeps, peopleIn } from '@/lib/queries';
 import { canSee } from '@/lib/service/matches';
+import { pushKeys } from '@/lib/service/push';
 import { requireActive } from '@/lib/session';
 import { detailOf } from './detail';
 import { MatchPanel } from './MatchPanel';
@@ -21,7 +23,8 @@ const UUID = /^[0-9a-f-]{36}$/i;
 export default async function MatchPage({ params, searchParams }: PageProps<'/app/partidos/[id]'>) {
   const { member: me, isAdmin } = await requireActive();
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  const { store, now: clock } = await freshDeps();
+  const deps = await freshDeps();
+  const { store, now: clock } = deps;
   const match = UUID.test(id) ? await store.getMatch(id) : null;
   const code = one(query.c);
   if (!match || !canSee(match, { id: me.id, isAdmin }, code)) notFound();
@@ -38,6 +41,7 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
   );
   const detail = detailOf({ match, people, me, isAdmin, now, block, code, hours, taken });
   const wanted = SEATS.find((s) => String(s) === one(query.plaza) && !detail.view.seats[s - 1]) ?? null;
+  const publicKey = inside && detail.editable ? (await pushKeys(deps)).publicKey : null;
   const showScores = inside || isAdmin;
 
   return (
@@ -46,6 +50,7 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
         <ChevronLeft aria-hidden="true" size={20} />Partidos
       </Link>
       {query.creado && inside && <Banner tone="bien" role="status">Partido creado. Compártelo para completar los cuatro.</Banner>}
+      {publicKey && <PushPrompt memberId={me.id} publicKey={publicKey} />}
       <MatchPanel detail={detail} title={capital(dayLong(match.day))} initialSeat={detail.step.do === 'unirse' ? wanted : null}>
         {match.final && <ScoreCard title="Resultado" proposal={match.final} people={people} viewerId={me.id} full={inside || isAdmin} levels={levels} />}
         {!match.final && showScores && match.proposal && (
