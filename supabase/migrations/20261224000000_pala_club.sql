@@ -177,7 +177,11 @@ begin
     status = 'borrado', first_name = null, last_name = null, member_number = null, gender = 'nd', email = null,
     elo = null, rated = 0, played = 0, won = 0, mail = false, photo = null, reason = null
   where id = p_id;
-  update public.profiles set display_name = 'Socio dado de baja', email = null, avatar_url = null where id = p_id;
+  -- Solo existe si la base viene de la app anterior.
+  if to_regclass('public.profiles') is not null then
+    execute 'update public.profiles set display_name = $1, email = null, avatar_url = null where id = $2'
+      using 'Socio dado de baja', p_id;
+  end if;
 end;
 $$;
 
@@ -229,7 +233,7 @@ grant execute on function public.club_commit(jsonb), public.club_forget(uuid), p
 
 -- El alta ya no copia el nombre de Google a las tablas antiguas, y una cuenta se puede borrar aunque jugara torneos.
 drop trigger if exists on_auth_user_created on auth.users;
-alter table public.profiles drop constraint if exists profiles_id_fkey;
+alter table if exists public.profiles drop constraint if exists profiles_id_fkey;
 
 -- Fotos: cajón privado; las sirve la app a socios aprobados. Las antiguas dejan de ser públicas.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

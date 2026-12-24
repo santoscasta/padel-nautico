@@ -68,20 +68,9 @@ export class SupabaseStore implements Store {
   }
   async forget(id: string) {
     await this.deletePhoto(id);
-    await this.deleteOldPhotos(id);
     read('borrar datos', await this.db.rpc('club_forget', { p_id: id }));
     const { error } = await this.db.auth.admin.deleteUser(id);
     if (error && error.status !== 404) throw new Error(`borrar acceso: ${error.message}`);
-  }
-
-  /** Fotos de la app anterior. Si quedan, además, no deja borrar el acceso. */
-  private async deleteOldPhotos(id: string) {
-    const old = this.db.storage.from('avatars');
-    const { data, error } = await old.list(id);
-    if (error) throw new Error(`fotos antiguas: ${error.message}`);
-    if (data.length === 0) return;
-    const { error: failed } = await old.remove(data.map((f) => `${id}/${f.name}`));
-    if (failed) throw new Error(`fotos antiguas: ${failed.message}`);
   }
 
   async getMatch(id: string) {

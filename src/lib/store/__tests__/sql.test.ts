@@ -157,3 +157,16 @@ describe('club_commit', () => {
     expect(rows.map((r) => r.club_purge)).toEqual([eva]);
   });
 });
+
+describe('base de datos nueva', () => {
+  it('se crea sin las tablas de la app anterior y borra una cuenta', async () => {
+    const clean = new PGlite({ extensions: { pgcrypto } });
+    await clean.exec(SUPABASE);
+    const pala = readdirSync(DIR).find((f) => f.includes('pala')) as string;
+    await clean.exec(readFileSync(path.join(DIR, pala), 'utf8'));
+    await clean.query(`insert into public.club_members (id, status, first_name) values ($1, 'aprobado', 'Nombre')`, [ana]);
+    await clean.query('select public.club_forget($1)', [ana]);
+    expect((await clean.query('select status, first_name from public.club_members')).rows).toEqual([{ status: 'borrado', first_name: null }]);
+    await clean.close();
+  });
+});
