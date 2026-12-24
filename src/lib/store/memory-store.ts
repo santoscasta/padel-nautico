@@ -1,0 +1,184 @@
+/** Almacén en memoria con las mismas reglas que la base de datos. Para pruebas y para el modo demo local. */
+import { randomUUID } from 'node:crypto';
+import { nextAt } from '@/lib/domain/advance';
+import type { Match } from '@/lib/domain/match';
+import { DAY_MS } from '@/lib/domain/time';
+import {
+  DEFAULT_HOURS,
+  type Commit, type CommitResult, type LevelEntry, type Member, type MemberStatus, type Notice, type MailState, type OutgoingMail,
+  type Store,
+} from './types';
+import { matchesWords, searchWords } from './search';
+
+type StoredNotice = Notice & Readonly<{ memberId: string; mailState: string }>;
+
+const active = (m: Match): boolean => m.status !== 'cancelado';
+const plays = (m: Match, id: string): boolean => m.players.some((p) => p.memberId === id);
+const byStart = (a: Match, b: Match): number => `${a.day}${a.time}`.localeCompare(`${b.day}${b.time}`);
+
+export class MemoryStore implements Store {
+  private members = new Map<string, Member>();
+  private matches = new Map<string, Match>();
+  private levels: ReadonlyArray<LevelEntry> = [];
+  private notices: ReadonlyArray<StoredNotice> = [];
+  private photos = new Map<string, Uint8Array>();
+  private hours: ReadonlyArray<string> = DEFAULT_HOURS;
+
+  constructor(private readonly clock: () => number = Date.now) {}
+
+  async getMember(id: string) { return this.members.get(id) ?? null; }
+  async getMembers(ids: ReadonlyArray<string>) {
+    return [...new Set(ids)].flatMap((id) => this.members.get(id) ?? []);
+  }
+  async membersByEmail(emails: ReadonlyArray<string>) {
+    return [...this.members.values()].filter((m) => m.email && emails.includes(m.email.toLowerCase()));
+  }
+  async membersByStatus(status: MemberStatus) {
+    return [...this.members.values()].filter((m) => m.status === status).sort((a, b) => a.requestedAt - b.requestedAt);
+  }
+  async searchMembers(text: string) {
+    const words = searchWords(text);
+    return [...this.members.values()]
+      .filter((m) => m.status !== 'borrado')
+      .filter((m) => matchesWords(`${m.firstName} ${m.lastName} ${m.memberNumber}`, words))
+      .sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'es'))
+      .slice(0, 50);
+  }
+  async numbersInUse(numbers: ReadonlyArray<string>) {
+    const all = [...this.members.values()].map((m) => m.memberNumber);
+    return Object.fromEntries(numbers.map((n) => [n, all.filter((x) => x === n).length]));
+  }
+  async insertMember(member: Member) {
+    if (this.members.has(member.id)) return false;
+    this.members.set(member.id, member);
+    return true;
+  }
+  async updateMember(id: string, from: ReadonlyArray<MemberStatus>, patch: Partial<Member>) {
+    const m = this.members.get(id);
+    if (!m || !from.includes(m.status)) return false;
+    this.members.set(id, { ...m, ...patch });
+    return true;
+  }
+  async setInitialElo(id: string, elo: number) {
+    const m = this.members.get(id);
+    if (!m || m.rated > 0 || !['pendiente', 'aprobado'].includes(m.status)) return false;
+    this.members.set(id, { ...m, elo });
+    return true;
+  }
+  async forget(id: string) {
+    const m = this.members.get(id);
+    this.notices = this.notices.filter((n) => n.memberId !== id);
+    this.levels = this.levels.filter((l) => l.memberId !== id);
+    this.photos.delete(id);
+    if (!m) return;
+    this.members.set(id, {
+      ...m, status: 'borrado', firstName: null, lastName: null, memberNumber: null, gender: 'nd', email: null,
+      elo: null, rated: 0, played: 0, won: 0, mail: false, photo: null, reason: null,
+    });
+  }
+
+  async getMatch(id: string) { return this.matches.get(id) ?? null; }
+  async getMatchByCode(code: string) { return [...this.matches.values()].find((m) => m.code === code) ?? null; }
+  async listScheduled(from: string, to: string, viewerId: string) {
+    return [...this.matches.values()]
+      .filter((m) => m.status === 'programado' && m.day >= from && m.day <= to)
+      .filter((m) => m.visibility === 'abierto' || plays(m, viewerId))
+      .sort(byStart);
+  }
+  async listForMember(memberId: string) {
+    return [...this.matches.values()].filter((m) => active(m) && plays(m, memberId)).sort(byStart);
+  }
+  async listInReview() {
+    return [...this.matches.values()].filter((m) => m.status === 'en_revision')
+      .sort((a, b) => (a.reviewAt ?? 0) - (b.reviewAt ?? 0));
+  }
+  async listDue(now: number, limit: number) {
+    return [...this.matches.values()].filter((m) => (nextAt(m) ?? Infinity) <= now).slice(0, limit);
+  }
+  async courtsTaken(day: string) {
+    const booked = [...this.matches.values()].filter((m) => active(m) && m.day === day && m.court.number);
+    return booked.reduce<Record<string, number[]>>(
+      (acc, m) => ({ ...acc, [m.time]: [...(acc[m.time] ?? []), m.court.number as number] }), {},
+    );
+  }
+
+  async commit({ match, expected, notices, levels }: Commit): Promise<CommitResult> {
+    const current = this.matches.get(match.id);
+    if (expected === null ? current : current?.version !== expected) return 'conflicto';
+    const rest = [...this.matches.values()].filter((m) => m.id !== match.id && active(m) && m.day === match.day);
+    if (active(match)) {
+      if (rest.some((m) => match.players.some((p) => plays(m, p.memberId)))) return 'dia_ocupado';
+      const sameCourt = (m: Match) => m.time === match.time && m.court.number === match.court.number;
+      if (match.court.number && rest.some(sameCourt)) return 'pista_ocupada';
+    }
+    if (levels.some((l) => this.members.get(l.memberId)?.elo !== l.before)) return 'conflicto';
+
+    const now = this.clock();
+    this.matches.set(match.id, { ...match, version: expected === null ? match.version : expected + 1 });
+    for (const l of levels) {
+      const m = this.members.get(l.memberId) as Member;
+      this.members.set(m.id, {
+        ...m, elo: l.after, played: m.played + 1,
+        rated: m.rated + (l.outcome === 'empata' ? 0 : 1), won: m.won + (l.outcome === 'gana' ? 1 : 0),
+      });
+    }
+    this.levels = [...this.levels, ...levels.map((l) => ({ ...l, matchId: match.id, createdAt: now }))];
+    for (const n of notices) await this.addNotice(n, false);
+    return 'ok';
+  }
+
+  async levelsOf(memberId: string, limit: number) {
+    return this.levels.filter((l) => l.memberId === memberId).toReversed().slice(0, limit);
+  }
+  async levelsIn(matchIds: ReadonlyArray<string>) { return this.levels.filter((l) => matchIds.includes(l.matchId)); }
+
+  async listNotices(memberId: string, limit: number) {
+    return this.notices.filter((n) => n.memberId === memberId).toReversed().slice(0, limit);
+  }
+  async countUnread(memberId: string) {
+    return this.notices.filter((n) => n.memberId === memberId && !n.readAt).length;
+  }
+  async markRead(memberId: string, id: string) {
+    const now = this.clock();
+    this.notices = this.notices.map((n) =>
+      n.memberId === memberId && !n.readAt && (id === 'todos' || n.id === id) ? { ...n, readAt: now } : n);
+  }
+  async addNotice(draft: Commit['notices'][number], force: boolean) {
+    const m = this.members.get(draft.to);
+    if (!m || m.status === 'borrado') return;
+    const wantsMail = draft.mail && (force || m.mail) && Boolean(m.email);
+    this.notices = [...this.notices, {
+      id: randomUUID(), memberId: m.id, kind: draft.kind, text: draft.text, href: draft.href,
+      readAt: null, createdAt: this.clock(), mailState: wantsMail ? 'pendiente' : 'no',
+    }];
+  }
+  async claimMail(limit: number): Promise<ReadonlyArray<OutgoingMail>> {
+    const picked = this.notices.filter((n) => n.mailState === 'pendiente').slice(0, limit);
+    const ids = picked.map((n) => n.id);
+    this.notices = this.notices.map((n) => (ids.includes(n.id) ? { ...n, mailState: 'enviando' } : n));
+    return picked.flatMap((n) => {
+      const email = this.members.get(n.memberId)?.email;
+      return email ? [{ id: n.id, email, body: n.text, href: n.href }] : [];
+    });
+  }
+  async mailDone(id: string, state: MailState) {
+    this.notices = this.notices.map((n) => (n.id === id ? { ...n, mailState: state } : n));
+  }
+
+  async getHours() { return this.hours; }
+  async setHours(hours: ReadonlyArray<string>) { this.hours = hours; }
+
+  async savePhoto(memberId: string, webp: Uint8Array) {
+    this.photos.set(memberId, webp);
+    return String(this.clock());
+  }
+  async readPhoto(memberId: string) { return this.photos.get(memberId) ?? null; }
+  async deletePhoto(memberId: string) { this.photos.delete(memberId); }
+
+  async purge(now: number) {
+    const limit = now - 90 * DAY_MS;
+    this.notices = this.notices.filter((n) => n.createdAt >= limit);
+    return [...this.members.values()]
+      .filter((m) => m.status === 'rechazado' && (m.decidedAt ?? now) < limit).map((m) => m.id);
+  }
+}
