@@ -7,6 +7,7 @@ import { dayOf, instant } from '@/lib/domain/time';
 import { waiterOf } from '@/lib/domain/waitlist';
 import type { Member } from '@/lib/store/types';
 import { NotFoundError, shortName, TEXT_NO_MATCH, type Deps } from './deps';
+import { inTurn } from './in-turn';
 import { asPlayer, busyOn, canSee, command, playable } from './matches';
 
 const { RuleError } = cmd;
@@ -35,7 +36,11 @@ export const stopWaiting = (deps: Deps, actor: string, id: string): Promise<Matc
 export async function stopWaitingThatDay(deps: Deps, actor: string, played: Match): Promise<void> {
   const others = (await deps.store.social.hopefulFor(actor))
     .filter((m) => m.day === played.day && m.id !== played.id && waiterOf(m, actor));
-  for (const m of others) await command(deps, m.id, actor, (now, ctx) => cmd.stopWaiting(now, actor, ctx));
+  for (const m of others) {
+    // El partido ya está guardado: un fallo aquí no puede parecer que no se ha unido.
+    await command(deps, m.id, actor, (now, ctx) => cmd.stopWaiting(now, actor, ctx))
+      .catch((e: unknown) => console.error('[espera]', e));
+  }
 }
 
 export const declineInvite = (deps: Deps, actor: string, id: string): Promise<Match> =>
@@ -71,8 +76,8 @@ export async function checkInvitees(
 
 export async function inviteCompanions(deps: Deps, actor: string, id: string, ids: ReadonlyArray<string>): Promise<Match> {
   const allowed = await deps.store.social.companions(actor);
-  return asPlayer(deps, id, actor, async (m, ctx) =>
-    cmd.invite(m, actor, ids, await checkInvitees(deps, actor, m, ids, allowed), ctx));
+  return inTurn(`invitar:${actor}`, () => asPlayer(deps, id, actor, async (m, ctx) =>
+    cmd.invite(m, actor, ids, await checkInvitees(deps, actor, m, ids, allowed), ctx)));
 }
 
 const REPEATABLE: ReadonlyArray<Match['status']> = ['por_resultado', 'propuesto', 'discutido', 'en_revision', 'cerrado', 'sin_resultado'];

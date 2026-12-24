@@ -1,8 +1,9 @@
 /** Qué puede hacer ahora mismo quien mira la ficha: una sola acción principal, o un texto. */
 import { formatTenths, isAnyLevel } from '@/lib/domain/level';
-import { awaiting, canBookCourt, canSeal, isFull, isPlayer, responders, resultOpensAt, type Match } from '@/lib/domain/match';
-import { inviteFor } from '@/lib/domain/access';
+import { awaiting, canBookCourt, canSeal, isFull, isPlayer, responders, resultOpensAt, TEXT_FULL, type Match } from '@/lib/domain/match';
+import { inviteFor, TEXT_ALL_FULL, TEXT_CLOSED } from '@/lib/domain/access';
 import { heldUntil, seatsFor, waiterOf } from '@/lib/domain/waitlist';
+import { limitFrom } from './text';
 import { bookingOpensAt, clockOf, momentText } from '@/lib/domain/time';
 
 export type NextStep =
@@ -10,7 +11,9 @@ export type NextStep =
   /** `accept` es falso si solo puede decir que no: las parejas han cambiado y no es un rival de verdad. */
   | Readonly<{ do: 'confirmar' | 'responder'; text: string; accept: boolean }>
   /** Plaza guardada para quien mira, invitación, o la lista de espera. */
-  | Readonly<{ do: 'turno' | 'invitado' | 'esperar' | 'en-espera'; text: string }>
+  | Readonly<{ do: 'turno' | 'esperar' | 'en-espera'; text: string }>
+  /** `block`: por qué no puede aceptar, aunque sí contestar. */
+  | Readonly<{ do: 'invitado'; text: string; block: string | null }>
   | Readonly<{ do: 'bloqueado' | 'nada'; text: string }>;
 
 /** Por qué no puede unirse o esperar quien mira, y cómo se llama quien le invita. */
@@ -19,19 +22,23 @@ export type Gate = Readonly<{ join: string | null; wait?: string | null; inviter
 const say = (text: string): NextStep => ({ do: 'nada', text });
 
 const TEXT_WAIT = 'Está completo. Si alguien se cae, te avisamos por orden.';
-const TEXT_ALL_FULL = 'El partido y la lista de espera están completos.';
+/** Con el partido lleno, lo útil es por qué no se puede ni esperar. */
+const whyFull = (wait: string): string => (wait === TEXT_CLOSED || wait === TEXT_FULL ? 'El partido está completo.' : wait);
 
-function outside(m: Match, me: string, { join, wait = join, inviter }: Gate): NextStep {
+function outside(m: Match, me: string, now: number, { join, wait = join, inviter }: Gate): NextStep {
   const waiter = waiterOf(m, me);
-  if (waiter?.until && join === null) return { do: 'turno', text: `Hay una plaza para ti hasta las ${clockOf(waiter.until)}.` };
-  if (join === null) return inviter && inviteFor(m, me)?.answer === null ? { do: 'invitado', text: `${inviter} te invita a este partido.` } : { do: 'unirse' };
+  if (waiter?.until && join === null) return { do: 'turno', text: `Hay una plaza para ti hasta ${limitFrom(waiter.until, now)}.` };
+  if (inviter && inviteFor(m, me)?.answer === null && seatsFor(m, me) > 0) {
+    return { do: 'invitado', text: `${inviter} te invita a este partido.`, block: join };
+  }
+  if (join === null) return { do: 'unirse' };
   if (waiter) return { do: 'en-espera', text: `Eres el ${m.waiting.indexOf(waiter) + 1}.º de la lista de espera.` };
   if (wait === null) return { do: 'esperar', text: isFull(m) ? TEXT_WAIT : join };
-  return { do: 'bloqueado', text: wait === TEXT_ALL_FULL ? wait : join };
+  return { do: 'bloqueado', text: isFull(m) || wait === TEXT_ALL_FULL ? whyFull(wait) : join };
 }
 
 function scheduled(m: Match, me: string, now: number, gate: Gate): NextStep {
-  if (!isPlayer(m, me)) return outside(m, me, gate);
+  if (!isPlayer(m, me)) return outside(m, me, now, gate);
   if (m.court.state === 'no_conseguida' && m.organizerId === me) return { do: 'cambiar-hora' };
   if (heldUntil(m) !== null) return say('Estamos avisando a la lista de espera.');
   if (!isFull(m)) return m.fixture ? say('Esperando a que contesten los demás.') : { do: 'compartir' };

@@ -88,6 +88,11 @@ begin
     values (r.id, (c ->> 'member_id')::uuid, (c ->> 'before')::numeric, (c ->> 'after')::numeric, c ->> 'outcome');
   end loop;
 
+  -- Lo que aún no ha sonado y ya no es cierto, no suena.
+  if r.status <> 'programado' or jsonb_array_length(p -> 'players') >= 4 then
+    update public.club_notices set push_state = 'no'
+    where push_state = 'pendiente' and href = '/app/partidos/' || r.id and kind in ('avisame', 'invitacion', 'turno', 'plaza_libre');
+  end if;
   perform public.club_notify(p -> 'notices', false);
 
   return 'ok';
@@ -106,7 +111,7 @@ create or replace function public.club_forget(p_id uuid) returns void
 language plpgsql set search_path = ''
 as $$
 begin
-  delete from public.club_notices where member_id = p_id;
+  delete from public.club_notices where member_id = p_id or (kind = 'ausencias' and href like '%&socio=' || p_id);
   delete from public.club_level_changes where member_id = p_id;
   delete from public.club_photos where member_id = p_id;
   update public.club_matches m set version = version + 1, extra = m.extra || jsonb_build_object(

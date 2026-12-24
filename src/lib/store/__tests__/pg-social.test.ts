@@ -90,3 +90,31 @@ it('guarda compañeros, silenciados y ausencias, y los borra con la cuenta', asy
   expect(await social.absencesOf(0)).toEqual([]);
   expect((await store.getMatch(later.id))?.invites).toEqual([]);
 });
+
+it('un administrador descarta para siempre, y el aviso con el nombre se va con la cuenta', async () => {
+  const m = make([ana, bea], { day: '2026-12-13', status: 'cerrado' });
+  await save(m);
+  await social.reportAbsences(m.id, ana, [bea], NOW);
+  await social.dismissAbsence(m.id, bea);
+  await social.reportAbsences(m.id, ana, [], NOW);
+  await social.reportAbsences(m.id, ana, [bea], NOW);
+  expect((await social.absencesOf(0, bea)).filter((a) => a.matchId === m.id).map((a) => a.dismissed)).toEqual([true]);
+  await store.addNotice({ to: ana, kind: 'ausencias', text: 'x', href: `/app/admin?seccion=socios&ausencias=1&socio=${bea}`, mail: false, push: null }, false);
+  await store.forget(bea);
+  expect((await store.listNotices(ana, 50)).filter((n) => n.kind === 'ausencias')).toEqual([]);
+});
+
+it('al llenarse o cancelarse, lo pendiente del móvil no suena, y un fallo se reintenta más tarde', async () => {
+  await store.saveDevice(dani, { endpoint: 'https://fcm.googleapis.com/dani', p256dh: 'x', auth: 'x' }, null);
+  const m = make([ana], { day: '2026-12-31' });
+  await save(m);
+  const invite = { to: dani, kind: 'invitacion', text: 'x', href: `/app/partidos/${m.id}`, mail: false, push: { text: 'x', starts: null } };
+  await store.addNotice(invite, false);
+  const [first] = await store.claimPush(NOW + 1000, 20);
+  await store.pushDone(first.id, 'pendiente');
+  expect(await store.claimPush(NOW + 60_000, 20)).toEqual([]);
+  expect(await store.claimPush(NOW + 11 * 60_000, 20)).toHaveLength(1);
+  await store.addNotice(invite, false);
+  expect(await store.commit({ match: { ...m, status: 'cancelado' }, expected: 1, levels: [], notices: [] })).toBe('ok');
+  expect(await store.claimPush(NOW + 1000, 20)).toEqual([]);
+});

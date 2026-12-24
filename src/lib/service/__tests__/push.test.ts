@@ -1,3 +1,4 @@
+import { generateVAPIDKeys } from 'web-push';
 import { describe, expect, it, vi } from 'vitest';
 import { DeviceSchema, isPushEndpoint } from '@/lib/domain/device';
 import type { OutgoingPush } from '@/lib/store/types';
@@ -28,9 +29,10 @@ describe('direcciones de avisos', () => {
   });
   it('exige claves con la longitud correcta', () => {
     const key = (n: number) => Buffer.alloc(n, 4).toString('base64url');
-    const good = { endpoint: 'https://web.push.apple.com/x', p256dh: key(65), auth: key(16) };
+    const good = { endpoint: 'https://web.push.apple.com/x', p256dh: generateVAPIDKeys().publicKey, auth: key(16) };
     expect(DeviceSchema.safeParse(good).success).toBe(true);
     expect(DeviceSchema.safeParse({ ...good, auth: key(8) }).success).toBe(false);
+    expect(DeviceSchema.safeParse({ ...good, p256dh: key(65) }).success).toBe(false);
   });
 });
 

@@ -1,5 +1,6 @@
 import type { Absence } from '@/lib/domain/absences';
 import type { Availability, SlotKey } from '@/lib/domain/availability';
+import type { CompetitionState, CompetitionStatus } from '@/lib/domain/competition/types';
 import type { Device } from '@/lib/domain/device';
 import type { Gender, Match, NoticeDraft } from '@/lib/domain/match';
 import type { LevelChange } from '@/lib/domain/rating';
@@ -51,6 +52,9 @@ export type Commit = Readonly<{
 export type MailState = 'enviado' | 'fallido' | 'pendiente';
 export type OutgoingMail = Readonly<{ id: string; email: string; body: string; href: string }>;
 export type OutgoingPush = Readonly<{ id: string; body: string; tag: string; devices: ReadonlyArray<Device> }>;
+/** Tras un fallo pasajero, cuánto se espera para volver a intentar un aviso. */
+export const PUSH_RETRY_MS = 10 * 60_000;
+
 export type VapidKeys = Readonly<{ publicKey: string; privateKey: string }>;
 
 /** Avisos en el móvil. */
@@ -102,8 +106,30 @@ export interface SocialStore {
   dismissAbsence(matchId: string, memberId: string): Promise<void>;
 }
 
+export type CompetitionChange = Readonly<{
+  state: CompetitionState;
+  /** Versión que se leyó, o null si es nueva. */
+  expected: number | null;
+  notices: ReadonlyArray<NoticeDraft>;
+}>;
+
+/** Torneos y liga. Los partidos de sus cruces son partidos normales y se guardan aparte. */
+export interface CompetitionStore {
+  get(id: string): Promise<CompetitionState | null>;
+  /** De la más reciente a la más antigua. */
+  list(statuses: ReadonlyArray<CompetitionStatus>, limit: number): Promise<ReadonlyArray<CompetitionState>>;
+  /** Competiciones con algún plazo vencido. */
+  listDue(now: number, limit: number): Promise<ReadonlyArray<string>>;
+  /** Partidos que no cuadran con su cruce. Los que nadie espera, solo si se crearon antes de `before`. */
+  drifted(before: number): Promise<ReadonlyArray<Match>>;
+  matches(ids: ReadonlyArray<string>): Promise<ReadonlyArray<Match>>;
+  /** Guarda la competición con sus avisos. Falso si otro cambio se adelantó. */
+  save(change: CompetitionChange): Promise<boolean>;
+}
+
 export interface Store extends PushStore {
   readonly social: SocialStore;
+  readonly competitions: CompetitionStore;
   getMember(id: string): Promise<Member | null>;
   getMembers(ids: ReadonlyArray<string>): Promise<ReadonlyArray<Member>>;
   membersByEmail(emails: ReadonlyArray<string>): Promise<ReadonlyArray<Member>>;

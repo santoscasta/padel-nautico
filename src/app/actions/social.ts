@@ -18,7 +18,7 @@ export async function waitForSeat(id: string, code: string | null): Promise<Resu
 export async function stopWaiting(id: string): Promise<Result> {
   return asMember(async ({ member }, deps) => {
     await seats.stopWaiting(deps, member.id, Id.parse(id));
-    return { message: 'Has salido de la lista de espera.' };
+    return { message: 'Has salido de la lista de espera.', href: '/app/mis-partidos' };
   });
 }
 

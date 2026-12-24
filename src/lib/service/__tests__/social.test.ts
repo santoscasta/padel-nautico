@@ -50,6 +50,35 @@ describe('avísame', () => {
     expect(await kinds('f')).toEqual([]);
     expect(await kinds('alto')).toEqual([]);
   });
+  it('no avisa fuera de la franja ni de un privado en ella (7)', async () => {
+    await social.setAvailability(deps, 'e', night);
+    await matches.createMatch(deps, 'a', input({ time: '16:30' }));
+    await matches.createMatch(deps, 'b', input({ visibility: 'privado' }));
+    now += 11 * 60_000;
+    await matches.settleDue(deps);
+    expect(await kinds('e')).toEqual([]);
+  });
+  it('tres partidos a la vez suenan dos veces (10)', async () => {
+    await social.setAvailability(deps, 'e', { on: true, slots: ['5-noche', '6-noche', '0-noche'] });
+    for (const [id, day] of [['a', SAT], ['b', '2026-12-27'], ['c', '2026-12-28']]) await matches.createMatch(deps, id, input({ day }));
+    await store.saveDevice('e', { endpoint: 'https://fcm.googleapis.com/x', p256dh: 'x', auth: 'x' });
+    now += 11 * 60_000;
+    await matches.settleDue(deps);
+    expect(await kinds('e')).toHaveLength(3);
+    expect(await store.claimPush(now, 20)).toHaveLength(2);
+  });
+  it('lo retenido de noche no suena si el partido se cancela antes (23)', async () => {
+    at('2026-12-24', '23:00');
+    await social.setAvailability(deps, 'e', night);
+    await store.saveDevice('e', { endpoint: 'https://fcm.googleapis.com/x', p256dh: 'x', auth: 'x' });
+    const m = await matches.createMatch(deps, 'a', input());
+    now += 11 * 60_000;
+    await matches.settleDue(deps);
+    expect(await kinds('e')).toEqual(['avisame']);
+    await matches.cancelMatch(deps, 'a', m.id);
+    at('2026-12-25', '08:01');
+    expect(await store.claimPush(now, 20)).toEqual([]);
+  });
   it('pide una franja y resume lo marcado', async () => {
     await expect(social.setAvailability(deps, 'a', { on: true, slots: [] })).rejects.toThrow('Marca al menos una franja');
     expect(slotOf('2026-12-29', '19:30')).toBe('1-noche');
@@ -69,6 +98,24 @@ describe('espera', () => {
     expect((await store.getMatch(m.id))?.waiting).toMatchObject([{ memberId: 'f' }]);
     await matches.createMatch(deps, 'f', input({ time: '12:00' }));
     expect((await store.getMatch(m.id))?.waiting).toEqual([]);
+  });
+});
+
+describe('turnos a través del servicio', () => {
+  it('sin la tarea en marcha, la plaza guardada se respeta y el turno vencido se aplica al entrar (12, 14)', async () => {
+    const m = await four();
+    await seats.waitForSeat(deps, 'e', m.id, null);
+    await matches.leaveMatch(deps, 'b', m.id);
+    await expect(matches.joinMatch(deps, 'f', m.id, 2, null)).rejects.toThrow('guardada para la lista de espera');
+    now += 3 * 3_600_000;
+    await expect(matches.joinMatch(deps, 'e', m.id, 2, null)).resolves.toBeDefined();
+  });
+  it('un suspendido con una invitación no recibe nada más del partido', async () => {
+    await store.social.addCompanions('a', ['e']);
+    const m = await matches.createMatch(deps, 'a', input({ invite: ['e'] }));
+    await matches.leaveAll(deps, 'e', false);
+    await matches.cancelMatch(deps, 'a', m.id);
+    expect(await kinds('e')).toEqual(['invitacion']);
   });
 });
 
@@ -104,6 +151,16 @@ describe('repetir y compañeros', () => {
     await expect(seats.declineInvite(deps, 'b', m.id)).rejects.toThrow('No encontramos');
   });
 
+  it('el límite diario aguanta peticiones a la vez', async () => {
+    const extra = Array.from({ length: 8 }, (_, i) => `y${i}`);
+    for (const id of extra) await store.insertMember(member(id));
+    await store.social.addCompanions('a', extra);
+    at('2026-12-27', '10:00');
+    const all = await Promise.allSettled(['28', '29', '30', '31'].map((d) =>
+      matches.createMatch(deps, 'a', input({ day: `2026-12-${d}`, invite: extra }))));
+    expect(all.filter((r) => r.status === 'fulfilled')).toHaveLength(2);
+  });
+
   it('no invita a más de 20 al día', async () => {
     const extra = Array.from({ length: 9 }, (_, i) => `z${i}`);
     for (const id of extra) await store.insertMember(member(id));
@@ -135,14 +192,27 @@ describe('ausencias', () => {
     at('2026-12-30', '10:00');
     await expect(social.reportAbsences(deps, 'a', m.id, ['b'])).rejects.toThrow('El plazo');
   });
+  it('deshacer no revive lo que descartó un administrador', async () => {
+    const m = await four();
+    at(SAT, '20:00');
+    await matches.settleDue(deps);
+    await social.reportAbsences(deps, 'a', m.id, ['b']);
+    await social.dismissAbsence(deps, 'admin', m.id, 'b');
+    await social.reportAbsences(deps, 'a', m.id, []);
+    await social.reportAbsences(deps, 'a', m.id, ['b']);
+    expect((await store.social.absencesOf(0, 'b')).map((a) => a.dismissed)).toEqual([true]);
+  });
   it('avisa a los administradores a la tercera', async () => {
     for (const n of [1, 2]) await store.social.reportAbsences(`viejo${n}`, 'c', ['b'], now - n * 86_400_000);
     const m = await four();
     at(SAT, '20:00');
     await matches.settleDue(deps);
-    await social.reportAbsences(deps, 'a', m.id, ['b']);
+    await social.reportAbsences(deps, 'a', m.id, Array.from({ length: 30 }, () => 'b'));
+    await social.reportAbsences(deps, 'a', m.id, []);
     await social.reportAbsences(deps, 'c', m.id, ['b']);
     expect((await kinds('admin')).filter((k) => k === 'ausencias')).toHaveLength(1);
     expect(await kinds('b')).not.toContain('ausencias');
+    await store.forget('b');
+    expect(await kinds('admin')).not.toContain('ausencias');
   });
 });

@@ -6,6 +6,7 @@ import { addDays, dayOf, DAY_MS, HOUR, instant } from '@/lib/domain/time';
 import * as matches from '@/lib/service/matches';
 import * as seats from '@/lib/service/seats';
 import * as social from '@/lib/service/social';
+import { seedCompetitions } from './competitions';
 import { MemoryStore } from '@/lib/store/memory-store';
 import type { Member } from '@/lib/store/types';
 
@@ -104,6 +105,8 @@ async function seed(): Promise<MemoryStore> {
     day: addDays(today, 4), time: '19:30', visibility: 'privado', range: 'cualquiera', kind: 'todos', court: null, invite: [demoId(1)],
   });
   await make({ day: 5, time: '19:30', who: [3], range: 'cualquiera' });
+  await seedCompetitions({ deps, person: demoId, goTo });
+  shift = 0;
   return store;
 }
 

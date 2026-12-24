@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { after } from 'next/server';
 import type { Match } from '@/lib/domain/match';
+import { pendingWork } from '@/lib/competitions/summary';
 import { sendQueued } from '@/lib/outbox';
 import { settleDue } from '@/lib/service/matches';
 import { getDeps } from '@/lib/store';
@@ -24,8 +25,12 @@ export async function peopleIn(store: Store, matches: ReadonlyArray<Match>, extr
   return new Map((await store.getMembers([...new Set(ids)])).map((m) => [m.id, m]));
 }
 
+const LIVE_COMPETITIONS = 100;
+
 export const pendingForAdmin = cache(async (adminId: string) => {
-  const { store } = await freshDeps();
-  const [requests, reviews] = await Promise.all([store.membersByStatus('pendiente'), store.listInReview()]);
-  return { requests, reviews, adminId };
+  const { store, now } = await freshDeps();
+  const [requests, reviews, live] = await Promise.all([
+    store.membersByStatus('pendiente'), store.listInReview(), store.competitions.list(['inscripcion', 'en_juego'], LIVE_COMPETITIONS),
+  ]);
+  return { requests, reviews, adminId, competitions: pendingWork(live, now()) };
 });

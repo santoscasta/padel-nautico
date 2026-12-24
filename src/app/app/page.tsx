@@ -7,10 +7,12 @@ import { Calado } from '@/components/profile/Calado';
 import { Banner, Empty } from '@/components/ui/Notice';
 import { availabilityText } from '@/lib/domain/availability';
 import { inRange, isProvisional, levelBand, levelOf } from '@/lib/domain/level';
-import { isFull, isPlayer, kindFits, statusTag, type Match } from '@/lib/domain/match';
+import { seatsFor } from '@/lib/domain/waitlist';
+import { isPlayer, kindFits, statusTag, type Match } from '@/lib/domain/match';
 import {
   addDays, bookingOpensAt, capital, dayLong, dayOf, dayShort, MAX_DAYS_AHEAD, weekdayOf, type Day,
 } from '@/lib/domain/time';
+import { CompetitionsRow } from '@/components/competition/Placed';
 import { freshDeps, peopleIn } from '@/lib/queries';
 import { requireActive } from '@/lib/session';
 import type { Member } from '@/lib/store/types';
@@ -20,7 +22,7 @@ const urlFor = (day: Day, all: boolean): string => `/app?dia=${day}${all ? '&tod
 
 function suits(m: Match, me: Member): boolean {
   if (isPlayer(m, me.id)) return true;
-  return !isFull(m) && kindFits(m.kind, me.gender) && (me.elo === null || inRange(me.elo, m.range));
+  return seatsFor(m, me.id) > 0 && kindFits(m.kind, me.gender) && (me.elo === null || inRange(me.elo, m.range));
 }
 
 const byNeed = (a: Match, b: Match): number => a.time.localeCompare(b.time) || b.players.length - a.players.length;
@@ -52,7 +54,8 @@ function LevelPanel({ me }: { me: Member & { elo: number } }) {
 export default async function MatchesPage({ searchParams }: PageProps<'/app'>) {
   const { member: me } = await requireActive();
   const { dia, todos } = await searchParams;
-  const { store, now: clock } = await freshDeps();
+  const deps = await freshDeps();
+  const { store, now: clock } = deps;
   const now = clock();
   const today = dayOf(now);
   const days = Array.from({ length: MAX_DAYS_AHEAD + 1 }, (_, i) => addDays(today, i));
@@ -83,6 +86,7 @@ export default async function MatchesPage({ searchParams }: PageProps<'/app'>) {
         )}
         {mine && <div className="lg:hidden"><NextMatch match={mine} today={today} /></div>}
         <h1 className="text-pagina">Partidos</h1>
+        <CompetitionsRow deps={deps} />
       </div>
 
       <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
@@ -120,7 +124,7 @@ export default async function MatchesPage({ searchParams }: PageProps<'/app'>) {
             <Link href={urlFor(day, true)} scroll={false} className="boton boton-secundario">Ver todos</Link>
             {list.length === 0 && <Link href={createHref} className="boton boton-principal">Crear partido</Link>}
           </>}>
-            {hidden === 1 ? 'Hay 1 partido que no encaja contigo.' : `Hay ${hidden} partidos que no encajan contigo.`}
+            {hidden === 1 ? 'Hay 1 partido más, completo o que no encaja contigo.' : `Hay ${hidden} partidos más, completos o que no encajan contigo.`}
           </Empty>
         )}
       </div>

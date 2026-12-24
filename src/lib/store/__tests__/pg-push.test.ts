@@ -40,7 +40,8 @@ describe('cola de avisos al móvil', () => {
     expect(rest).toEqual([]);
     expect(await store.claimPush(NOW, 20)).toEqual([]);
     await store.pushDone(first.id, 'pendiente');
-    expect(await store.claimPush(NOW, 20)).toHaveLength(1);
+    expect(await store.claimPush(NOW, 20)).toEqual([]);
+    expect(await store.claimPush(NOW + 10 * 60_000, 20)).toHaveLength(1);
   });
 });
 

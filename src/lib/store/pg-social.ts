@@ -90,7 +90,7 @@ export class PgSocial implements SocialStore {
   /** Lo ya descartado por un administrador sigue descartado. */
   async reportAbsences(matchId: string, by: string, ids: ReadonlyArray<string>, matchStart: number) {
     await this.all(`with gone as (
-        delete from club_absences where match_id = $1 and reported_by = $2 and member_id <> all($3::uuid[]))
+        delete from club_absences where match_id = $1 and reported_by = $2 and member_id <> all($3::uuid[]) and not dismissed)
       insert into club_absences (match_id, member_id, reported_by, match_start, dismissed)
       select $1, x, $2, $4, exists (select 1 from club_absences a where a.match_id = $1 and a.member_id = x and a.dismissed)
       from unnest($3::uuid[]) x on conflict do nothing`, matchId, by, [...ids], iso(matchStart));

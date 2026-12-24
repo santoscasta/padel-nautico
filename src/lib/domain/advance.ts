@@ -80,6 +80,9 @@ const reminder = (at: number, notices: (ctx: Ctx) => ReadonlyArray<NoticeDraft>,
 const change = (at: number, run: (ctx: Ctx) => Outcome): Step => ({ at, reminder: false, grace: 0, run });
 
 function dayBeforeNotice(m: Match): ReadonlyArray<NoticeDraft> {
+  if (!isFull(m) && m.fixture) {
+    return notify(m, playerIds(m), 'falta_gente', `Para mañana a las ${m.time} falta que conteste alguien de vuestro cruce.`, true);
+  }
   if (!isFull(m)) {
     const extra = m.court.state === 'reservada'
       ? ' Si vais a anular la reserva, es por teléfono hasta 8 horas antes.' : '';
@@ -123,6 +126,8 @@ function startMatch(before: Match): Outcome {
   const m = closeSeats(before);
   if (isFull(m)) return { match: { ...m, status: 'por_resultado' }, notices: [], levels: [] };
   const match: Match = { ...m, status: 'cancelado', reason: 'No llegasteis a cuatro.' };
+  // En un cruce avisa la competición: hay que buscar otra fecha.
+  if (m.fixture) return { match, notices: [], levels: [] };
   return {
     match,
     notices: notify(match, playerIds(m), 'cancelado', `El partido del ${when(m)} se ha cancelado porque no llegasteis a cuatro.`, false),

@@ -8,8 +8,9 @@ import { MatchCard } from '@/components/match/MatchCard';
 import { Choice } from '@/components/ui/Choice';
 import { Banner, ErrorText } from '@/components/ui/Notice';
 import { useAct } from '@/components/ui/useAct';
-import { formatLevel, formatTenths, inRange, rangeAround, type RangeKind } from '@/lib/domain/level';
-import { COURTS, kindFits, kindText, rangeText, type Gender, type MatchKind, type Visibility } from '@/lib/domain/match';
+import { joinNames } from '@/lib/view/text';
+import { formatTenths, inRange, rangeAround, type RangeKind } from '@/lib/domain/level';
+import { COURTS, kindText, rangeText, type Gender, type MatchKind, type Visibility } from '@/lib/domain/match';
 import { capital, dayLong, dayShort, plusMinutes, MATCH_MINUTES } from '@/lib/domain/time';
 import type { SeatView } from '@/lib/view/match-view';
 
@@ -17,12 +18,14 @@ export type DayChoice = Readonly<{
   day: string;
   busy: boolean;
   hours: ReadonlyArray<Readonly<{ time: string; courts: ReadonlyArray<number> }>>;
+  /** Listas de espera que se dejan al crear ese día. */
+  leaves: string | null;
   /** Frase que dice cuándo se abre la reserva, o null si ya está abierta. */
   opens: string | null;
 }>;
-/** `fits`: con qué rangos y tipos encaja. Se comprueba otra vez al guardar. */
-export type Companion = Readonly<{ id: string; name: string; elo: number | null; gender: Gender }>;
-export type Repeat = Readonly<{ id: string; time: string; names: ReadonlyArray<string>; missing: boolean }>;
+/** `kinds`: en qué tipos de partido encaja. El género no sale del servidor. */
+export type Companion = Readonly<{ id: string; name: string; hint?: string; elo: number | null; kinds: ReadonlyArray<MatchKind> }>;
+export type Repeat = Readonly<{ id: string; time: string; names: ReadonlyArray<string>; missing: number }>;
 type Props = { companions: ReadonlyArray<Companion>; repeat: Repeat | null; days: ReadonlyArray<DayChoice>; initialDay: string; elo: number; gender: Gender; me: SeatView };
 
 export function rangeOptions(elo: number) {
@@ -41,14 +44,16 @@ export function kindOptions(gender: Gender): ReadonlyArray<{ value: MatchKind; l
   return (['todos', ...own] as ReadonlyArray<MatchKind>).map((value) => ({ value, label: kindText[value] }));
 }
 
-const joinNames = (names: ReadonlyArray<string>): string =>
-  (names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)}` : names.join(''));
+const MISSING = [
+  null, 'Uno de los cuatro ya no puede jugar. Quedará una plaza libre.', 'Dos de los cuatro ya no pueden jugar. Quedarán dos plazas libres.',
+  'Tres de los cuatro ya no pueden jugar. Quedarán tres plazas libres.',
+] as const;
 
 function RepeatNote({ repeat }: { repeat: Repeat }) {
   return (
     <div className="flex flex-col gap-2">
       {repeat.names.length > 0 && <p>Invitaremos a {joinNames(repeat.names)} {repeat.names.length > 1 ? 'Entrarán cuando acepten.' : 'Entrará cuando acepte.'}</p>}
-      {repeat.missing && <Banner tone="aviso">Uno de los cuatro ya no puede jugar. Quedará una plaza libre.</Banner>}
+      {MISSING[repeat.missing] && <Banner tone="aviso">{MISSING[repeat.missing]}</Banner>}
     </div>
   );
 }
@@ -61,7 +66,7 @@ function InviteFold({ options, value, onChange }: { options: ReadonlyArray<Compa
         <p>Entran los primeros que acepten.</p>
         {options.length === 0
           ? <p className="text-tinta-suave">Ninguno de tus compañeros encaja con este nivel y tipo.</p>
-          : <Checks name="invitar" legend="Compañeros" hideLegend value={value} onChange={onChange} options={options.map((c) => ({ value: c.id, label: c.name, hint: c.elo === null ? undefined : `Nivel ${formatLevel(c.elo)}` }))} />}
+          : <Checks name="invitar" legend="Compañeros" hideLegend value={value} onChange={onChange} options={options.map((c) => ({ value: c.id, label: c.name, hint: c.hint }))} />}
       </div>
     </details>
   );
@@ -80,9 +85,9 @@ export function CreateForm({ companions, repeat, days, initialDay, elo, gender, 
   const { run, pending, error } = useAct();
 
   const choice = days.find((d) => d.day === day) ?? days[0];
-  const hour = choice.hours.find((h) => h.time === time) ?? null;
+  const hour = choice.hours.find((h) => h.time === time && h.courts.length < COURTS.length) ?? null;
   const open = visibility === 'abierto';
-  const fitting = companions.filter((c) => !open || (c.elo !== null && inRange(c.elo, rangeAround(elo, range)) && kindFits(kind, c.gender)));
+  const fitting = companions.filter((c) => !open || (c.elo !== null && inRange(c.elo, rangeAround(elo, range)) && c.kinds.includes(kind)));
   const invite = picked.filter((id) => fitting.some((c) => c.id === id));
   const wantsCourt = hasCourt && !choice.opens;
   const kinds = kindOptions(gender);
@@ -167,6 +172,7 @@ export function CreateForm({ companions, repeat, days, initialDay, elo, gender, 
 
         <div className="flex flex-col gap-4">
           <Banner tone="aviso">Crear el partido no reserva la pista. Hay que hacerlo en el Área de Socios.</Banner>
+          {choice.leaves && !choice.busy && <p className="font-semibold">{choice.leaves}</p>}
           <ErrorText>{error}</ErrorText>
           <button className="boton boton-principal" disabled={pending || choice.busy || choice.hours.length === 0}>{pending ? 'Creando…' : repeat ? 'Crear e invitar' : 'Crear partido'}</button>
         </div>

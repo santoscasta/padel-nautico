@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
       toApp('/app/notifications', '/app/avisos'),
       toApp('/app/players/:path*'),
       toApp('/app/leaderboard'),
-      toApp('/app/tournaments/:path*'),
+      toApp('/app/tournaments/:path*', '/app/competiciones'),
       toApp('/invite/:path*'),
     ];
   },

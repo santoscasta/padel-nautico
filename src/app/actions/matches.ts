@@ -14,7 +14,7 @@ const Court = z.number().int().min(1).max(4);
 const NewMatch = z.object({
   day: z.string().max(10), time: Clock, visibility: z.enum(['abierto', 'privado']), range: Range, kind: Kind,
   court: Court.nullable(),
-  repeatOf: Id.nullish(), invite: z.array(Id).max(8).optional(),
+  repeatOf: Id.nullish(), invite: z.array(Id).max(30).optional(),
 });
 const Pair = z.tuple([Id, Id]);
 const Score = z.object({

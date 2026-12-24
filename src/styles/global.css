@@ -1,6 +1,7 @@
 @import "./tokens.css";
 @import "./controls.css" layer(components);
 @import "./pista.css" layer(components);
+@import "./competicion.css" layer(components);
 
 @layer base {
   :root { color-scheme: light; }

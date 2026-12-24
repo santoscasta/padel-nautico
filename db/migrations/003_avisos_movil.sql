@@ -27,6 +27,7 @@ as $$
   with picked as (
     select n.id from public.club_notices n
     where n.push_state = 'pendiente' and n.push_at <= p_now and n.push_at > p_now - interval '12 hours'
+      and n.created_at > p_now - interval '24 hours'
     order by n.push_at limit p_limit for update skip locked
   ), claimed as (
     update public.club_notices n set push_state = 'enviando' from picked where n.id = picked.id

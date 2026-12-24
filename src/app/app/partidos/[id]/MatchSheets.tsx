@@ -27,7 +27,7 @@ function JoinSheet({ detail: d, seat, onSeat, ...sheet }: Omit<Props, 'sheet'> &
     <Confirm {...sheet} title="¿Te apuntas?" yes="Unirme" no="Ahora no" action={() => act.joinMatch(d.view.id, seat, d.code)}>
       <p>
         <span className="capitalize">{d.dayText}</span> a las {d.view.time}
-        {partner ? `, con ${bare(partner.name)} de pareja.` : '. Aún no tienes pareja.'} Si luego no puedes, date de baja cuanto antes.
+        {partner ? `, con ${partner.name} de pareja.` : '. Aún no tienes pareja.'} Si luego no puedes, date de baja cuanto antes.
       </p>
       {d.leavesList && <p className="font-semibold">{d.leavesList}</p>}
       {free.length > 1 && (
@@ -129,7 +129,7 @@ export function MatchSheets({ detail: d, sheet, seat, onSeat, onClose }: Props) 
         {holderNote(d)}
       </Confirm>
       <Confirm {...on('baja')} title="¿Te das de baja?" yes="Darme de baja" no="Seguir en el partido" danger action={() => act.leaveMatch(id)}>
-        <p>Avisaremos a los demás y tu plaza quedará libre.</p>
+        <p>{d.fixture ? 'Se cancela esta fecha para los cuatro y tendréis que buscar otra.' : 'Avisaremos a los demás y tu plaza quedará libre.'}</p>
         {d.court.holderIsMe && <p>La reserva está a tu nombre: habla con ellos o anúlala por teléfono hasta 8 horas antes.</p>}
       </Confirm>
       <Confirm {...on('cancelar')} title="¿Cancelas el partido?" yes="Cancelar partido" no="No cancelar" danger action={() => act.cancelMatch(id)}>

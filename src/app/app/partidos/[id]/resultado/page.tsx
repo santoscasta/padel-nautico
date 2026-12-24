@@ -29,13 +29,14 @@ export default async function ResultPage({ params }: PageProps<'/app/partidos/[i
   if (!match || !isPlayer(match, me.id)) notFound();
 
   const reason = whyNot(match, me.id, now());
-  const teams = match.proposal?.teams ?? teamsFromSeats(match);
+  const teams = match.fixture?.teams ?? match.proposal?.teams ?? teamsFromSeats(match);
   const people = await peopleIn(store, [match]);
   const counter = match.status === 'propuesto';
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-6">
       <Link href={`/app/partidos/${id}`} className="enlace -mb-3 inline-flex min-h-12 items-center gap-1 self-start"><ChevronLeft aria-hidden="true" size={20} />Partido</Link>
       <h1 className="text-pagina">{counter ? '¿Cuál fue el resultado?' : `Resultado del ${dayShort(match.day)}`}</h1>
+      {match.fixture && <p className="-mt-3 font-semibold">{match.fixture.title}</p>}
       {reason || !teams ? (
         <>
           <p>{reason ?? 'Este partido no admite resultado.'}</p>
@@ -43,7 +44,7 @@ export default async function ResultPage({ params }: PageProps<'/app/partidos/[i
         </>
       ) : (
         <ResultForm
-          matchId={id} me={me.id} teams={teams} sets={match.proposal?.sets ?? null} counter={counter}
+          matchId={id} me={me.id} teams={teams} sets={match.proposal?.sets ?? null} counter={counter} fixture={match.fixture && { decisive: match.fixture.decisive }}
           players={SEATS.flatMap((s) => {
             const slot = slotAt(match, s);
             return slot ? [seatView(people.get(slot.memberId), slot.memberId, s, me.id, true)] : [];

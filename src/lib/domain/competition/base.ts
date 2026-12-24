@@ -1,14 +1,11 @@
 /** Ayudas compartidas: errores, búsquedas, copias y avisos. */
-import { RuleError } from '../commands';
+import { fail } from '../rule';
 import { addDays, instant } from '../time';
 import type {
   CompetitionState, Fixture, Notice, NoticeData, NoticeKind, Pair, Step,
 } from './types';
 
-export const fail = (text: string): never => { throw new RuleError(text); };
-export function need(ok: boolean, text: string): void {
-  if (!ok) fail(text);
-}
+export { fail, need } from '../rule';
 
 export const step = (
   state: CompetitionState,

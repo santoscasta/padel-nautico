@@ -41,6 +41,22 @@ describe('lista de espera', () => {
     expect(heldUntil(early.match)).toBeNull();
   });
 
+  it('el turno de una baja nocturna sigue en pie hasta que vence (13)', () => {
+    const night = at('2026-12-25', '23:00');
+    const m = leave(waiting(['e', 'f']), 'b', ctx(night)).match;
+    expect(advance(m, ctx(at('2026-12-26', '07:31')))?.match.waiting ?? m.waiting).toEqual(m.waiting);
+    expect(joinBlock(m, joiner('e'), opts(at('2026-12-26', '08:20')))).toBeNull();
+    const next = advance(m, ctx(at('2026-12-26', '08:30')))!;
+    expect(next.match.waiting).toMatchObject([{ memberId: 'f', until: at('2026-12-26', '09:00') }]);
+  });
+
+  it('un turno del mismo día no se anula al momento', () => {
+    const now = at('2026-12-26', '10:00');
+    const m = leave(waiting(['e', 'f']), 'b', ctx(now)).match;
+    const soon = advance(m, ctx(now + 60_000));
+    expect((soon?.match ?? m).waiting[0].until).toBe(at('2026-12-26', '10:30'));
+  });
+
   it('el turno no corre de noche', () => {
     expect(addAwake(at('2026-12-24', '21:30'), 2 * 3_600_000)).toBe(at('2026-12-25', '09:30'));
   });
@@ -109,6 +125,17 @@ describe('invitaciones', () => {
     expect(joinBlock(m, joiner('y'), opts(THU))).toContain('enlace');
     expect(declineInvite(m, 'x', ctx(THU)).notices).toMatchObject([{ to: 'a', push: null }]);
     expect(declineInvite(m, 'y', ctx(THU)).match).toBe(m);
+  });
+  it('una invitación silenciada no impide que invite otra persona', () => {
+    const muted = invite(match(['a', 'b']), 'a', ['x'], ['x'], ctx(THU)).match;
+    const again = invite(muted, 'b', ['x'], [], ctx(THU));
+    expect(again.notices.map((n) => n.to)).toEqual(['x']);
+    expect(joinBlock({ ...again.match, visibility: 'privado' }, joiner('x'), opts(THU))).toBeNull();
+    expect(() => invite(muted, 'a', ['x'], ['x'], ctx(THU))).toThrow('ya están invitadas');
+  });
+  it('no invita a una plaza guardada para la lista de espera', () => {
+    const held = leave(waiting(['e']), 'b', ctx(THU)).match;
+    expect(() => invite(held, 'a', ['x'], [], ctx(THU))).toThrow('guardada para la lista');
   });
   it('tiene un máximo por partido y una por persona', () => {
     const ids = Array.from({ length: 8 }, (_, i) => `x${i}`);

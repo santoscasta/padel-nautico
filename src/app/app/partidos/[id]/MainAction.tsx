@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { answerResult } from '@/app/actions/matches';
 import { declineInvite, setMute, stopWaiting, waitForSeat } from '@/app/actions/social';
+import { FixtureAnswer } from '@/components/competition/FixtureAnswer';
 import { WhatsappLink } from '@/components/match/Share';
 import { ErrorText } from '@/components/ui/Notice';
 import { useAct } from '@/components/ui/useAct';
@@ -17,7 +18,8 @@ export function MainAction(props: Props) {
   return <div className="flex flex-col gap-3 empty:hidden"><Step {...props} {...act} /><ErrorText>{act.error}</ErrorText></div>;
 }
 
-function Mute({ inviter, run, pending }: Pick<ReturnType<typeof useAct>, 'run' | 'pending'> & { inviter: { id: string; name: string } }) {
+function Mute({ inviter, run, pending }: Pick<ReturnType<typeof useAct>, 'run' | 'pending'> & { inviter: NonNullable<MatchDetail['inviter']> }) {
+  if (inviter.muted) return <p className="text-tinta-suave">No recibirás más invitaciones de {inviter.name}</p>;
   return (
     <button className="enlace min-h-12 self-start text-left" disabled={pending} onClick={() => run(() => setMute(inviter.id, true))}>
       No recibir invitaciones de {inviter.name}
@@ -30,13 +32,14 @@ function Step({ detail: d, open, run, pending }: Props & Pick<ReturnType<typeof 
   const resultUrl = `/app/partidos/${view.id}/resultado`;
   const main = (text: string, sheet: SheetName) => <button className="boton boton-principal w-full" onClick={() => open(sheet)}>{text}</button>;
 
+  if (d.mustAnswer) return <FixtureAnswer matchId={view.id} block={step.do === 'bloqueado' ? step.text : null} />;
   switch (step.do) {
     case 'unirse': return main('Unirme al partido', 'unirse');
     case 'turno':
     case 'invitado': return (
       <div className="flex flex-col gap-3">
         <p className="font-semibold">{step.text}</p>
-        {main('Unirme al partido', 'unirse')}
+        {step.do === 'invitado' && step.block ? <p>{step.block}</p> : main('Unirme al partido', 'unirse')}
         <button className="boton boton-secundario" disabled={pending} onClick={() => run(() => (step.do === 'turno' ? stopWaiting(view.id) : declineInvite(view.id)))}>No puedo</button>
         {step.do === 'invitado' && d.inviter && <Mute inviter={d.inviter} pending={pending} run={run} />}
       </div>

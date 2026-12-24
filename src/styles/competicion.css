@@ -1,0 +1,28 @@
+/* Cuadro del torneo: cada ronda es una columna y las líneas unen cada par de cruces con el siguiente. */
+.cuadro { display: flex; overflow-x: auto; padding-block: 4px 12px; }
+.cuadro-ronda { display: flex; flex-direction: column; flex: 1 0 12.5rem; min-width: 0; }
+.cuadro-ronda > h3 { padding: 0 20px 12px; }
+.cuadro-ronda:first-child > h3 { padding-left: 0; }
+.cuadro-cruces { display: grid; flex: 1; grid-auto-rows: 1fr; }
+.cuadro-cruce { position: relative; display: flex; flex-direction: column; justify-content: center; padding: 8px 20px; }
+.cuadro-ronda:first-child .cuadro-cruce { padding-left: 0; }
+.cuadro-ronda:last-child .cuadro-cruce { padding-right: 0; }
+.cuadro-ronda:not(:last-child) .cuadro-cruce::after {
+  content: ""; position: absolute; right: 0; width: 20px; height: calc(50% + 2px); border: 0 solid var(--color-borde); border-right-width: 2px;
+}
+.cuadro-ronda:not(:last-child) .cuadro-cruce:nth-child(odd)::after { top: calc(50% - 1px); border-top-width: 2px; }
+.cuadro-ronda:not(:last-child) .cuadro-cruce:nth-child(even)::after { bottom: calc(50% - 1px); border-bottom-width: 2px; }
+.cuadro-ronda:not(:first-child) .cuadro-cruce::before {
+  content: ""; position: absolute; top: calc(50% - 1px); left: 0; width: 20px; height: 2px; background: var(--color-borde);
+}
+
+/* Clasificación: cuatro columnas en el móvil; el resto aparece desde 768 px. */
+.tabla { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tabla th, .tabla td { padding: 10px 6px; border-top: 1px solid var(--color-linea); text-align: center; vertical-align: middle; }
+.tabla thead th { border-top: 0; color: var(--color-tinta-suave); font-size: var(--text-etiqueta); font-weight: 600; }
+.tabla :is(th, td):nth-child(2) { width: 100%; text-align: left; }
+.tabla tbody th { font-weight: 400; }
+.tabla :is(th, td):first-child { padding-left: 14px; }
+.tabla :is(th, td):last-child { padding-right: 14px; }
+.tabla-mia > * { background: var(--color-brote); }
+.tabla-mia > :first-child { box-shadow: inset 4px 0 0 var(--color-cesped); }

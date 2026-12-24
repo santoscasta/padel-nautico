@@ -11,7 +11,7 @@ export default async function AppLayout({ children }: LayoutProps<'/app'>) {
   const { member, isAdmin } = await requireActive();
   const { store } = await freshDeps();
   const [unread, pending] = await Promise.all([store.countUnread(member.id), isAdmin ? pendingForAdmin(member.id) : null]);
-  const admin = pending && { pending: pending.requests.length + pending.reviews.length };
+  const admin = pending && { pending: pending.requests.length + pending.reviews.length + pending.competitions };
 
   return (
     <ToastProvider>

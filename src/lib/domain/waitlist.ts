@@ -3,7 +3,7 @@
  * al caer no hay turnos: se avisa a todos y entra quien llegue antes. El turno no corre en horas de silencio.
  */
 import type { Match, NoticeDraft, Waiter } from './match';
-import { quietEnd, isQuiet } from './notice-push';
+import { isQuiet, quietEnd, turnLimit } from './notice-push';
 import { hrefOf, notify, when } from './notices';
 import { addDays, clockOf, DAY_MS, dayOf, HOUR, instant, MINUTE, startOf } from './time';
 
@@ -12,7 +12,7 @@ export const ANNOUNCE_DELAY_MS = 10 * MINUTE;
 const LONG_TURN = 2 * HOUR;
 const SHORT_TURN = 30 * MINUTE;
 const LAST_CALL = 3 * HOUR;
-const LAST_CALL_AT_NIGHT = 12 * HOUR;
+const NIGHT_CALL = 12 * HOUR;
 const QUIET_FROM = '22:00';
 
 type Change = Readonly<{ match: Match; notices: ReadonlyArray<NoticeDraft> }>;
@@ -27,13 +27,16 @@ export const seatsFor = (m: Match, id: string | null): number =>
 export const heldUntil = (m: Match): number | null =>
   free(m) > 0 && seatsFor(m, null) <= 0 ? Math.min(...offers(m).map((w) => w.until as number)) : null;
 
-const quietStart = (ms: number): number => (isQuiet(ms) ? ms : instant(dayOf(ms), QUIET_FROM));
-
-/** A partir de qué momento deja de haber turnos, visto desde `from`. */
-export function turnsEndAt(m: Match, from: number): number {
+/** A partir de qué momento deja de haber turnos: tres horas antes, o al empezar la noche anterior a un partido temprano. */
+export function turnsEndAt(m: Match): number {
   const start = startOf(m);
-  return Math.min(start - LAST_CALL, quietStart(Math.max(from, start - LAST_CALL_AT_NIGHT)));
+  const eve = start - NIGHT_CALL;
+  const sameDay = instant(dayOf(eve), QUIET_FROM);
+  return Math.min(start - LAST_CALL, sameDay >= eve ? sameDay : instant(addDays(dayOf(eve), 1), QUIET_FROM));
 }
+/** Una plaza que queda libre de noche a menos de doce horas no espera turnos. */
+const isLastCall = (m: Match, now: number): boolean =>
+  now >= turnsEndAt(m) || (isQuiet(now) && startOf(m) - now < NIGHT_CALL);
 
 /** Suma tiempo sin contar las horas de silencio. */
 export function addAwake(from: number, ms: number): number {
@@ -43,7 +46,7 @@ export function addAwake(from: number, ms: number): number {
   return addAwake(instant(addDays(dayOf(begin), 1), '08:00'), ms - (night - begin));
 }
 
-const offerText = (m: Match, until: number): string => `Hay una plaza para ti el ${when(m)}. Contesta antes de las ${clockOf(until)}.`;
+const offerText = (m: Match, until: number): string => `Hay una plaza para ti el ${when(m)}. Contesta antes ${turnLimit(until)}.`;
 
 function callEveryone(m: Match): Change {
   const match: Match = { ...m, waiting: m.waiting.map((w) => ({ ...w, until: null })) };
@@ -58,7 +61,7 @@ export function offerSeats(m: Match, now: number): Change {
   if (m.status !== 'programado' || now >= startOf(m) || free(m) === 0) return { match: m, notices: [] };
   const announced: Match = { ...m, announceAt: m.fixture ? null : now + ANNOUNCE_DELAY_MS };
   if (m.waiting.length === 0) return { match: announced, notices: [] };
-  if (now >= turnsEndAt(m, now)) return callEveryone(announced);
+  if (isLastCall(m, now)) return callEveryone(announced);
   const next = m.waiting.filter((w) => w.until === null).slice(0, Math.max(0, seatsFor(m, null))).map((w) => w.memberId);
   const until = addAwake(now, startOf(m) - now >= DAY_MS ? LONG_TURN : SHORT_TURN);
   const waiting = m.waiting.map((w) => (next.includes(w.memberId) ? { ...w, until } : w));
@@ -104,5 +107,5 @@ export type WaitSteps = Readonly<{ expireAt: number | null; lastCallAt: number |
 export function waitSteps(m: Match): WaitSteps {
   const open = offers(m);
   if (open.length === 0) return { expireAt: null, lastCallAt: null };
-  return { expireAt: Math.min(...open.map((w) => w.until as number)), lastCallAt: turnsEndAt(m, m.tickedAt) };
+  return { expireAt: Math.min(...open.map((w) => w.until as number)), lastCallAt: turnsEndAt(m) };
 }

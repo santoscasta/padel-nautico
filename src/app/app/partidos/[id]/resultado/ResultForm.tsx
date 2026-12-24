@@ -1,4 +1,5 @@
 'use client';
+import { joinNames } from '@/lib/view/text';
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Minus, Plus } from 'lucide-react';
@@ -8,11 +9,14 @@ import { ErrorText } from '@/components/ui/Notice';
 import { Sheet } from '@/components/ui/Sheet';
 import { useAct } from '@/components/ui/useAct';
 import type { Teams } from '@/lib/domain/match';
+import { competitionScoreError } from '@/lib/domain/competition/standings';
 import { isFinishedSet, scoreError, winnerOf, type SetScore, type Side } from '@/lib/domain/score';
 import type { SeatView } from '@/lib/view/match-view';
 
 type Props = {
   matchId: string; me: string; teams: Teams; sets: ReadonlyArray<SetScore> | null; counter: boolean; players: ReadonlyArray<SeatView>;
+  /** Partido de un cruce: las parejas no se cambian y, en torneo, tiene que haber ganador. */
+  fixture?: Readonly<{ decisive: boolean }> | null;
 };
 const MAX_GAMES = 7;
 const EMPTY: SetScore = { a: 0, b: 0 };
@@ -60,7 +64,7 @@ function PartnerSheet({ open, onClose, partner, onChoose, others }: PartnerProps
   );
 }
 
-export function ResultForm({ matchId, me, teams: firstTeams, sets: firstSets, counter, players }: Props) {
+export function ResultForm({ matchId, me, teams: firstTeams, sets: firstSets, counter, players, fixture = null }: Props) {
   const [teams, setTeams] = useState(firstTeams);
   const [sets, setSets] = useState<ReadonlyArray<SetScore>>(firstSets ?? [EMPTY, EMPTY]);
   const [pairing, setPairing] = useState(false);
@@ -68,9 +72,9 @@ export function ResultForm({ matchId, me, teams: firstTeams, sets: firstSets, co
   const { run, pending, error } = useAct();
 
   const nameOf = (id: string) => (id === me ? 'Tú' : players.find((p) => p.memberId === id)?.name ?? '');
-  const pair = (side: Side) => teams[side].map(nameOf).join(' y ');
+  const pair = (side: Side) => joinNames(teams[side].map(nameOf));
   const real = withoutEmptyEnd(sets);
-  const problem = scoreError(real);
+  const problem = fixture ? competitionScoreError(fixture.decisive ? 'torneo' : 'liga', real) : scoreError(real);
   const winner = problem ? null : winnerOf(real);
   const change = (i: number, side: Side, n: number) => setSets((all) => all.map((s, j) => (j === i ? { ...s, [side]: n } : s)));
   const played = (s: SetScore) => s.a + s.b > 0;
@@ -96,7 +100,7 @@ export function ResultForm({ matchId, me, teams: firstTeams, sets: firstSets, co
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center font-semibold">
           <p>{pair('a')}</p><span className="h-10 w-[3px] bg-cesped" aria-hidden="true" /><p>{pair('b')}</p>
         </div>
-        <button type="button" className="enlace mx-auto mt-2 block min-h-12" onClick={() => setPairing(true)}>Cambiar parejas</button>
+        {!fixture && <button type="button" className="enlace mx-auto mt-2 block min-h-12" onClick={() => setPairing(true)}>Cambiar parejas</button>}
       </section>
 
       <div className="flex flex-col gap-4">
@@ -116,7 +120,9 @@ export function ResultForm({ matchId, me, teams: firstTeams, sets: firstSets, co
           {sets.length < 3 && <button type="button" className="boton boton-secundario" onClick={() => setSets([...sets, EMPTY])}>Añadir set</button>}
           {sets.length > 1 && <button type="button" className="boton boton-secundario" onClick={() => setSets(sets.slice(0, -1))}>Quitar set</button>}
         </div>
-        <p className="text-menor text-tinta-suave">Si se acabó el tiempo, deja el último set como estaba.</p>
+        <p className="text-menor text-tinta-suave">{fixture?.decisive
+          ? 'Tiene que haber ganador. Si acabáis igualados, jugad un último juego y apúntalo.'
+          : 'Si se acabó el tiempo, deja el último set como estaba.'}</p>
       </div>
 
       <p role="status" className="cifras min-h-8 text-seccion">

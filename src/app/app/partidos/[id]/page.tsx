@@ -35,19 +35,20 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
   const { social } = store;
   const inviter = inviteFor(match, me.id)?.by;
   const [people, mine, hours, taken, levels] = await Promise.all([
-    peopleIn(store, [match], inviter ? [inviter] : []), store.listForMember(me.id), store.getHours(), store.courtsTaken(match.day),
+    peopleIn(store, [match], [...(inviter ? [inviter] : []), ...match.invites.filter((i) => i.by === me.id).map((i) => i.memberId)]), store.listForMember(me.id), store.getHours(), store.courtsTaken(match.day),
     inside && match.status === 'cerrado' ? store.levelsIn([match.id]) : [],
   ]);
-  const [companions, hopeful, reported, repeated] = await Promise.all([
+  const [companions, hopeful, reported, repeated, mutes] = await Promise.all([
     social.companions(me.id).then((ids) => store.getMembers(ids)), inside ? [] : social.hopefulFor(me.id),
     inside ? social.absencesBy(me.id) : [], inside ? social.repeatOf(match.id) : null,
+    inviter ? social.mutes(me.id) : [],
   ]);
   const who = { id: me.id, elo: me.elo, level: me.elo === null ? null : levelOf(me.elo), gender: me.gender };
   const opts = { now, busyThatDay: mine.some((m) => m.day === match.day && m.id !== match.id), hasLink: code === match.code };
   const block = inside ? null : joinBlock(match, who, opts);
   const detail = detailOf({
     match, people, me, isAdmin, now, block, waitBlock: inside ? null : waitBlock(match, who, opts), code, hours, taken,
-    companions: companions.filter((p) => p.status === 'aprobado'), hopeful, reported, repeated,
+    companions: companions.filter((p) => p.status === 'aprobado'), hopeful, reported, repeated, mutes,
   });
   const wanted = SEATS.find((s) => String(s) === one(query.plaza) && !detail.view.seats[s - 1]) ?? null;
   const publicKey = inside && detail.editable ? (await pushKeys(deps)).publicKey : null;

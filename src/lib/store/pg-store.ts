@@ -3,12 +3,13 @@ import { MAX_DEVICES, type Device } from '@/lib/domain/device';
 import type { NoticeDraft } from '@/lib/domain/match';
 import type { Db } from './db';
 import { MATCH, MEMBER } from './sql';
+import { PgCompetitions } from './pg-competitions';
 import { PgSocial } from './pg-social';
 import { commitPayload, levelFrom, matchFrom, memberFrom, memberPatchRow, memberRow, noticeFrom, noticeRow } from './rows';
 import { searchWords } from './search';
 import {
-  DEFAULT_HOURS,
-  type Commit, type CommitResult, type MailState, type Member, type MemberPatch, type MemberStatus, type OutgoingMail, type OutgoingPush, type SocialStore, type Store, type VapidKeys,
+  DEFAULT_HOURS, PUSH_RETRY_MS,
+  type Commit, type CommitResult, type CompetitionStore, type MailState, type Member, type MemberPatch, type MemberStatus, type OutgoingMail, type OutgoingPush, type SocialStore, type Store, type VapidKeys,
 } from './types';
 
 type Row = Record<string, unknown>;
@@ -22,8 +23,10 @@ const isId = (id: string): boolean => z.guid().safeParse(id).success;
 /** Quien lo llama ya ha comprobado quién pide. */
 export class PgStore implements Store {
   readonly social: SocialStore;
+  readonly competitions: CompetitionStore;
   constructor(private readonly db: Db, private readonly clock: () => number = Date.now) {
     this.social = new PgSocial(db);
+    this.competitions = new PgCompetitions(db, clock);
   }
 
   private async all(sql: string, ...params: unknown[]): Promise<Row[]> {
@@ -158,7 +161,9 @@ export class PgStore implements Store {
     return (await this.all('select * from club_claim_push($1, $2)', iso(now), limit)) as unknown as OutgoingPush[];
   }
   async pushDone(id: string, state: MailState) {
-    await this.all('update club_notices set push_state = $2 where id = $1', id, state);
+    // Si falla, se reintenta más tarde para que no tape a los demás.
+    await this.all(`update club_notices set push_state = $2,
+      push_at = case when $2 = 'pendiente' then $3::timestamptz else push_at end where id = $1`, id, state, iso(this.clock() + PUSH_RETRY_MS));
   }
   async getVapid() {
     const [row] = await this.all(`select value from club_settings where key = 'vapid'`);

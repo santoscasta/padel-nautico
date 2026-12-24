@@ -4,7 +4,7 @@ import { Face } from '@/components/match/Pista';
 import { MuteOff, RemoveCompanion } from '@/components/profile/CompanionButtons';
 import { Back } from '@/components/ui/Back';
 import { Empty } from '@/components/ui/Notice';
-import { formatLevel } from '@/lib/domain/level';
+import { levelHint } from '@/lib/view/text';
 import { shortName } from '@/lib/service/deps';
 import { requireActive } from '@/lib/session';
 import { getDeps } from '@/lib/store';
@@ -31,9 +31,9 @@ export default async function CompanionsPage() {
             {companions.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-3 border-t border-linea py-3 first:border-t-0">
                 <span className="cara [--cara:48px]"><Face face={faceOf(p)} /></span>
-                <span className="min-w-0 flex-[1_1_5rem]">
+                <span className="min-w-0 flex-[1_1_4rem]">
                   <Link href={`/app/socios/${p.id}`} className="block break-words font-semibold hover:underline">{shortName(p)}</Link>
-                  {p.elo !== null && <span className="cifras block text-menor text-tinta-suave">Nivel {formatLevel(p.elo)}</span>}
+                  {p.elo !== null && <span className="cifras block text-menor text-tinta-suave">{levelHint(p)}</span>}
                 </span>
                 <RemoveCompanion id={p.id} name={shortName(p)} />
               </li>

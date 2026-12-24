@@ -1,4 +1,5 @@
 /** Quién puede entrar en un partido, esperar plaza o ser invitado. */
+import { isInFixture } from './fixture-match';
 import { formatTenths, inRange } from './level';
 import {
   isFull, isPlayer, kindFits, TEXT_DAY_TAKEN, TEXT_FULL, TEXT_NO_LEVEL,
@@ -8,16 +9,16 @@ import { clockOf, startOf } from './time';
 import { heldUntil, MAX_WAITING, seatsFor, waiterOf } from './waitlist';
 
 export type AccessOpts = Readonly<{ now: number; busyThatDay: boolean; hasLink: boolean }>;
-const TEXT_CLOSED = 'Este partido ya no admite jugadores.';
+export const TEXT_CLOSED = 'Este partido ya no admite jugadores.';
+export const TEXT_ALL_FULL = 'El partido y la lista de espera están completos.';
 
 /** La invitación que esa persona puede ver. Las silenciadas no existen para ella. */
 export const inviteFor = (m: Match, id: string): Invite | null =>
   m.invites.find((i) => i.memberId === id && !i.muted) ?? null;
-const isInFixture = (m: Match, id: string): boolean =>
-  m.fixture !== null && [...m.fixture.teams.a, ...m.fixture.teams.b].includes(id);
-/** Puede ver un partido privado sin su enlace. */
+/** Puede ver un partido privado sin su enlace. Quien perdió el turno sigue viéndolo, para poder volver a apuntarse. */
 export const isLinked = (m: Match, id: string): boolean =>
-  isPlayer(m, id) || waiterOf(m, id) !== null || inviteFor(m, id) !== null || isInFixture(m, id);
+  isPlayer(m, id) || waiterOf(m, id) !== null || inviteFor(m, id) !== null || isInFixture(m, id)
+  || m.missed.some((w) => w.memberId === id);
 
 /** Lo que tiene que cumplir la persona, sin mirar si hay plaza. */
 function personBlock(m: Match, who: Joiner, opts: AccessOpts): string | null {
@@ -56,5 +57,5 @@ export function waitBlock(m: Match, who: Joiner, opts: AccessOpts): string | nul
   if (m.barred.includes(who.id)) return TEXT_CLOSED;
   if (seatsFor(m, who.id) > 0) return 'Hay una plaza libre. Puedes unirte ya.';
   return personBlock(m, who, opts)
-    ?? (m.waiting.length >= MAX_WAITING ? 'El partido y la lista de espera están completos.' : null);
+    ?? (m.waiting.length >= MAX_WAITING ? TEXT_ALL_FULL : null);
 }

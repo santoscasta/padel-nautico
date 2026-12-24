@@ -23,6 +23,7 @@ export default function PrivacyPage() {
         <p>Si activas los avisos, guardamos un identificador de tu dispositivo para enviártelos.</p>
         <p>También guardamos los días y horas que marcas en «Avísame» y las listas de espera en las que estás.</p>
         <p>Guardamos tus compañeros, las invitaciones y si alguien indica que una persona no se presentó a un partido.</p>
+        <p>Si participas en un torneo o en la liga, guardamos tu pareja y vuestros resultados.</p>
         <p>No pedimos teléfono, fecha de nacimiento, DNI ni ubicación. No hay publicidad ni seguimiento de terceros.</p>
       </Part>
       <Part title="Quién lo ve">
@@ -32,6 +33,7 @@ export default function PrivacyPage() {
           <li>Los administradores ven tu número de socio y tu correo para comprobar tu alta.</li>
           <li>Tu disponibilidad y tus compañeros solo los ves tú. A quien guardas no se lo decimos.</li>
           <li>Las ausencias solo las ven los administradores. No cambian tu nivel ni suspenden tu cuenta de forma automática. Puedes pedir las tuyas, o que se corrijan, en el contacto de esta página.</li>
+          <li>Los socios ven las parejas y los resultados de los torneos y la liga.</li>
           <li>Quien no es socio aprobado no ve nada.</li>
         </ul>
       </Part>

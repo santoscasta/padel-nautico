@@ -4,17 +4,20 @@ import { nextAt } from '@/lib/domain/advance';
 import { pushAt } from '@/lib/domain/notice-push';
 import { MAX_DEVICES, type Device } from '@/lib/domain/device';
 import type { Match } from '@/lib/domain/match';
-import { DAY_MS } from '@/lib/domain/time';
+import { DAY_MS, HOUR } from '@/lib/domain/time';
 import {
-  DEFAULT_HOURS,
+  DEFAULT_HOURS, PUSH_RETRY_MS,
   type Commit, type CommitResult, type LevelEntry, type Member, type MemberStatus, type Notice, type MailState, type OutgoingMail,
   type OutgoingPush, type Store, type VapidKeys,
 } from './types';
+import { MemoryCompetitions } from './memory-competitions';
 import { MemorySocial } from './memory-social';
 import { matchesWords, searchWords } from './search';
 
 type StoredNotice = Notice & Readonly<{ memberId: string; mailState: string; pushText: string | null; pushState: string; pushAt: number | null }>;
 
+/** Avisos que dejan de ser ciertos cuando el partido se llena, empieza o se cancela. */
+const OFFERS: ReadonlyArray<string> = ['avisame', 'invitacion', 'turno', 'plaza_libre'];
 const active = (m: Match): boolean => m.status !== 'cancelado';
 const plays = (m: Match, id: string): boolean => m.players.some((p) => p.memberId === id);
 const byStart = (a: Match, b: Match): number => `${a.day}${a.time}`.localeCompare(`${b.day}${b.time}`);
@@ -24,6 +27,9 @@ export class MemoryStore implements Store {
     matches: () => [...this.matches.values()],
     members: () => [...this.members.values()],
     heard: (id, since) => this.notices.filter((n) => n.memberId === id && n.kind === 'avisame' && n.pushText && n.createdAt >= since).length,
+  });
+  readonly competitions: MemoryCompetitions = new MemoryCompetitions({
+    matches: () => [...this.matches.values()], notify: (draft) => this.addNotice(draft, false),
   });
   private members = new Map<string, Member>();
   private matches = new Map<string, Match>();
@@ -77,11 +83,18 @@ export class MemoryStore implements Store {
   }
   async forget(id: string) {
     const m = this.members.get(id);
-    this.notices = this.notices.filter((n) => n.memberId !== id);
+    this.notices = this.notices.filter((n) => n.memberId !== id && !n.href.endsWith(`&socio=${id}`));
     this.levels = this.levels.filter((l) => l.memberId !== id);
     this.photos.delete(id);
     this.devices = this.devices.filter((d) => d.memberId !== id);
     this.social.forget(id);
+    for (const x of this.matches.values()) {
+      const others = <E extends { memberId: string }>(list: ReadonlyArray<E>) => list.filter((e) => e.memberId !== id);
+      this.matches.set(x.id, {
+        ...x, waiting: others(x.waiting), missed: others(x.missed), invites: others(x.invites).filter((i) => i.by !== id),
+        known: x.known.filter((k) => k !== id), barred: x.barred.filter((k) => k !== id),
+      });
+    }
     if (!m) return;
     this.members.set(id, {
       ...m, status: 'borrado', firstName: null, lastName: null, memberNumber: null, gender: 'nd', email: null,
@@ -137,6 +150,10 @@ export class MemoryStore implements Store {
       });
     }
     this.levels = [...this.levels, ...levels.map((l) => ({ ...l, matchId: match.id, createdAt: now }))];
+    if (match.status !== 'programado' || match.players.length >= 4) {
+      const stale = (n: StoredNotice) => n.pushState === 'pendiente' && n.href === `/app/partidos/${match.id}` && OFFERS.includes(n.kind);
+      this.notices = this.notices.map((n) => (stale(n) ? { ...n, pushState: 'no' } : n));
+    }
     for (const n of notices) await this.addNotice(n, false);
     return 'ok';
   }
@@ -195,7 +212,8 @@ export class MemoryStore implements Store {
     this.devices = this.devices.filter((d) => d.endpoint !== endpoint || (memberId !== undefined && d.memberId !== memberId));
   }
   async claimPush(now: number, limit: number): Promise<ReadonlyArray<OutgoingPush>> {
-    const picked = this.notices.filter((n) => n.pushState === 'pendiente' && (n.pushAt ?? Infinity) <= now).slice(0, limit);
+    const picked = this.notices.filter((n) => n.pushState === 'pendiente' && (n.pushAt ?? Infinity) <= now
+      && (n.pushAt ?? 0) > now - 12 * HOUR && n.createdAt > now - DAY_MS).slice(0, limit);
     const ids = picked.map((n) => n.id);
     this.notices = this.notices.map((n) => (ids.includes(n.id) ? { ...n, pushState: 'enviando' } : n));
     return picked.map((n) => ({
@@ -204,7 +222,7 @@ export class MemoryStore implements Store {
     }));
   }
   async pushDone(id: string, state: MailState) {
-    this.notices = this.notices.map((n) => (n.id === id ? { ...n, pushState: state } : n));
+    this.notices = this.notices.map((n) => (n.id === id ? { ...n, pushState: state, pushAt: state === 'pendiente' ? this.clock() + PUSH_RETRY_MS : n.pushAt } : n));
   }
   async getVapid() { return this.vapid; }
   async initVapid(keys: VapidKeys) {

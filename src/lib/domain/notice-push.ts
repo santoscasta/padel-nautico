@@ -19,6 +19,8 @@ export const quietEnd = (ms: number): number => {
   const day = clockOf(ms) >= QUIET_FROM ? addDays(dayOf(ms), 1) : dayOf(ms);
   return instant(day, QUIET_TO);
 };
+/** Lleva el día: el aviso puede leerse mucho después de escribirse. */
+export const turnLimit = (until: number): string => `del ${momentText(until)}`;
 export const pushAt = ({ starts }: PushDraft, now: number): number =>
   starts !== null && starts - now < URGENT_MS ? now : quietEnd(now);
 
@@ -40,13 +42,13 @@ const TEXTS: Readonly<Record<string, (m: Match, to: string) => string>> = {
   hora: (m) => `El partido del ${dayShort(m.day)} pasa a las ${m.time}.`,
   listo: (m) => `Mañana juegas a las ${m.time} en la pista ${m.court.number}.`,
   falta_pista: (m) => `Mañana jugáis a las ${m.time} y no hay ninguna pista apuntada.`,
-  falta_gente: (m) => `Para mañana a las ${m.time} aún falta gente. Comparte el partido.`,
+  falta_gente: (m) => `Para mañana a las ${m.time} aún falta gente.${m.fixture ? '' : ' Comparte el partido.'}`,
   cancelado: (m) => `Se ha cancelado el partido del ${on(m)}.`,
   apuntar: () => 'Apunta el resultado del partido.',
   confirmar: (m) => `Confirma el resultado del ${on(m)} antes del ${momentText(awaiting(m)?.until ?? 0)}.`,
   responder: (m) => `Responde al resultado del ${on(m)} antes del ${momentText(awaiting(m)?.until ?? 0)}.`,
   discutido: () => 'La otra pareja apunta otro resultado. Respóndele en Pala.',
-  turno: (m, to) => `Hay una plaza para ti el ${on(m)}. Contesta antes de las ${clockOf(m.waiting.find((w) => w.memberId === to)?.until ?? 0)}.`,
+  turno: (m, to) => `Hay una plaza para ti el ${on(m)}. Contesta antes ${turnLimit(m.waiting.find((w) => w.memberId === to)?.until ?? 0)}.`,
   plaza_libre: (m) => `Hay una plaza libre el ${on(m)}. Entra quien llegue antes.`,
   invitacion: (m) => `Te invitan a un partido: ${on(m)}.`,
   avisame: (m) => `Sale un partido para ti: ${on(m)}. ${m.players.length === 3 ? 'Falta 1' : `Faltan ${4 - m.players.length}`}.`,

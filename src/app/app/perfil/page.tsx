@@ -72,7 +72,7 @@ export default async function ProfilePage() {
   const [entries, pending, { publicKey }] = await Promise.all([
     deps.store.levelsOf(me.id, 5), isAdmin ? pendingForAdmin(me.id) : null, pushKeys(deps),
   ]);
-  const work = pending ? pending.requests.length + pending.reviews.length : 0;
+  const work = pending ? pending.requests.length + pending.reviews.length + pending.competitions : 0;
 
   return (
     <div className="mx-auto grid max-w-xl items-start gap-6 lg:max-w-none lg:grid-cols-2 lg:gap-10">
@@ -91,14 +91,14 @@ export default async function ProfilePage() {
         <section className="tarjeta overflow-hidden" aria-label="Opciones">
           {isAdmin && <Link href="/app/admin" className={row}><span>Administración {work > 0 && <Count n={work} label="pendientes" />}</span><ChevronRight aria-hidden="true" /></Link>}
           <Link href="/app/perfil/editar" className={row}>Editar perfil<ChevronRight aria-hidden="true" /></Link>
-          <Link href="/app/companeros" className={row}>Compañeros<ChevronRight aria-hidden="true" /></Link>
+          <PushSwitch memberId={me.id} publicKey={publicKey} className={row} />
           <Link href="/app/avisame" className={row}>Avísame si sale un partido<ChevronRight aria-hidden="true" /></Link>
+          <Link href="/app/companeros" className={row}>Compañeros<ChevronRight aria-hidden="true" /></Link>
           {me.rated === 0 && me.elo !== null && <Link href="/nivel" className={row}>Repetir cuestionario<ChevronRight aria-hidden="true" /></Link>}
           <details className="plegado border-t border-linea">
             <summary className={row}>Cómo funciona el nivel<ChevronDown aria-hidden="true" /></summary>
             <p className="px-5 pb-5">Va de 1,0 a 7,0. Sube si ganas y baja si pierdes, y se mueve más cuando el resultado sorprende. Solo cuentan los resultados confirmados. Nadie puede cambiarlo a mano.</p>
           </details>
-          <PushSwitch memberId={me.id} publicKey={publicKey} className={row} />
           {(canSendMail() || isDemo()) && <MailSwitch on={me.mail} className={row} />}
           <InstallApp className={row} />
           <Link href="/privacidad" className={row}>Privacidad<ChevronRight aria-hidden="true" /></Link>

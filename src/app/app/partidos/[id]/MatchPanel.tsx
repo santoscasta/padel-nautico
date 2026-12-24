@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { Lock } from 'lucide-react';
 import { moveSeat } from '@/app/actions/matches';
+import { NotPlayed } from '@/components/competition/FixtureAnswer';
 import { freeSeatLabel, Pista } from '@/components/match/Pista';
 import { Tag } from '@/components/match/Tag';
 import { ErrorText } from '@/components/ui/Notice';
@@ -22,7 +23,9 @@ export function MatchPanel({ detail: d, title, initialSeat, children }: Props) {
   const { view: m } = d;
   const firstFree = (m.seats.findIndex((s) => s === null) + 1 || 1) as Seat;
   const chosen = seat && !m.seats[seat - 1] ? seat : firstFree;
-  const canPick = ['unirse', 'turno', 'invitado'].includes(d.step.do) || (d.editable && d.isPlayer);
+  // En un cruce cada uno tiene su sitio.
+  const canPick = !d.fixture
+    && (['unirse', 'turno'].includes(d.step.do) || (d.step.do === 'invitado' && !d.step.block) || (d.editable && d.isPlayer));
 
   const pick = (n: Seat) => {
     if (d.isPlayer) {
@@ -59,12 +62,14 @@ export function MatchPanel({ detail: d, title, initialSeat, children }: Props) {
         />
         {canPick && d.isPlayer && m.seats.some((s) => !s) && <p className="text-menor text-tinta-suave">Para cambiar de plaza, pulsa una libre.</p>}
         {d.waiting && <p className="font-semibold">{d.waiting}</p>}
+        {d.invited && <p>{d.invited}</p>}
         <ErrorText>{error}</ErrorText>
         {children}
       </div>
 
       <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-8">
         <MainAction detail={d} open={setSheet} />
+        {d.fixture && d.isPlayer && d.status === 'por_resultado' && <NotPlayed matchId={m.id} />}
         {d.isPlayer && d.editable && <CourtBlock detail={d} open={setSheet} />}
         <MoreActions detail={d} open={setSheet} />
       </div>

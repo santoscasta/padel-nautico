@@ -1,20 +1,17 @@
 /** Órdenes sobre un partido. Cada una devuelve el resultado nuevo o lanza RuleError con el texto para el socio. */
-import {
-  closeSeats, closeWith, holderReminder, notify, playerIds, toReview, when, withoutResult, type Ctx,
-} from './advance';
+import { closeSeats, holderReminder, notify, playerIds, when, type Ctx } from './advance';
+import { dateDropped, isInFixture, isOwnSeat, TEXT_FIXTURE } from './fixture-match';
 import type { LevelRange } from './level';
 import {
-  awaiting, canBookCourt, canSeal, COURTS, freeSeats, inTeam, isFull, isPlayer, type Match, type MatchKind, type NoticeDraft, type Outcome, partnerSeat, type Proposal, resultClosesAt, resultOpensAt, type Seat, type Slot, slotAt, type Teams, TEXT_FULL,
+  canBookCourt, COURTS, freeSeats, isFull, isPlayer, type Match, type MatchKind, type NoticeDraft, type Outcome, partnerSeat, type Seat, type Slot, slotAt, TEXT_FULL,
 } from './match';
 import { hopefulIds } from './notices';
-import { scoreError, scoreText, type SetScore } from './score';
-import { ANNOUNCE_DELAY_MS, dropWaiter, offerSeats, restartTurns, seatsFor } from './waitlist';
-import { bookingOpensAt, clockOf, MIN_LEAD_MINUTES, MINUTE, momentText, startOf, type Clock } from './time';
+import { need } from './rule';
+import { ANNOUNCE_DELAY_MS, dropWaiter, heldUntil, offerSeats, restartTurns, seatsFor } from './waitlist';
+import { bookingOpensAt, MIN_LEAD_MINUTES, MINUTE, momentText, startOf, type Clock } from './time';
 
-export class RuleError extends Error {}
-
-const fail = (text: string): never => { throw new RuleError(text); };
-const need = (ok: boolean, text: string): void => { if (!ok) fail(text); };
+export { RuleError } from './rule';
+export * from './result-commands';
 
 const only = (match: Match, notices: ReadonlyArray<NoticeDraft> = []): Outcome => ({ match, notices, levels: [] });
 const others = (m: Match, id: string): ReadonlyArray<string> => playerIds(m).filter((p) => p !== id);
@@ -27,6 +24,9 @@ export const TEXT_TOO_SOON = 'Esa hora ya ha pasado o empieza en menos de una ho
 const scheduled = (m: Match, ctx: Ctx): void =>
   need(m.status === 'programado' && ctx.now < startOf(m), TEXT_STARTED);
 const player = (m: Match, actor: string): void => need(isPlayer(m, actor), TEXT_NOT_IN);
+const notFixture = (m: Match): void => need(m.fixture === null, TEXT_FIXTURE);
+const ownSeat = (m: Match, actor: string, seat: Seat): void =>
+  need(isOwnSeat(m, actor, seat), 'Tu plaza está al lado de tu pareja.');
 const organizer = (m: Match, actor: string): void => need(m.organizerId === actor, TEXT_NOT_ORGANIZER);
 
 export const hasLead = (day: string, time: Clock, now: number): boolean =>
@@ -37,6 +37,7 @@ export function join(m: Match, actor: string, seat: Seat, ctx: Ctx): Outcome {
   need(!isPlayer(m, actor), 'Ya estás en este partido.');
   need(!isFull(m), TEXT_FULL);
   need(freeSeats(m).includes(seat), 'Esa plaza se acaba de ocupar. Elige otra.');
+  ownSeat(m, actor, seat);
   need(seatsFor(m, actor) > 0, 'La plaza está guardada para la lista de espera.');
   const match: Match = {
     ...m,
@@ -55,6 +56,7 @@ export function join(m: Match, actor: string, seat: Seat, ctx: Ctx): Outcome {
 export function moveSeat(m: Match, actor: string, seat: Seat, ctx: Ctx): Outcome {
   scheduled(m, ctx);
   player(m, actor);
+  ownSeat(m, actor, seat);
   need(freeSeats(m).includes(seat), 'Esa plaza se acaba de ocupar. Elige otra.');
   return only({ ...m, players: m.players.map((p) => (p.memberId === actor ? { ...p, seat } : p)) });
 }
@@ -63,6 +65,7 @@ const oldest = (players: ReadonlyArray<Slot>): Slot =>
   players.reduce((first, p) => (p.joinedAt < first.joinedAt || (p.joinedAt === first.joinedAt && p.seat < first.seat) ? p : first));
 
 function removePlayer(m: Match, gone: string, ctx: Ctx): Outcome {
+  if (m.fixture) return only(dateDropped(m));
   const players = m.players.filter((p) => p.memberId !== gone);
   if (players.length === 0) {
     const empty: Match = { ...closeSeats(m), players, status: 'cancelado', reason: 'Se quedó sin jugadores.' };
@@ -93,7 +96,8 @@ function removePlayer(m: Match, gone: string, ctx: Ctx): Outcome {
 
 export function leave(m: Match, actor: string, ctx: Ctx): Outcome {
   scheduled(m, ctx);
-  player(m, actor);
+  // En un cruce, quien aún no ha contestado también puede decir que no a la fecha.
+  if (!isInFixture(m, actor)) player(m, actor);
   return removePlayer(m, actor, ctx);
 }
 
@@ -166,6 +170,7 @@ export function changeTime(m: Match, actor: string, time: Clock, ctx: Ctx): Outc
 
 export function openToAll(m: Match, actor: string, range: LevelRange, kind: MatchKind, ctx: Ctx): Outcome {
   scheduled(m, ctx);
+  notFixture(m);
   organizer(m, actor);
   need(m.visibility === 'privado', 'El partido ya está abierto a todos.');
   need(!isFull(m), 'El partido ya está completo.');
@@ -175,6 +180,7 @@ export function openToAll(m: Match, actor: string, range: LevelRange, kind: Matc
 export function cancel(m: Match, actor: string, reason: string | null, asAdmin: boolean, ctx: Ctx): Outcome {
   scheduled(m, ctx);
   if (!asAdmin) organizer(m, actor);
+  if (m.fixture) return only(dateDropped(m, reason));
   const match: Match = { ...closeSeats(m), status: 'cancelado', reason };
   const why = reason ? ` Motivo: ${reason}` : '';
   return only(match, notify(match, others(m, actor), 'cancelado',
@@ -185,11 +191,19 @@ export function cancel(m: Match, actor: string, reason: string | null, asAdmin: 
 /** Quien llama ya ha comprobado que puede esperar (`waitBlock`). */
 export function wait(m: Match, actor: string, ctx: Ctx): Outcome {
   scheduled(m, ctx);
+  notFixture(m);
   return only({
     ...m,
     waiting: [...m.waiting, { memberId: actor, since: ctx.now, until: null }],
     missed: m.missed.filter((w) => w.memberId !== actor),
   });
+}
+
+/** Quien deja de poder jugar no espera ni tiene invitaciones por contestar. */
+export function withdraw(m: Match, actor: string, ctx: Ctx): Outcome {
+  const out = stopWaiting(m, actor, ctx);
+  const invites = out.match.invites.filter((i) => i.memberId !== actor || i.answer !== null);
+  return invites.length === out.match.invites.length ? out : { ...out, match: { ...out.match, invites } };
 }
 
 /** Sale de la lista, o dice que no a la plaza que se le ofrecía. */
@@ -201,9 +215,11 @@ export const MAX_INVITES = 8;
 /** `muted`: quienes no quieren invitaciones de esa persona. Cuentan igual, para que no se note. */
 export function invite(m: Match, actor: string, ids: ReadonlyArray<string>, muted: ReadonlyArray<string>, ctx: Ctx): Outcome {
   scheduled(m, ctx);
+  notFixture(m);
   player(m, actor);
   need(!isFull(m), 'El partido ya está completo.');
-  const fresh = [...new Set(ids)].filter((id) => !isPlayer(m, id) && !m.invites.some((i) => i.memberId === id));
+  need(heldUntil(m) === null, 'La plaza está guardada para la lista de espera.');
+  const fresh = [...new Set(ids)].filter((id) => !isPlayer(m, id) && !m.invites.some((i) => i.memberId === id && (!i.muted || i.by === actor)));
   need(fresh.length > 0, 'Esas personas ya están invitadas.');
   need(m.invites.length + fresh.length <= MAX_INVITES, `Puedes invitar a ${MAX_INVITES} personas por partido.`);
   const match: Match = {
@@ -219,85 +235,6 @@ export function declineInvite(m: Match, actor: string, ctx: Ctx): Outcome {
   if (!mine) return only(m);
   const match: Match = { ...m, invites: m.invites.map((i) => (i === mine ? { ...i, answer: 'no' } : i)) };
   return only(match, notify(match, [mine.by], 'invitacion_no', `${ctx.person(actor).name} no puede jugar el ${when(m)}.`, false));
-}
-
-function checkedProposal(m: Match, actor: string, teams: Teams, sets: ReadonlyArray<SetScore>, now: number): Proposal {
-  const ids = [...teams.a, ...teams.b];
-  need(new Set(ids).size === 4 && ids.every((id) => isPlayer(m, id)), 'Las parejas no son correctas.');
-  const error = scoreError(sets);
-  if (error) fail(error);
-  return { by: actor, at: now, teams, sets };
-}
-
-const scoreFor = (p: Proposal, id: string): string => scoreText(p.sets, inTeam(p.teams.b, id));
-
-export function propose(m: Match, actor: string, teams: Teams, sets: ReadonlyArray<SetScore>, ctx: Ctx): Outcome {
-  player(m, actor);
-  need(m.status !== 'propuesto' && m.status !== 'discutido', 'Otro jugador ya ha apuntado el resultado.');
-  need(m.status !== 'sin_resultado', `El plazo para apuntar el resultado terminó el ${momentText(resultClosesAt(m))}.`);
-  need(m.status === 'por_resultado', 'Este partido no admite resultado.');
-  need(ctx.now >= resultOpensAt(m), `Podrás apuntar el resultado a partir de las ${clockOf(resultOpensAt(m))}.`);
-  const proposal = checkedProposal(m, actor, teams, sets, ctx.now);
-  const match: Match = { ...m, status: 'propuesto', proposal };
-  const wait = awaiting(match);
-  const by = momentText(wait?.until ?? 0);
-  return only(match, (wait?.ids ?? []).flatMap((id) => notify(match, [id], 'confirmar',
-    `${ctx.person(actor).name} ha apuntado ${scoreFor(proposal, id)}${canSeal(match, id)
-      ? `. Confírmalo antes del ${by}.` : ` con otras parejas. Si no es correcto, dilo antes del ${by}.`}`, true)));
-}
-
-function answering(m: Match, actor: string): void {
-  need(awaiting(m)?.ids.includes(actor) ?? false, 'Ahora no te toca responder a este resultado.');
-}
-
-function sealing(m: Match, actor: string): void {
-  need(canSeal(m, actor), 'Las parejas han cambiado. Tiene que confirmarlo la otra persona que jugó contra quien lo apuntó.');
-}
-
-export function confirm(m: Match, actor: string, ctx: Ctx): Outcome {
-  need(m.status === 'propuesto', 'Este resultado ya tiene respuesta.');
-  answering(m, actor);
-  sealing(m, actor);
-  return closeWith(m, m.proposal as Proposal, ctx);
-}
-
-export function counterPropose(m: Match, actor: string, teams: Teams, sets: ReadonlyArray<SetScore>, ctx: Ctx): Outcome {
-  need(m.status === 'propuesto', 'Este resultado ya tiene respuesta.');
-  answering(m, actor);
-  const counter = checkedProposal(m, actor, teams, sets, ctx.now);
-  const match: Match = { ...m, status: 'discutido', counter };
-  const wait = awaiting(match);
-  const by = momentText(wait?.until ?? 0);
-  return only(match, (wait?.ids ?? []).flatMap((id) => notify(match, [id], 'discutido',
-    `La otra pareja apunta otro resultado: ${scoreFor(counter, id)}. ${canSeal(match, id)
-      ? `Acéptalo o recházalo antes del ${by}.` : `Las parejas han cambiado. Si no estás de acuerdo, dilo antes del ${by}.`}`, true)));
-}
-
-export function acceptCounter(m: Match, actor: string, ctx: Ctx): Outcome {
-  need(m.status === 'discutido', 'Este resultado ya tiene respuesta.');
-  answering(m, actor);
-  sealing(m, actor);
-  return closeWith(m, m.counter as Proposal, ctx);
-}
-
-export function rejectCounter(m: Match, actor: string, ctx: Ctx): Outcome {
-  need(m.status === 'discutido', 'Este resultado ya tiene respuesta.');
-  answering(m, actor);
-  return toReview(m, ctx.now, ctx);
-}
-
-export type Verdict = 'primera' | 'segunda' | 'anular';
-
-export function decide(m: Match, admin: string, verdict: Verdict, ctx: Ctx): Outcome {
-  need(m.status === 'en_revision', 'Este resultado ya está decidido.');
-  need(!isPlayer(m, admin), 'Has jugado este partido. Tiene que decidir otro administrador.');
-  if (verdict === 'anular') return withoutResult(m);
-  return closeWith(m, (verdict === 'primera' ? m.proposal : m.counter) as Proposal, ctx);
-}
-
-/** Al borrar una cuenta, sus partidos ya empezados y sin cerrar se quedan sin resultado. */
-export function abandon(m: Match): Outcome {
-  return withoutResult(m);
 }
 
 export function partnerOf(m: Match, seat: Seat): Slot | null {

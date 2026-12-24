@@ -65,8 +65,8 @@ export class MemorySocial implements SocialStore {
     const known = this.absences.filter((a) => a.matchId === matchId);
     const isDismissed = (id: string) => known.some((a) => a.memberId === id && a.dismissed);
     this.absences = [
-      ...this.absences.filter((a) => a.matchId !== matchId || a.by !== by),
-      ...ids.map((memberId) => ({ matchId, memberId, by, matchStart, dismissed: isDismissed(memberId) })),
+      ...this.absences.filter((a) => a.matchId !== matchId || a.by !== by || a.dismissed),
+      ...ids.filter((id) => !known.some((a) => a.memberId === id && a.by === by && a.dismissed)).map((memberId) => ({ matchId, memberId, by, matchStart, dismissed: isDismissed(memberId) })),
     ];
   }
   async absencesBy(id: string) { return this.absences.filter((a) => a.by === id); }

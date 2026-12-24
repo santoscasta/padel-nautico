@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AdminTabs } from '@/components/admin/AdminTabs';
+import { CompetitionsAdmin } from '@/components/admin/competitions/CompetitionsAdmin';
 import { MemberSearch } from '@/components/admin/MemberSearch';
 import { HoursForm } from '@/components/admin/HoursForm';
 import { RequestCard } from '@/components/admin/RequestCard';
@@ -17,7 +18,7 @@ import type { Store } from '@/lib/store/types';
 
 export const metadata: Metadata = { title: 'Administración' };
 
-const SECTIONS = { solicitudes: 'Solicitudes', resultados: 'Resultados', socios: 'Socios', horas: 'Horas de los turnos' } as const;
+const SECTIONS = { solicitudes: 'Solicitudes', resultados: 'Resultados', socios: 'Socios', competiciones: 'Torneos y liga', horas: 'Horas de los turnos' } as const;
 type Section = keyof typeof SECTIONS;
 type Pending = Awaited<ReturnType<typeof pendingForAdmin>>;
 
@@ -52,10 +53,13 @@ type MembersProps = { store: Store; me: string; text: string; onlyAbsent: boolea
 async function Members({ store, me, text, onlyAbsent, now }: MembersProps) {
   const absences = await absencesFor(store, me, now);
   const found = onlyAbsent ? await store.getMembers([...absences.keys()]) : await store.searchMembers(text);
+  const missed = (id: string) => absences.get(id)?.length ?? 0;
+  const listed = onlyAbsent
+    ? found.toSorted((a, b) => missed(b.id) - missed(a.id) || (a.lastName ?? '').localeCompare(b.lastName ?? '', 'es')) : found;
   return (
     <MemberSearch
       text={text} meId={me} onlyAbsent={onlyAbsent}
-      members={found.map(({ id, status, firstName, lastName, memberNumber, email }) => ({
+      members={listed.map(({ id, status, firstName, lastName, memberNumber, email }) => ({
         id, status, firstName: firstName ?? '', lastName: lastName ?? '', memberNumber: memberNumber ?? '', email: email ?? '',
         absences: absences.get(id) ?? [],
       }))}
@@ -70,7 +74,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/app/admin'
   const section: Section = typeof seccion === 'string' && Object.hasOwn(SECTIONS, seccion) ? (seccion as Section) : 'solicitudes';
   const { store, now } = await freshDeps();
   const pending = await pendingForAdmin(me.id);
-  const counts: Partial<Record<Section, number>> = { solicitudes: pending.requests.length, resultados: pending.reviews.length };
+  const counts: Partial<Record<Section, number>> = { solicitudes: pending.requests.length, resultados: pending.reviews.length, competiciones: pending.competitions };
   const text = typeof q === 'string' ? q.slice(0, 60) : '';
 
   return (
@@ -85,6 +89,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/app/admin'
           {section === 'socios' && (
             <Members store={store} me={me.id} text={text} onlyAbsent={ausencias === '1'} now={now()} />
           )}
+          {section === 'competiciones' && <CompetitionsAdmin deps={await freshDeps()} me={me.id} />}
           {section === 'horas' && <HoursForm hours={await store.getHours()} />}
         </section>
       </div>

@@ -10,6 +10,7 @@ import { activeAdmins, fullName, NotFoundError, TEXT_NO_MATCH, type Deps } from 
 import { playable } from './matches';
 
 export const MAX_COMPANIONS = 30;
+const NOTICES_SEEN = 500;
 
 export async function setAvailability(deps: Deps, actor: string, value: Availability): Promise<void> {
   if (value.on) {
@@ -35,7 +36,8 @@ export async function saveCompanions(deps: Deps, actor: string, ids: ReadonlyArr
 }
 
 /** Marca (o, con la lista vacía, deshace) quién no vino. */
-export async function reportAbsences(deps: Deps, actor: string, matchId: string, ids: ReadonlyArray<string>): Promise<void> {
+export async function reportAbsences(deps: Deps, actor: string, matchId: string, chosen: ReadonlyArray<string>): Promise<void> {
+  const ids = [...new Set(chosen)];
   const now = deps.now();
   const m = await deps.store.getMatch(matchId);
   if (!m || !isPlayer(m, actor)) throw new NotFoundError(TEXT_NO_MATCH);
@@ -44,7 +46,7 @@ export async function reportAbsences(deps: Deps, actor: string, matchId: string,
   const { social } = deps.store;
   const counts = () => Promise.all(ids.map(async (id) => absenceCount(await social.absencesOf(now - ABSENCE_WINDOW_MS, id), now)));
   const before = await counts();
-  await social.reportAbsences(m.id, actor, [...new Set(ids)], startOf(m));
+  await social.reportAbsences(m.id, actor, ids, startOf(m));
   const after = await counts();
   const reached = ids.filter((_, i) => before[i] < ABSENCES_TO_WARN && after[i] >= ABSENCES_TO_WARN);
   await Promise.all(reached.map((id) => warnAdmins(deps, id)));
@@ -53,9 +55,12 @@ export async function reportAbsences(deps: Deps, actor: string, matchId: string,
 async function warnAdmins(deps: Deps, memberId: string): Promise<void> {
   const [person, admins] = await Promise.all([deps.store.getMember(memberId), activeAdmins(deps)]);
   const text = `${fullName(person ?? undefined)} no se ha presentado a ${ABSENCES_TO_WARN} partidos en 90 días.`;
-  await Promise.all(admins.filter((a) => a.id !== memberId).map((a) => deps.store.addNotice({
-    to: a.id, kind: 'ausencias', text, mail: false, href: '/app/admin?seccion=socios&ausencias=1', push: null,
-  }, false)));
+  // La dirección lleva a la persona: así se avisa una sola vez y el aviso se borra con su cuenta.
+  const href = `/app/admin?seccion=socios&ausencias=1&socio=${memberId}`;
+  await Promise.all(admins.filter((a) => a.id !== memberId).map(async (a) => {
+    if ((await deps.store.listNotices(a.id, NOTICES_SEEN)).some((n) => n.href === href)) return;
+    await deps.store.addNotice({ to: a.id, kind: 'ausencias', text, mail: false, href, push: null }, false);
+  }));
 }
 
 /** Quien llama comprueba antes que `admin` administra. */
