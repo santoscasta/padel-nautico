@@ -75,7 +75,7 @@ export function MatchPanel({ detail: d, title, initialSeat, children }: Props) {
         {d.isPlayer && d.editable && <CourtBlock detail={d} open={setSheet} />}
         <MoreActions detail={d} open={setSheet} />
       </div>
-      <MatchSheets detail={d} sheet={sheet} seat={chosen} onSeat={setSeat} onClose={() => setSheet(null)} />
+      <MatchSheets detail={d} sheet={sheet} seat={chosen} onSeat={setSeat} onOpen={setSheet} onClose={() => setSheet(null)} />
     </div>
   );
 }

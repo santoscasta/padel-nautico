@@ -29,11 +29,20 @@ Recogidos el 2026-12-24 de la web pública del club. Los datos de reservas salen
 
 ## Enlaces
 
-- Área de Socios: https://cns.clubnauticosevilla.com/cronosWeb/Login
+- Área de Socios: https://cns.clubnauticosevilla.com/CronosWeb/ (la portada: con sesión lleva al menú; sin ella, a la entrada)
 - Normas: https://clubnauticosevilla.com/wp-content/uploads/Normas-de-uso-de-instalaciones-2023.pdf
 - Teléfonos: 954 454 777 y 954 284 693. Pádel: padel@nauticosevilla.com
 
+## Área de Socios (visto con una cuenta de socio el 2026-12-24)
+
+- Programa CronosWeb, de i2A. Se entra con identificador y contraseña; no se ha visto entrada para otras webs.
+- Camino: «Reserva de espacios» → «Club Náutico Sevilla» → «Pádel» → día → «Continuar» → cuadrícula → «Reservar».
+- Solo deja elegir hoy y mañana. Cuadrícula de 4 pistas (Pádel 1–4): libre, ocupado, no disponible o seleccionado.
+- **Turnos:** 09:00, 10:30, 12:00, 13:30, 15:00, 16:30, 18:00, 19:30 y 21:00 (acaba a las 22:30), vistos para el 25 de diciembre.
+- Pago con tarjeta bancaria o monedero; las devoluciones van al monedero. Anulación con 8 horas como mínimo.
+- **No admite enlaces directos:** las páginas interiores llevan un código temporal y abrirlas sin él cierra la sesión.
+- No se ha encontrado una API pública de i2A. Ver pistas libres o reservar desde Pala exige un acuerdo con el club.
+
 ## Lo que no se sabe
 
-Hora exacta de inicio de cada turno, fechas del cambio invierno/verano y si hay integración posible con el Área de
-Socios.
+Si los turnos cambian en verano, las fechas de ese cambio y si el club o i2A permitirían una integración.

@@ -13,6 +13,7 @@ import { canRepeat, fitsMatch } from '@/lib/service/seats';
 import { joinNames, leavesText, levelHint } from '@/lib/view/text';
 import type { Check } from '@/components/ui/Checks';
 import type { Member } from '@/lib/store/types';
+import { bookingSteps } from '@/lib/view/booking-guide';
 import { matchView, type MatchView, type People } from '@/lib/view/match-view';
 import { nextStepFor, shareText, type NextStep } from '@/lib/view/next-step';
 
@@ -32,6 +33,7 @@ export type MatchDetail = Readonly<{
   /** Programado y sin empezar: todavía se puede cambiar. */
   editable: boolean;
   canBook: boolean;
+  bookingSteps: ReadonlyArray<string>;
   opens: string | null;
   booker: string;
   organizer: string;
@@ -132,7 +134,7 @@ export function detailOf(input: Input): MatchDetail {
     mustAnswer: isInFixture(m, me.id) && !inside && editable,
     view, tag: view.tag, status: m.status, dayText: dayShort(m.day), step: nextStepFor(m, me.id, now, { join: block, wait: waitBlock, inviter: social.inviter?.name }),
     code, isPlayer: inside, justJoined: now - (mySlot?.joinedAt ?? 0) < JUST_NOW_MS, isOrganizer: m.organizerId === me.id, isBooker: m.bookerId === me.id, isAdmin, editable,
-    canBook: canBookCourt(m, now), opens: now < bookingOpensAt(m.day) ? momentText(bookingOpensAt(m.day)) : null,
+    canBook: canBookCourt(m, now), bookingSteps: bookingSteps(m), opens: now < bookingOpensAt(m.day) ? momentText(bookingOpensAt(m.day)) : null,
     booker: nameOf(m.bookerId), organizer: nameOf(m.organizerId),
     court: {
       state: m.court.state, number: m.court.number, holder: m.court.holderId && inside ? nameOf(m.court.holderId) : null,

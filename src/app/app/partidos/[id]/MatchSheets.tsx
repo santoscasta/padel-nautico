@@ -7,19 +7,20 @@ import { Confirm } from '@/components/ui/Confirm';
 import type { RangeKind } from '@/lib/domain/level';
 import { COURTS, type MatchKind, type Seat } from '@/lib/domain/match';
 import { kindOptions, rangeOptions } from '../nuevo/CreateForm';
+import { BookingSheet } from './BookingSheet';
 import { holderText } from './CourtBlock';
 import type { MatchDetail } from './detail';
 
 export type SheetName = SocialSheet
-  | 'unirse' | 'baja' | 'cancelar' | 'hora' | 'abrir' | 'pista' | 'sin-pista' | 'quitar-pista' | 'admin-quitar' | 'admin-cancelar';
-type Props = { detail: MatchDetail; sheet: SheetName | null; seat: Seat; onSeat: (s: Seat) => void; onClose: () => void };
+  | 'unirse' | 'baja' | 'cancelar' | 'hora' | 'abrir' | 'reservar' | 'pista' | 'sin-pista' | 'quitar-pista' | 'admin-quitar' | 'admin-cancelar';
+type Props = { detail: MatchDetail; sheet: SheetName | null; seat: Seat; onSeat: (s: Seat) => void; onOpen: (s: SheetName) => void; onClose: () => void };
 
 const PARTNER = [2, 1, 4, 3] as const;
 const bare = (s: string) => s.replace(/\.$/, '');
 const holderNote = (d: MatchDetail) =>
   d.court.state === 'reservada' && <p>La reserva sigue {holderText(d)} Se anula por teléfono hasta 8 horas antes.</p>;
 
-function JoinSheet({ detail: d, seat, onSeat, ...sheet }: Omit<Props, 'sheet'> & { open: boolean }) {
+function JoinSheet({ detail: d, seat, onSeat, ...sheet }: Omit<Props, 'sheet' | 'onOpen'> & { open: boolean }) {
   const { seats } = d.view;
   const partner = seats[PARTNER[seat - 1] - 1];
   const free = ([1, 2, 3, 4] as const).filter((n) => !seats[n - 1]);
@@ -110,13 +111,14 @@ function RemoveSheet({ detail: d, ...sheet }: SheetProps) {
   );
 }
 
-export function MatchSheets({ detail: d, sheet, seat, onSeat, onClose }: Props) {
+export function MatchSheets({ detail: d, sheet, seat, onSeat, onOpen, onClose }: Props) {
   const on = (name: SheetName) => ({ open: sheet === name, onClose });
   const { id } = d.view;
   return (
     <>
       <JoinSheet detail={d} seat={seat} onSeat={onSeat} {...on('unirse')} />
       <SocialSheets detail={d} sheet={sheet} onClose={onClose} />
+      <BookingSheet detail={d} {...on('reservar')} onLeave={() => onOpen('pista')} />
       <CourtSheet detail={d} {...on('pista')} />
       <TimeSheet detail={d} {...on('hora')} />
       {d.elo !== null && <OpenSheet detail={d} elo={d.elo} {...on('abrir')} />}

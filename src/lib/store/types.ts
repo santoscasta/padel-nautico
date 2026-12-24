@@ -177,5 +177,5 @@ export interface Store extends PushStore {
 }
 
 export const DEFAULT_HOURS: ReadonlyArray<Clock> = [
-  '09:00', '10:30', '12:00', '13:30', '15:00', '16:30', '18:00', '19:30',
+  '09:00', '10:30', '12:00', '13:30', '15:00', '16:30', '18:00', '19:30', '21:00',
 ];

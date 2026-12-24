@@ -102,7 +102,7 @@ Cualquier socio aprobado y con nivel. Quien lo crea es el **organizador** y ocup
 - Si las 4 pistas de esa hora ya están apuntadas en la app, la hora sale desactivada: «Las 4 pistas están ocupadas».
 - **Sin invitados no socios.** Las cuatro plazas son de socios con cuenta aprobada; las normas publicadas no dicen nada de invitados. No se guardan plazas a nombre de terceros: quien falte entra con el enlace.
 
-**Horas y turnos.** El partido dura 1 h 30. No conocemos el inicio oficial de los turnos, así que **la lista de horas la configura el administrador**. Valor inicial: `09:00, 10:30, 12:00, 13:30, 15:00, 16:30, 18:00, 19:30`, que es un supuesto que cabe en el horario de invierno (09:00–22:00). En verano se añade `21:00`, a mano. Las horas van de 09:00 a 21:30, con 90 minutos o más entre ellas. Cambiar la lista no toca los partidos ya creados. Al crear se avisa de que manda el Área de Socios.
+**Horas y turnos.** El partido dura 1 h 30. **La lista de horas la configura el administrador**. Valor inicial: `09:00, 10:30, 12:00, 13:30, 15:00, 16:30, 18:00, 19:30, 21:00`, los turnos vistos en el Área de Socios el 2026-12-24. Las horas van de 09:00 a 21:30, con 90 minutos o más entre ellas. Cambiar la lista no toca los partidos ya creados. Al crear se avisa de que manda el Área de Socios.
 ### 3.4 Unirse, moverse y darse de baja
 Para **unirse** tienen que cumplirse todas. Se muestra la primera que falle, en este orden:
 
@@ -315,7 +315,7 @@ Darme de baja
 | Puede unirse | «Unirme al partido» |
 | No puede | Botón desactivado y el motivo de §3.4 a la vista |
 | Dentro, faltan jugadores | «Compartir por WhatsApp» |
-| Dentro, completo, reserva abierta y sin pista | «Apuntar la pista» |
+| Dentro, completo, reserva abierta y sin pista | «Reservar la pista» si es el encargado; si no, «Apuntar la pista» |
 | Dentro, completo y todavía sin abrir la reserva | «Partido completo. La reserva se abre el viernes 25 a las 00:00.» |
 | Dentro y listo | «Todo listo. Llegad con tiempo: si el titular no aparece en 10 minutos, se anula la pista.» |
 | Organizador y pista no conseguida | «Cambiar la hora» |
@@ -335,7 +335,8 @@ Darme de baja
 - Abrir a todos: nivel, tipo y «Lo verán todos los socios. No podrás volver a hacerlo privado.» «Abrir partido».
 
 **Bloque de pista.** Mientras no haya pista, empieza por: «Pala no reserva. Resérvala en el Área de Socios y apúntala aquí.»
-- Reserva abierta: enlace «Reservar en el Área de Socios» (pestaña nueva; dirección en `datos-del-club.md`), «Apuntar la pista» y «No hay pista». Ayuda: «4 € por pista y turno, 6 € con luz, según las normas publicadas en 2023.»
+- Reserva abierta: «Reservar la pista», «Apuntar la pista» y «No hay pista». Con el partido completo, «Reservar la pista» es la acción principal del encargado y «Apuntar la pista» la de los demás; no se repiten en el bloque. Ayuda: «4 € por pista y turno, 6 € con luz, según las normas publicadas en 2023.»
+- Hoja «Reservar la pista»: los pasos en la web del club con el día y el turno del partido, y «Abrir el Área de Socios» (pestaña nueva; dirección en `datos-del-club.md`). Al pulsarlo, la hoja pasa a «Apuntar la pista», que espera a la vuelta.
 - Hoja «Apuntar la pista»: «¿Qué pista os ha tocado?» 1–4; «¿A nombre de quién está?» jugadores; «Guardar pista».
 - Reservada: «Pista 2, a nombre de Marta R. El titular deja el carnet al recoger la llave.» «Cambiar» / «Quitar pista».
 - No conseguida: «No había pista a las 19:30.» Al organizador: «Cambia la hora o cancela el partido.» A los demás: «Marta R. puede cambiar la hora o cancelar.» Siempre queda «Apuntar la pista», por si se consigue.
@@ -546,5 +547,5 @@ Un recordatorio cuya hora ya había pasado al crear el partido no se envía. Nin
 | **Quién administra.** Hacen falta los correos de Google de los administradores | Dos personas: tú y otro socio, para que nadie decida sobre sus propios partidos | Bloquea la primera alta real |
 | **Privacidad:** quién es el responsable de los datos y el texto legal | Que figure una persona o el club, con un correo de contacto, y que lo revise alguien que sepa | Bloquea abrirla a los socios |
 | **Publicar sobre la app actual,** que tiene usuarios y torneos reales | Usar la misma base de datos con tablas nuevas, sin borrar nada, y hacer copia antes | Bloquea publicar |
-| **Horas de los turnos** | Mirarlas en el Área de Socios y corregir la lista en Administración | No |
+| **Horas de los turnos** | Confirmadas el 2026-12-24. Volver a mirarlas en verano | No |
 | **Menores de 18** | Empezar solo con adultos y decidirlo con el club más adelante | No |

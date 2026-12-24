@@ -9,7 +9,7 @@ import { match } from '@/lib/domain/__tests__/helpers';
 import type { Match } from '@/lib/domain/match';
 import type { Db } from '../db';
 import { PgStore } from '../pg-store';
-import type { Member } from '../types';
+import { DEFAULT_HOURS, type Member } from '../types';
 
 const DIR = path.resolve('db/migrations');
 const lite = new PGlite();
@@ -91,8 +91,17 @@ describe('avisos, horas y fotos', () => {
     await store.markRead(cloe.id, 'todos');
     expect(await store.countUnread(cloe.id)).toBe(0);
   });
+  it('la migración del turno de las 21:00 respeta una lista cambiada a mano', async () => {
+    const sql = readFileSync(path.join(DIR, '002_turno_21.sql'), 'utf8');
+    const before = await store.getHours();
+    await store.setHours(['09:00', '19:30']);
+    await lite.exec(sql);
+    expect(await store.getHours()).toEqual(['09:00', '19:30']);
+    await store.setHours(before);
+  });
   it('guarda las horas', async () => {
-    expect(await store.getHours()).toHaveLength(8);
+    expect(await store.getHours()).toEqual(DEFAULT_HOURS);
+    expect(DEFAULT_HOURS.at(-1)).toBe('21:00');
     await store.setHours(['10:00']);
     expect(await store.getHours()).toEqual(['10:00']);
   });

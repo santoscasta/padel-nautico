@@ -15,9 +15,12 @@ export function Sheet({ open, onClose, title, children }: Props) {
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
+  // `close` llega tarde: no cuenta si la cerramos nosotros para pasar a otra hoja, ni si ya se ha vuelto a abrir.
+  const dismissed = () => { if (open && !ref.current?.open) onClose(); };
+
   return (
     <dialog
-      ref={ref} className="hoja" aria-labelledby={titleId} onClose={onClose}
+      ref={ref} className="hoja" aria-labelledby={titleId} onClose={dismissed}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       {open && (
