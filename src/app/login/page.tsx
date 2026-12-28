@@ -1,13 +1,16 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { signIn, signInDemo } from '@/app/actions/session';
 import { Brand, River } from '@/components/brand/Brand';
+import { OpenOutside } from '@/components/login/OpenOutside';
 import { Pista } from '@/components/match/Pista';
 import { ErrorText } from '@/components/ui/Notice';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { DEMO_LOGINS } from '@/lib/demo/seed';
-import { canSignIn, isDemo } from '@/lib/env';
+import { appUrl, canSignIn, isDemo } from '@/lib/env';
+import { isInAppBrowser } from '@/lib/in-app-browser';
 import { safePath } from '@/lib/safe-path';
 import { getViewer } from '@/lib/session';
 import type { SeatView } from '@/lib/view/match-view';
@@ -34,6 +37,7 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
   const query = await searchParams;
   const next = safePath(typeof query.next === 'string' ? query.next : null);
   if (await getViewer()) redirect(next);
+  const inApp = !isDemo() && canSignIn() && isInAppBrowser((await headers()).get('user-agent'));
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -44,6 +48,7 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
           <h1 className="text-entrada lg:text-entrada-ancha">Pádel entre socios del Náutico</h1>
           <p className="text-seccion font-normal">Encuentra partido con gente de tu nivel, o crea el tuyo y completa los cuatro.</p>
           {query.error && <ErrorText>No hemos podido entrar con Google. Inténtalo otra vez.</ErrorText>}
+          {inApp && <OpenOutside url={`${appUrl()}${next}`} />}
           {isDemo() ? (
             <form action={signInDemo} className="flex w-full flex-col gap-3 sm:max-w-sm">
               <input type="hidden" name="next" value={next} />
