@@ -546,7 +546,7 @@ Un recordatorio cuya hora ya había pasado al crear el partido no se envía. Nin
 20. A 320, 375, 768, 1024 y 1440 px no hay desplazamiento horizontal de página ni nombres sobre la red.
 21. Todo el recorrido se hace con teclado, y el análisis automático de accesibilidad no da fallos graves.
 22. Con el texto al 200 % no se pierde contenido. Con movimiento reducido no hay animaciones.
-23. No queda rastro visible de «Padeljarto», torneos, ranking, tema oscuro ni verde neón; las rutas antiguas redirigen.
+23. No queda rastro visible de la app anterior, torneos, ranking, tema oscuro ni verde neón; las rutas antiguas redirigen.
 24. En el repositorio no hay correos, nombres ni números de socio reales.
 
 ## 9. Para el dueño

@@ -3,7 +3,6 @@ const FIRST_RUN = 60 * 1000;
 
 /**
  * En Railway el servidor está siempre encendido, así que él mismo lanza cada cinco minutos la tarea de plazos y avisos.
- * En Vercel lo hace `vercel.json`.
  */
 export function register(): void {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
