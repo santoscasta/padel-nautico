@@ -6,7 +6,7 @@ import type { Availability } from '@/lib/domain/availability';
 import { RuleError } from '@/lib/domain/commands';
 import { isPlayer } from '@/lib/domain/match';
 import { startOf } from '@/lib/domain/time';
-import { activeAdmins, fullName, NotFoundError, TEXT_NO_MATCH, type Deps } from './deps';
+import { fullName, NotFoundError, staffFor, TEXT_NO_MATCH, type Deps } from './deps';
 import { playable } from './matches';
 
 export const MAX_COMPANIONS = 30;
@@ -53,7 +53,7 @@ export async function reportAbsences(deps: Deps, actor: string, matchId: string,
 }
 
 async function warnAdmins(deps: Deps, memberId: string): Promise<void> {
-  const [person, admins] = await Promise.all([deps.store.getMember(memberId), activeAdmins(deps)]);
+  const [person, admins] = await Promise.all([deps.store.getMember(memberId), staffFor(deps, 'socios')]);
   const text = `${fullName(person ?? undefined)} no se ha presentado a ${ABSENCES_TO_WARN} partidos en 90 días.`;
   // La dirección lleva a la persona: así se avisa una sola vez y el aviso se borra con su cuenta.
   const href = `/app/admin?seccion=socios&ausencias=1&socio=${memberId}`;

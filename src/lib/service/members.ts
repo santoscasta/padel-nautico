@@ -3,10 +3,11 @@ import { z } from 'zod';
 import { RuleError } from '@/lib/domain/commands';
 import { eloFromAnswers, eloOf, formatLevelFine, levelOf } from '@/lib/domain/level';
 import type { Gender } from '@/lib/domain/match';
+import { ROLE_NAMES, type MemberRole } from '@/lib/domain/roles';
 import { minutesOf } from '@/lib/domain/time';
 import { waiterOf } from '@/lib/domain/waitlist';
 import type { Member } from '@/lib/store/types';
-import { activeAdmins, NotFoundError, type Deps } from './deps';
+import { activeStaff, NotFoundError, roleOf, staffFor, type Deps } from './deps';
 import { leaveAll } from './matches';
 
 const tidy = (s: string): string => s.trim().replace(/\s+/g, ' ');
@@ -54,11 +55,11 @@ export async function requestAccess(deps: Deps, who: Identity, input: unknown): 
     firstName, lastName, memberNumber, gender, email: who.googleEmail ?? who.email, reason: null,
     requestedAt: now, decidedAt: admin ? now : null,
   };
-  const fresh: Member = { id: who.id, ...patch, elo: null, rated: 0, played: 0, won: 0, mail: true, photo: null };
+  const fresh: Member = { id: who.id, ...patch, role: 'socio', elo: null, rated: 0, played: 0, won: 0, mail: true, photo: null };
   const saved = (await deps.store.insertMember(fresh)) || (await deps.store.updateMember(who.id, ['rechazado'], patch));
   if (!saved) throw new RuleError('Tu solicitud ya está enviada.');
   if (admin) return;
-  for (const a of await activeAdmins(deps)) {
+  for (const a of await staffFor(deps, 'altas')) {
     await deps.store.addNotice({
       to: a.id, kind: 'alta', text: 'Hay una solicitud de alta por revisar.', mail: true, href: '/app/admin',
       push: { text: 'Hay una solicitud de alta por revisar.', starts: null },
@@ -108,10 +109,10 @@ export async function reject(deps: Deps, id: string, why: string): Promise<void>
 
 export async function suspend(deps: Deps, id: string, why: string): Promise<void> {
   const reason = parseReason(why);
-  if ((await activeAdmins(deps)).some((a) => a.id === id)) {
-    throw new RuleError('No se puede suspender a un administrador. Antes hay que quitarle el permiso.');
+  if ((await activeStaff(deps)).some((a) => a.id === id)) {
+    throw new RuleError('No se puede suspender a alguien del equipo. Antes hay que quitarle el cargo.');
   }
-  const ok = await deps.store.updateMember(id, ['aprobado'], { status: 'suspendido', reason, decidedAt: deps.now() });
+  const ok = await deps.store.updateMember(id, ['aprobado'], { status: 'suspendido', reason, decidedAt: deps.now() }, 'socio');
   // Si un intento anterior se quedó a medias, repetirlo termina de darle de baja de sus partidos.
   if (!ok && (await deps.store.getMember(id))?.status !== 'suspendido') throw alreadyDone();
   if (ok) await deps.store.addNotice(account(id, `Tu acceso está suspendido. Motivo: ${reason}`, '/alta'), true);
@@ -121,6 +122,22 @@ export async function suspend(deps: Deps, id: string, why: string): Promise<void
 export async function readmit(deps: Deps, id: string): Promise<void> {
   const ok = await deps.store.updateMember(id, ['suspendido'], { status: 'aprobado', reason: null, decidedAt: deps.now() });
   if (!ok) throw alreadyDone();
+}
+
+const notApproved = () => new RuleError('Solo se puede dar un cargo a un socio aprobado.');
+
+/** Nombra, cambia o quita (`socio`) un cargo. Solo lo puede pedir el superadministrador. */
+export async function setRole(deps: Deps, id: string, role: MemberRole): Promise<void> {
+  const member = await deps.store.getMember(id);
+  if (member?.status !== 'aprobado') throw notApproved();
+  if (roleOf(deps, member, member.email) === 'super') {
+    throw new RuleError('El cargo de superadministrador no se cambia desde la app.');
+  }
+  if (member.role === role) return;
+  if (!(await deps.store.updateMember(id, ['aprobado'], { role }))) throw notApproved();
+  await deps.store.addNotice(role === 'socio'
+    ? account(id, 'Ya no tienes un cargo en Pádel Náutico. Sigues siendo socio como siempre.', '/app/perfil')
+    : account(id, `Ahora eres ${ROLE_NAMES[role].toLowerCase()} de Pádel Náutico. Lo encontrarás en Administración.`, '/app/admin'), true);
 }
 
 export async function correctMember(deps: Deps, id: string, input: unknown): Promise<void> {

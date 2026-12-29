@@ -93,7 +93,7 @@ describe('poner fecha', () => {
     await club.member('quinto');
     await expect(matches.joinMatch(club.deps, 'quinto', m.id, 4, m.code)).rejects.toThrow('No encontramos');
     await expect(dates.acceptDate(club.deps, 'quinto', m.id)).rejects.toThrow('No encontramos');
-    expect(matches.canSee(m, { id: 'quinto', isAdmin: false }, m.code)).toBe(false);
+    expect(matches.canSee(m, { id: 'quinto', seesAll: false }, m.code)).toBe(false);
     await expect(matches.joinMatch(club.deps, home, m.id, 4, null)).rejects.toThrow('Tu plaza está al lado de tu pareja.');
     await dates.acceptDate(club.deps, home, m.id);
     await expect(matches.moveSeat(club.deps, home, m.id, 4)).rejects.toThrow('Tu plaza está al lado de tu pareja.');

@@ -13,7 +13,8 @@ import { Empty } from '@/components/ui/Notice';
 import { canSendMail, isDemo } from '@/lib/env';
 import { formatLevelFine, isProvisional, levelBand, PROVISIONAL_MATCHES } from '@/lib/domain/level';
 import { clockOf, dayCompact, dayOf } from '@/lib/domain/time';
-import { freshDeps, pendingForAdmin } from '@/lib/queries';
+import { isStaff } from '@/lib/domain/roles';
+import { freshDeps, pendingFor } from '@/lib/queries';
 import { fullName } from '@/lib/service/deps';
 import { pushKeys } from '@/lib/service/push';
 import { requireActive } from '@/lib/session';
@@ -73,12 +74,12 @@ function Changes({ entries }: { entries: ReadonlyArray<LevelEntry> }) {
 const row = 'flex min-h-14 w-full items-center justify-between gap-3 border-t border-linea px-5 py-2 text-left font-semibold first:border-t-0 hover:bg-niebla -outline-offset-3';
 
 export default async function ProfilePage() {
-  const { member: me, isAdmin } = await requireActive();
+  const { member: me, role } = await requireActive();
   const deps = await freshDeps();
   const [entries, pending, { publicKey }] = await Promise.all([
-    deps.store.levelsOf(me.id, 5), isAdmin ? pendingForAdmin(me.id) : null, pushKeys(deps),
+    deps.store.levelsOf(me.id, 5), isStaff(role) ? pendingFor(role) : null, pushKeys(deps),
   ]);
-  const work = pending ? pending.requests.length + pending.reviews.length + pending.competitions : 0;
+  const work = pending?.total ?? 0;
 
   return (
     <div className="mx-auto grid max-w-xl items-start gap-6 lg:max-w-none lg:grid-cols-2 lg:gap-10">
@@ -95,7 +96,7 @@ export default async function ProfilePage() {
 
       <div className="flex min-w-0 flex-col gap-6">
         <section className="tarjeta overflow-hidden" aria-label="Opciones">
-          {isAdmin && <Link href="/app/admin" className={row}><span>Administración {work > 0 && <Count n={work} label="pendientes" />}</span><ChevronRight aria-hidden="true" /></Link>}
+          {isStaff(role) && <Link href="/app/admin" className={row}><span>Administración {work > 0 && <Count n={work} label="pendientes" />}</span><ChevronRight aria-hidden="true" /></Link>}
           <Link href="/app/perfil/editar" className={row}>Editar perfil<ChevronRight aria-hidden="true" /></Link>
           <PushSwitch memberId={me.id} publicKey={publicKey} className={row} />
           <Link href="/app/avisame" className={row}>Avísame si sale un partido<ChevronRight aria-hidden="true" /></Link>

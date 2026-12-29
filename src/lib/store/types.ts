@@ -4,6 +4,7 @@ import type { CompetitionState, CompetitionStatus } from '@/lib/domain/competiti
 import type { Device } from '@/lib/domain/device';
 import type { Gender, Match, NoticeDraft } from '@/lib/domain/match';
 import type { LevelChange } from '@/lib/domain/rating';
+import type { MemberRole } from '@/lib/domain/roles';
 import type { Clock, Day } from '@/lib/domain/time';
 
 export type MemberStatus = 'pendiente' | 'aprobado' | 'rechazado' | 'suspendido' | 'borrado';
@@ -11,6 +12,8 @@ export type MemberStatus = 'pendiente' | 'aprobado' | 'rechazado' | 'suspendido'
 export type Member = Readonly<{
   id: string;
   status: MemberStatus;
+  /** Cargo nombrado desde la app. Para saber qué puede hacer alguien, usa `roleOf`. */
+  role: MemberRole;
   firstName: string | null;
   lastName: string | null;
   memberNumber: string | null;
@@ -136,11 +139,13 @@ export interface Store extends PushStore {
   getMembers(ids: ReadonlyArray<string>): Promise<ReadonlyArray<Member>>;
   membersByEmail(emails: ReadonlyArray<string>): Promise<ReadonlyArray<Member>>;
   membersByStatus(status: MemberStatus): Promise<ReadonlyArray<Member>>;
+  /** Socios aprobados con un cargo nombrado desde la app. */
+  membersWithRole(): Promise<ReadonlyArray<Member>>;
   searchMembers(text: string): Promise<ReadonlyArray<Member>>;
   numbersInUse(numbers: ReadonlyArray<string>): Promise<Readonly<Record<string, number>>>;
   insertMember(member: Member): Promise<boolean>;
-  /** Cambia un socio solo si sigue en uno de los estados indicados. */
-  updateMember(id: string, from: ReadonlyArray<MemberStatus>, patch: MemberPatch): Promise<boolean>;
+  /** Cambia un socio solo si sigue en uno de los estados indicados y, si se pide, con ese cargo. */
+  updateMember(id: string, from: ReadonlyArray<MemberStatus>, patch: MemberPatch, role?: MemberRole): Promise<boolean>;
   /** Guarda el nivel inicial solo si aún no tiene partidos que cuenten ni se lo ha ajustado un administrador. */
   setInitialElo(id: string, elo: number): Promise<boolean>;
   /** Cambia el nivel de un socio aprobado y lo anota. Falso si ya no era `before`. */

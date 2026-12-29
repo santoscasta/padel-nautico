@@ -50,7 +50,7 @@ Se entra con Google. La cuenta tiene un estado:
 - Los **aspirantes** también pueden: usan su número igual que los socios.
 - **El número puede repetirse,** porque no sabemos si las familias lo comparten. Al solicitante no se le dice nada; el administrador ve la etiqueta «Número repetido».
 - **Cómo se comprueba:** la app no consulta el censo. El administrador reconoce a la persona o le pide el carnet en el club.
-- **Administradores:** se nombran solo por configuración, en la variable de entorno `ADMIN_EMAILS` (correos separados por comas; nunca en el repositorio). Al entrar con un correo de esa lista, verificado por Google, el alta se aprueba sola al enviarla. Si el correo sale de la lista, pierde el permiso en su siguiente petición. No hay pantalla para nombrar administradores.
+- **Cargos:** hay tres. El **superadministrador** sale de la variable de entorno `ADMIN_EMAILS` (correos separados por comas; nunca en el repositorio): al entrar con uno de esos correos, verificado por Google, el alta se aprueba sola, y si el correo sale de la lista pierde el cargo en su siguiente petición. Los **administradores** y **gestores** los nombra y los quita solo el superadministrador, desde Administración, entre socios aprobados. El cambio vale en la siguiente petición y la persona recibe un aviso. No se puede suspender a nadie con cargo: antes hay que quitárselo.
 - **Mayores de 18.** La casilla dice «Tengo 18 años o más». Los menores pueden usar las pistas del club, pero la app enseña dónde y cuándo va a estar una persona, y la pone a jugar con desconocidos. No se abre a menores sin decidirlo aparte (§9).
 - **Usuarios actuales:** pasan por el alta y el cuestionario como todos. Su ELO de torneos no se traslada.
 ### 3.2 Nivel
@@ -185,6 +185,12 @@ La última fila manda sobre las demás. Con 1–3 jugadores y pista reservada se
 | Cancelar | — | — | Sí | Sí, con motivo |
 | Aprobar altas, suspender, quitar jugadores, horas, revisar | — | — | — | Sí |
 
+| En Administración | Gestor | Administrador | Superadministrador |
+|---|---|---|---|
+| Aprobar altas y revisar resultados (ve los partidos privados) | Sí | Sí | Sí |
+| Corregir, suspender y readmitir socios; ajustar niveles; ausencias; horas; cancelar partidos y quitar jugadores; torneos y liga | — | Sí | Sí |
+| Dar y quitar cargos | — | — | Sí |
+
 Un administrador que juega tiene, además, los permisos de su papel en ese partido. Al suspender a un socio se le da de baja de sus partidos `programado` con las reglas de §3.4.
 ### 3.9 Compartir
 Sin chat propio. «Compartir por WhatsApp» abre WhatsApp con el texto escrito, y «Copiar enlace» lo copia. Nunca lleva nombres:
@@ -210,7 +216,7 @@ En un privado se omite la frase del nivel; si está completo, la de plazas. El e
 | `/app/avisos` | Avisos | Aprobado |
 | `/app/perfil`, `/app/perfil/editar` | Mi perfil | Aprobado |
 | `/app/socios/[id]` | Perfil de otro socio | Aprobado |
-| `/app/admin` | Solicitudes, resultados, socios y horas | Administrador |
+| `/app/admin` | Solicitudes, resultados, socios, equipo y horas | Quien tenga cargo, cada uno sus secciones |
 
 `/` lleva a `/app` con sesión y a `/login` sin ella. Redirecciones: `/app/me` → `/app/perfil`, `/app/notifications` → `/app/avisos`, `/app/players/[id]`, `/app/leaderboard`, `/app/tournaments/*` e `/invite/*` → `/app`.
 
@@ -230,7 +236,7 @@ Franja superior césped con la marca y el borde de río. Debajo:
 
 En escritorio, dos columnas: texto a la izquierda y, a la derecha, una pista grande dibujada con tres plazas ocupadas y una libre.
 ### 4.4 Alta — `/alta`
-**Formulario.** Título: «Date de alta». Texto: «Comprobamos que eres socio antes de enseñarte partidos.» Campos de §3.1, con el nombre de Google propuesto. Ayudas: número, «Está en tu carnet. Solo lo verán los administradores.»; tipo, «Sirve para entrar en partidos femeninos o masculinos. No se muestra en tu perfil.» Casillas: «Tengo 18 años o más» y «He leído la política de privacidad». Botón: «Enviar solicitud». Errores: «Escribe tu nombre.», «Escribe tus apellidos.», «Escribe tu número de socio, solo letras, cifras y guiones.», «Elige una opción.», «Pala es solo para mayores de 18 años.», «Tienes que leer y aceptar la política de privacidad.»
+**Formulario.** Título: «Date de alta». Texto: «Comprobamos que eres socio antes de enseñarte partidos.» Campos de §3.1, con el nombre de Google propuesto. Ayudas: número, «Está en tu carnet. Solo lo verá quien administra la app.»; tipo, «Sirve para entrar en partidos femeninos o masculinos. No se muestra en tu perfil.» Casillas: «Tengo 18 años o más» y «He leído la política de privacidad». Botón: «Enviar solicitud». Errores: «Escribe tu nombre.», «Escribe tus apellidos.», «Escribe tu número de socio, solo letras, cifras y guiones.», «Elige una opción.», «Pala es solo para mayores de 18 años.», «Tienes que leer y aceptar la política de privacidad.»
 
 **Estados**
 
@@ -360,10 +366,11 @@ Lista de más nuevo a más antiguo, 30 y «Ver más». Cada aviso lleva a su par
 - **Otro socio:** foto, nombre e inicial, nivel con un decimal, provisional o estable, y partidos jugados. Nada más. No hay buscador de socios: se llega desde un partido.
 - **Borrar cuenta:** «Se borrarán tu nombre, tu foto, tu número de socio y tu nivel. Saldrás de tus próximos partidos. En los ya jugados aparecerás como “Socio dado de baja”. No se puede deshacer.» Pide escribir BORRAR. «Borrar mi cuenta».
 ### 4.13 Administración — `/app/admin`
-Cuatro secciones, con recuento de pendientes. En escritorio, menú lateral; en móvil, pestañas desplazables.
+Cinco secciones, con recuento de pendientes; cada cargo ve solo las suyas. En escritorio, menú lateral; en móvil, pestañas desplazables.
 - **Solicitudes:** nombre, apellidos, número, correo y fecha, de más antigua a más nueva. «Aprobar» / «Rechazar» (motivo obligatorio, 5–200 caracteres: «Lo leerá la persona»). Aviso «Número repetido». Vacío: «No hay solicitudes pendientes.»
 - **Resultados:** las dos versiones lado a lado, con «Dar por buena esta» en cada una y «Anular resultado». Si juega en él: «Has jugado este partido. Tiene que decidir otro administrador.» Vacío: «No hay resultados en revisión.»
 - **Socios:** buscador por nombre o número, estado, «Corregir datos» (nombre, apellidos, número), «Suspender» con motivo y «Volver a admitir». Sin resultados: «No encontramos a nadie con esos datos.»
+- **Equipo** (solo superadministrador): quién tiene cargo, con «Cambiar cargo». Para nombrar a alguien, «Dar un cargo» en Socios.
 - **Horas de los turnos:** lista con «Añadir hora» y «Quitar». Texto: «Son las horas que se pueden elegir al crear un partido.» Errores: «Tiene que haber 90 minutos entre una hora y la siguiente.», «Elige una hora entre las 09:00 y las 21:30.», «Deja al menos una hora.»
 
 Sin permiso: el texto de §4.2 con «No encontramos esta página.» En la ficha, el administrador ve además «Cancelar partido» y «Quitar jugador», las dos con motivo.
@@ -464,7 +471,9 @@ Todos salen en la app. Los marcados con ✉ van también por correo si «Avisos 
 
 | Evento | Destinatario | Texto |
 |---|---|---|
-| Alta enviada ✉ | Administradores | Hay una solicitud de alta por revisar. |
+| Cargo nuevo ✉ | Esa persona | Ahora eres [cargo] de Pádel Náutico. Lo encontrarás en Administración. |
+| Cargo quitado ✉ | Esa persona | Ya no tienes un cargo en Pádel Náutico. Sigues siendo socio como siempre. |
+| Alta enviada ✉ | Todo el equipo | Hay una solicitud de alta por revisar. |
 | Alta aprobada ✉ | Solicitante | Ya puedes jugar. Busca un partido de tu nivel o crea el tuyo. |
 | Alta rechazada ✉ | Solicitante | No hemos podido comprobar tu alta. Motivo: [motivo]. |
 | Suspensión ✉ | Socio | Tu acceso está suspendido. Motivo: [motivo]. |

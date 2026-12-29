@@ -1,6 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { after } from 'next/server';
+import { can, type Role } from '@/lib/domain/roles';
 import type { Match } from '@/lib/domain/match';
 import { pendingWork } from '@/lib/competitions/summary';
 import { sendQueued } from '@/lib/outbox';
@@ -27,10 +28,14 @@ export async function peopleIn(store: Store, matches: ReadonlyArray<Match>, extr
 
 const LIVE_COMPETITIONS = 100;
 
-export const pendingForAdmin = cache(async (adminId: string) => {
+/** Lo que espera a alguien con ese cargo. Lo que no puede resolver ni se lee ni se cuenta. */
+export const pendingFor = cache(async (role: Role) => {
   const { store, now } = await freshDeps();
   const [requests, reviews, live] = await Promise.all([
-    store.membersByStatus('pendiente'), store.listInReview(), store.competitions.list(['inscripcion', 'en_juego'], LIVE_COMPETITIONS),
+    can(role, 'altas') ? store.membersByStatus('pendiente') : [],
+    can(role, 'resultados') ? store.listInReview() : [],
+    can(role, 'torneos') ? store.competitions.list(['inscripcion', 'en_juego'], LIVE_COMPETITIONS) : [],
   ]);
-  return { requests, reviews, adminId, competitions: pendingWork(live, now()) };
+  const competitions = pendingWork(live, now());
+  return { requests, reviews, competitions, total: requests.length + reviews.length + competitions };
 });

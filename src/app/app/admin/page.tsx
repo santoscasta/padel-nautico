@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AdminTabs } from '@/components/admin/AdminTabs';
 import { CompetitionsAdmin } from '@/components/admin/competitions/CompetitionsAdmin';
-import { MemberSearch } from '@/components/admin/MemberSearch';
+import { MemberSearch, Team, type MemberView } from '@/components/admin/MemberSearch';
 import { HoursForm } from '@/components/admin/HoursForm';
 import { RequestCard } from '@/components/admin/RequestCard';
 import { ReviewActions } from '@/components/admin/ReviewActions';
@@ -11,17 +11,32 @@ import { ScoreCard } from '@/components/match/ScoreCard';
 import { Empty } from '@/components/ui/Notice';
 import { formatLevel } from '@/lib/domain/level';
 import { isPlayer } from '@/lib/domain/match';
+import { can, type Permission } from '@/lib/domain/roles';
 import { capital, clockOf, dayOf, dayShort } from '@/lib/domain/time';
-import { freshDeps, peopleIn, pendingForAdmin } from '@/lib/queries';
+import { freshDeps, peopleIn, pendingFor } from '@/lib/queries';
 import { absencesFor } from '@/lib/view/absences';
+import { activeStaff, roleOf, type Deps } from '@/lib/service/deps';
 import { requireActive } from '@/lib/session';
-import type { Store } from '@/lib/store/types';
+import type { Member, Store } from '@/lib/store/types';
 
 export const metadata: Metadata = { title: 'Administración' };
 
-const SECTIONS = { solicitudes: 'Solicitudes', resultados: 'Resultados', socios: 'Socios', competiciones: 'Torneos y liga', horas: 'Horas de los turnos' } as const;
+const SECTIONS = {
+  solicitudes: { name: 'Solicitudes', needs: 'altas' },
+  resultados: { name: 'Resultados', needs: 'resultados' },
+  socios: { name: 'Socios', needs: 'socios' },
+  equipo: { name: 'Equipo', needs: 'cargos' },
+  competiciones: { name: 'Torneos y liga', needs: 'torneos' },
+  horas: { name: 'Horas de los turnos', needs: 'horas' },
+} as const satisfies Record<string, { name: string; needs: Permission }>;
 type Section = keyof typeof SECTIONS;
-type Pending = Awaited<ReturnType<typeof pendingForAdmin>>;
+type Pending = Awaited<ReturnType<typeof pendingFor>>;
+
+const memberView = (deps: Deps, absences: Awaited<ReturnType<typeof absencesFor>>) => (m: Member): MemberView => ({
+  id: m.id, status: m.status, role: roleOf(deps, m, m.email),
+  firstName: m.firstName ?? '', lastName: m.lastName ?? '', memberNumber: m.memberNumber ?? '', email: m.email ?? '',
+  level: m.elo === null ? null : formatLevel(m.elo), absences: absences.get(m.id) ?? [],
+});
 
 async function Requests({ store, requests }: { store: Store; requests: Pending['requests'] }) {
   if (requests.length === 0) return <Empty>No hay solicitudes pendientes.</Empty>;
@@ -49,32 +64,32 @@ async function Reviews({ store, reviews, me }: { store: Store; reviews: Pending[
   ));
 }
 
-type MembersProps = { store: Store; me: string; text: string; onlyAbsent: boolean; now: number };
+type MembersProps = { deps: Deps; me: string; text: string; onlyAbsent: boolean; canName: boolean };
 
-async function Members({ store, me, text, onlyAbsent, now }: MembersProps) {
-  const absences = await absencesFor(store, me, now);
+async function Members({ deps, me, text, onlyAbsent, canName }: MembersProps) {
+  const { store } = deps;
+  const absences = await absencesFor(store, me, deps.now());
   const found = onlyAbsent ? await store.getMembers([...absences.keys()]) : await store.searchMembers(text);
   const missed = (id: string) => absences.get(id)?.length ?? 0;
   const listed = onlyAbsent
     ? found.toSorted((a, b) => missed(b.id) - missed(a.id) || (a.lastName ?? '').localeCompare(b.lastName ?? '', 'es')) : found;
-  return (
-    <MemberSearch
-      text={text} meId={me} onlyAbsent={onlyAbsent}
-      members={listed.map(({ id, status, firstName, lastName, memberNumber, email, elo }) => ({
-        id, status, firstName: firstName ?? '', lastName: lastName ?? '', memberNumber: memberNumber ?? '', email: email ?? '', level: elo === null ? null : formatLevel(elo),
-        absences: absences.get(id) ?? [],
-      }))}
-    />
-  );
+  return <MemberSearch text={text} meId={me} onlyAbsent={onlyAbsent} canName={canName} members={listed.map(memberView(deps, absences))} />;
+}
+
+async function TeamSection({ deps, me }: { deps: Deps; me: string }) {
+  const [team, absences] = await Promise.all([activeStaff(deps), absencesFor(deps.store, me, deps.now())]);
+  return <Team meId={me} members={team.map(memberView(deps, absences))} />;
 }
 
 export default async function AdminPage({ searchParams }: PageProps<'/app/admin'>) {
-  const { member: me, isAdmin } = await requireActive();
-  if (!isAdmin) notFound();
+  const { member: me, role } = await requireActive();
   const { seccion, q, ausencias } = await searchParams;
-  const section: Section = typeof seccion === 'string' && Object.hasOwn(SECTIONS, seccion) ? (seccion as Section) : 'solicitudes';
-  const { store, now } = await freshDeps();
-  const pending = await pendingForAdmin(me.id);
+  const allowed = (Object.keys(SECTIONS) as Section[]).filter((id) => can(role, SECTIONS[id].needs));
+  if (allowed.length === 0) notFound();
+  const section = allowed.find((id) => id === seccion) ?? allowed[0];
+  const deps = await freshDeps();
+  const { store } = deps;
+  const pending = await pendingFor(role);
   const counts: Partial<Record<Section, number>> = { solicitudes: pending.requests.length, resultados: pending.reviews.length, competiciones: pending.competitions };
   const text = typeof q === 'string' ? q.slice(0, 60) : '';
 
@@ -82,15 +97,16 @@ export default async function AdminPage({ searchParams }: PageProps<'/app/admin'
     <div className="flex flex-col gap-6">
       <h1 className="text-pagina">Administración</h1>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-10">
-        <AdminTabs selected={section} tabs={(Object.keys(SECTIONS) as Section[]).map((id) => ({ id, name: SECTIONS[id], count: counts[id] ?? 0 }))} />
+        <AdminTabs selected={section} tabs={allowed.map((id) => ({ id, name: SECTIONS[id].name, count: counts[id] ?? 0 }))} />
         <section aria-labelledby="seccion" className="flex min-w-0 max-w-3xl flex-col gap-5">
-          <h2 id="seccion" className="text-seccion">{SECTIONS[section]}</h2>
+          <h2 id="seccion" className="text-seccion">{SECTIONS[section].name}</h2>
           {section === 'solicitudes' && <Requests store={store} requests={pending.requests} />}
           {section === 'resultados' && <Reviews store={store} reviews={pending.reviews} me={me.id} />}
           {section === 'socios' && (
-            <Members store={store} me={me.id} text={text} onlyAbsent={ausencias === '1'} now={now()} />
+            <Members deps={deps} me={me.id} text={text} onlyAbsent={ausencias === '1'} canName={can(role, 'cargos')} />
           )}
-          {section === 'competiciones' && <CompetitionsAdmin deps={await freshDeps()} me={me.id} />}
+          {section === 'equipo' && <TeamSection deps={deps} me={me.id} />}
+          {section === 'competiciones' && <CompetitionsAdmin deps={deps} me={me.id} />}
           {section === 'horas' && <HoursForm hours={await store.getHours()} />}
         </section>
       </div>

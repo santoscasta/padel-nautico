@@ -11,6 +11,7 @@ import { COURTS } from '@/lib/domain/match';
 import { addDays, dayOf, MAX_DAYS_AHEAD, type Day } from '@/lib/domain/time';
 import { freshDeps } from '@/lib/queries';
 import type { Deps } from '@/lib/service/deps';
+import { can } from '@/lib/domain/roles';
 import { requireActive } from '@/lib/session';
 import { DateForm, type DateChoice } from './DateForm';
 
@@ -31,12 +32,12 @@ async function choicesFor({ store, now: clock }: Deps, me: string, deadline: Day
 
 export default async function ProposeDatePage({ params }: PageProps<'/app/competiciones/[id]/cruces/[cruce]'>) {
   const { id, cruce } = await params;
-  const { member: me, isAdmin } = await requireActive(`/app/competiciones/${encodeURIComponent(id)}`);
+  const { member: me, role } = await requireActive(`/app/competiciones/${encodeURIComponent(id)}`);
   const deps = await freshDeps();
   const state = isId(id) ? await deps.store.competitions.get(id) : null;
   const fixture = state?.fixtures.find((f) => f.id === decodeURIComponent(cruce));
   if (!state || !fixture || !playersOf(state, fixture).includes(me.id)) notFound();
-  const view = fixtureView(state, fixture, await sourcesFor(deps, state, { id: me.id, isAdmin }));
+  const view = fixtureView(state, fixture, await sourcesFor(deps, state, { id: me.id, isAdmin: can(role, 'torneos') }));
   const rival = view.sides.find((s) => s.pair && !s.pair.mine)?.pair;
   const days = view.canPropose ? await choicesFor(deps, me.id, fixture.deadline) : [];
   return (

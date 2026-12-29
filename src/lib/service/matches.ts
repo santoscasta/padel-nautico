@@ -17,7 +17,7 @@ import type { CommitResult, Member } from '@/lib/store/types';
 import { followFixture, leaveCompetitions, settleCompetitions } from './competitions';
 import { inTurn } from './in-turn';
 import { checkInvitees, repeatInvitees, stopWaitingThatDay } from './seats';
-import { activeAdmins, NotFoundError, shortName, TEXT_NO_MATCH, type Deps } from './deps';
+import { NotFoundError, shortName, staffFor, TEXT_NO_MATCH, type Deps } from './deps';
 
 const { RuleError } = cmd;
 const MAX_TRIES = 5;
@@ -38,9 +38,9 @@ async function interestedIn(deps: Deps, m: Match): Promise<Ctx['interested']> {
 }
 
 async function contextFor(deps: Deps, m: Match, extra: ReadonlyArray<string> = []): Promise<Ctx> {
-  const [people, admins, interested] = await Promise.all([
+  const [people, reviewers, interested] = await Promise.all([
     deps.store.getMembers([...m.players.map((p) => p.memberId), ...extra]),
-    activeAdmins(deps),
+    staffFor(deps, 'resultados'),
     interestedIn(deps, m),
   ]);
   const byId = new Map(people.map((p) => [p.id, p]));
@@ -48,7 +48,7 @@ async function contextFor(deps: Deps, m: Match, extra: ReadonlyArray<string> = [
     const p = byId.get(id);
     return { id, name: shortName(p), elo: p?.elo ?? ELO_MIN, rated: p?.rated ?? 0, gender: p?.gender ?? 'nd' };
   };
-  return { now: deps.now(), person, admins: admins.map((a) => a.id), interested };
+  return { now: deps.now(), person, admins: reviewers.map((a) => a.id), interested };
 }
 
 /** Guarda el partido y, si es de un cruce, se lo cuenta a su competición. */
@@ -121,9 +121,9 @@ export async function playable(deps: Deps, id: string): Promise<Member & { elo: 
   return member as Member & { elo: number };
 }
 
-/** El partido de un cruce solo lo ven sus cuatro y los administradores, ni siquiera con el enlace. */
-export const canSee = (m: Match, viewer: { id: string; isAdmin: boolean }, code?: string | null): boolean =>
-  m.fixture ? viewer.isAdmin || isLinked(m, viewer.id) : m.visibility === 'abierto' || viewer.isAdmin || isLinked(m, viewer.id) || (Boolean(code) && code === m.code);
+/** El partido de un cruce solo lo ven sus cuatro y quien revisa resultados, ni siquiera con el enlace. */
+export const canSee = (m: Match, viewer: { id: string; seesAll: boolean }, code?: string | null): boolean =>
+  viewer.seesAll || isLinked(m, viewer.id) || (!m.fixture && (m.visibility === 'abierto' || (Boolean(code) && code === m.code)));
 
 export type NewMatch = Readonly<{
   day: Day;
@@ -203,7 +203,7 @@ export async function createMatch(deps: Deps, actor: string, input: NewMatch, fi
 export async function joinMatch(deps: Deps, actor: string, matchId: string, seat: Seat, code: string | null) {
   const me = await playable(deps, actor);
   const joined = await command(deps, matchId, actor, async (m, ctx) => {
-    if (!canSee(m, { id: actor, isAdmin: false }, code)) throw new NotFoundError(TEXT_NO_MATCH);
+    if (!canSee(m, { id: actor, seesAll: false }, code)) throw new NotFoundError(TEXT_NO_MATCH);
     if (!isPlayer(m, actor)) {
       const block = joinBlock(m, { id: actor, elo: me.elo, level: levelOf(me.elo), gender: me.gender }, {
         now: ctx.now, busyThatDay: await busyOn(deps, actor, m.day, m.id), hasLink: code === m.code,

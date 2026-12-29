@@ -12,7 +12,7 @@ const WHY = 'Juega bastante mejor que su nivel.';
 let store: MemoryStore;
 let deps: Deps;
 const member = (id: string, patch: Partial<Member> = {}): Member => ({
-  id, status: 'aprobado', firstName: id, lastName: 'Ejemplo', memberNumber: id, gender: 'nd', email: `${id}@example.com`,
+  id, status: 'aprobado', role: 'socio', firstName: id, lastName: 'Ejemplo', memberNumber: id, gender: 'nd', email: `${id}@example.com`,
   elo: eloOf(30), rated: 0, played: 0, won: 0, mail: true, photo: null, reason: null, requestedAt: NOW, decidedAt: NOW, ...patch,
 });
 

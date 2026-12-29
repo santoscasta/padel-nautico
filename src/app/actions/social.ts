@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { isSlot, type SlotKey } from '@/lib/domain/availability';
 import * as seats from '@/lib/service/seats';
 import * as social from '@/lib/service/social';
-import { asAdmin, asMember, type Result } from './run';
+import { asMember, asStaff, type Result } from './run';
 
 const Id = z.uuid();
 const Ids = z.array(Id).max(30);
@@ -69,7 +69,7 @@ export async function reportAbsences(id: string, ids: ReadonlyArray<string>): Pr
   });
 }
 export async function dismissAbsence(matchId: string, memberId: string): Promise<Result> {
-  return asAdmin(async ({ member }, deps) => {
+  return asStaff('socios', async ({ member }, deps) => {
     await social.dismissAbsence(deps, member.id, Id.parse(matchId), Id.parse(memberId));
     return { message: 'Ausencia descartada.' };
   });

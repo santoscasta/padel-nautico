@@ -21,7 +21,7 @@ beforeAll(async () => {
   token = await openSession(db, { googleId: 'g-ana', email: 'ana@example.com', name: 'Ana' });
   ana = (await identityOf(db, token))?.id ?? '';
   await store.insertMember({
-    id: ana, status: 'aprobado', firstName: 'Ana', lastName: 'Núñez', memberNumber: 'A-1', gender: 'nd', email: 'ana@example.com',
+    id: ana, status: 'aprobado', role: 'socio', firstName: 'Ana', lastName: 'Núñez', memberNumber: 'A-1', gender: 'nd', email: 'ana@example.com',
     elo: 1200, rated: 0, played: 0, won: 0, mail: true, photo: null, reason: null, requestedAt: NOW, decidedAt: NOW,
   });
 }, 30_000);

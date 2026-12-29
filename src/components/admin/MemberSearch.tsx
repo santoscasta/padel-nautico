@@ -2,22 +2,46 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import Form from 'next/form';
-import { adjustLevel, correctMember, readmit, suspend } from '@/app/actions/members';
+import { adjustLevel, correctMember, readmit, setRole, suspend } from '@/app/actions/members';
 import { Absences } from './Absences';
+import { Choice, type Option } from '@/components/ui/Choice';
 import type { AbsenceView } from '@/lib/view/absences';
 import { Confirm } from '@/components/ui/Confirm';
 import { Empty, ErrorText } from '@/components/ui/Notice';
 import { Sheet } from '@/components/ui/Sheet';
 import { TextField } from '@/components/ui/TextField';
 import { useAct } from '@/components/ui/useAct';
+import { isStaff, ROLE_NAMES, type MemberRole, type Role } from '@/lib/domain/roles';
 import type { MemberStatus } from '@/lib/store/types';
 
-type Row = Readonly<{ id: string; status: MemberStatus; firstName: string; lastName: string; memberNumber: string; email: string; level: string | null; absences: ReadonlyArray<AbsenceView> }>;
+export type MemberView = Readonly<{
+  id: string; status: MemberStatus; role: Role; firstName: string; lastName: string; memberNumber: string; email: string;
+  level: string | null; absences: ReadonlyArray<AbsenceView>;
+}>;
 const STATUS: Record<MemberStatus, string> = {
   pendiente: 'Pendiente', aprobado: 'Aprobado', rechazado: 'Rechazado', suspendido: 'Suspendido', borrado: 'Dado de baja',
 };
 
-function CorrectSheet({ member: m, onClose }: { member: Row; onClose: () => void }) {
+const ROLE_OPTIONS: ReadonlyArray<Option<MemberRole>> = [
+  { value: 'socio', label: 'Sin cargo', hint: 'Juega como cualquier socio.' },
+  { value: 'gestor', label: ROLE_NAMES.gestor, hint: 'Aprueba altas y decide resultados sin acuerdo.' },
+  { value: 'admin', label: ROLE_NAMES.admin, hint: 'Además lleva socios y niveles, horas, partidos, torneos y liga.' },
+];
+
+function RoleSheet({ member: m, current, onClose }: { member: MemberView; current: MemberRole; onClose: () => void }) {
+  const [role, choose] = useState<MemberRole>(current);
+  return (
+    <Confirm
+      open onClose={onClose} title={`Cargo de ${m.firstName} ${m.lastName}`} yes="Guardar cargo" no="Volver"
+      disabled={role === current} action={() => setRole(m.id, role)}
+    >
+      <Choice name="cargo" legend="Cargo" hideLegend options={ROLE_OPTIONS} value={role} onChange={choose} />
+      <p className="text-menor text-tinta-suave">Vale desde este momento y le llegará un aviso.</p>
+    </Confirm>
+  );
+}
+
+function CorrectSheet({ member: m, onClose }: { member: MemberView; onClose: () => void }) {
   const [values, setValues] = useState({ firstName: m.firstName, lastName: m.lastName, memberNumber: m.memberNumber });
   const { run, pending, error, fields } = useAct();
   const field = (name: keyof typeof values) => ({
@@ -38,7 +62,7 @@ function CorrectSheet({ member: m, onClose }: { member: Row; onClose: () => void
   );
 }
 
-function LevelSheet({ member: m, name, onClose }: { member: Row; name: string; onClose: () => void }) {
+function LevelSheet({ member: m, name, onClose }: { member: MemberView; name: string; onClose: () => void }) {
   const [level, setLevel] = useState(m.level ?? '');
   return (
     <Confirm
@@ -51,8 +75,8 @@ function LevelSheet({ member: m, name, onClose }: { member: Row; name: string; o
   );
 }
 
-function MemberRow({ member: m, isMe }: { member: Row; isMe: boolean }) {
-  const [sheet, setSheet] = useState<'corregir' | 'nivel' | 'suspender' | null>(null);
+function MemberRow({ member: m, canName, isMe }: { member: MemberView; canName: boolean; isMe: boolean }) {
+  const [sheet, setSheet] = useState<'corregir' | 'nivel' | 'cargo' | 'suspender' | null>(null);
   const { run, pending, error } = useAct();
   const name = `${m.firstName} ${m.lastName}`;
   return (
@@ -63,17 +87,22 @@ function MemberRow({ member: m, isMe }: { member: Row; isMe: boolean }) {
           <p className="break-all text-menor text-tinta-suave">Socio {m.memberNumber} · {m.email}</p>
           {m.level && <p className="cifras text-menor">Nivel {m.level}</p>}
         </div>
-        <span className={`px-2 text-etiqueta font-semibold ${m.status === 'aprobado' ? 'bg-brote' : 'bg-cielo-suave'}`}>{STATUS[m.status]}</span>
+        <div className="flex flex-wrap gap-2">
+          {isStaff(m.role) && <span className="bg-oro px-2 text-etiqueta font-semibold">{ROLE_NAMES[m.role]}</span>}
+          <span className={`px-2 text-etiqueta font-semibold ${m.status === 'aprobado' ? 'bg-brote' : 'bg-cielo-suave'}`}>{STATUS[m.status]}</span>
+        </div>
       </div>
       <Absences memberId={m.id} name={name} list={m.absences} />
       <ErrorText>{error}</ErrorText>
       <div className="flex flex-wrap gap-3">
         <button className="boton boton-secundario" onClick={() => setSheet('corregir')}>Corregir datos<span className="sr-only"> de {name}</span></button>
         {m.status === 'aprobado' && m.level && !isMe && <button className="boton boton-secundario" onClick={() => setSheet('nivel')}>Ajustar nivel<span className="sr-only"> de {name}</span></button>}
-        {m.status === 'aprobado' && !isMe && <button className="boton boton-baja" onClick={() => setSheet('suspender')}>Suspender<span className="sr-only"> a {name}</span></button>}
+        {canName && m.status === 'aprobado' && m.role !== 'super' && <button className="boton boton-secundario" onClick={() => setSheet('cargo')}>{isStaff(m.role) ? 'Cambiar cargo' : 'Dar un cargo'}<span className="sr-only"> a {name}</span></button>}
+        {m.status === 'aprobado' && !isStaff(m.role) && <button className="boton boton-baja" onClick={() => setSheet('suspender')}>Suspender<span className="sr-only"> a {name}</span></button>}
         {m.status === 'suspendido' && <button className="boton boton-secundario" disabled={pending} onClick={() => run(() => readmit(m.id))}>Volver a admitir<span className="sr-only"> a {name}</span></button>}
       </div>
       {sheet === 'corregir' && <CorrectSheet member={m} onClose={() => setSheet(null)} />}
+      {sheet === 'cargo' && m.role !== 'super' && <RoleSheet member={m} current={m.role} onClose={() => setSheet(null)} />}
       {sheet === 'nivel' && <LevelSheet member={m} name={name} onClose={() => setSheet(null)} />}
       <Confirm
         open={sheet === 'suspender'} onClose={() => setSheet(null)} title={`¿Suspendes a ${name}?`} yes="Suspender" no="Volver" danger
@@ -85,9 +114,24 @@ function MemberRow({ member: m, isMe }: { member: Row; isMe: boolean }) {
   );
 }
 
-type Props = { text: string; members: ReadonlyArray<Row>; meId: string; onlyAbsent: boolean };
+type ListProps = { members: ReadonlyArray<MemberView>; canName: boolean; meId: string };
 
-export function MemberSearch({ text, members, meId, onlyAbsent }: Props) {
+function MemberList({ members, canName, meId }: ListProps) {
+  return <ul className="flex flex-col gap-3">{members.map((m) => <MemberRow key={m.id} member={m} canName={canName} isMe={m.id === meId} />)}</ul>;
+}
+
+/** Quién ayuda a llevar la app. Solo lo ve el superadministrador. */
+export function Team({ members, meId }: Omit<ListProps, 'canName'>) {
+  return (
+    <>
+      <p>Personas que ayudan a llevar Pádel Náutico. Solo un superadministrador puede dar y quitar cargos.</p>
+      <MemberList members={members} canName meId={meId} />
+      <Link href="/app/admin?seccion=socios" className="boton boton-principal self-start">Buscar a otra persona</Link>
+    </>
+  );
+}
+
+export function MemberSearch({ text, members, meId, canName, onlyAbsent }: ListProps & { text: string; onlyAbsent: boolean }) {
   return (
     <>
       <Form action="/app/admin" className="flex flex-wrap items-end gap-3" role="search">
@@ -106,7 +150,7 @@ export function MemberSearch({ text, members, meId, onlyAbsent }: Props) {
       </Link>
       {members.length === 0
         ? <Empty>{onlyAbsent ? 'Nadie tiene ausencias marcadas.' : 'No encontramos a nadie con esos datos.'}</Empty>
-        : <ul className="flex flex-col gap-3">{members.map((m) => <MemberRow key={m.id} member={m} isMe={m.id === meId} />)}</ul>}
+        : <MemberList members={members} canName={canName} meId={meId} />}
       {members.length === 50 && <p>Hay más. Busca por nombre o número para encontrarlos.</p>}
     </>
   );

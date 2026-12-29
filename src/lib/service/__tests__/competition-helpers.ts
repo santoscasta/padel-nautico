@@ -21,7 +21,7 @@ export class Club {
 
   async member(id: string, patch: Partial<Member> = {}): Promise<void> {
     await this.store.insertMember({
-      id, status: 'aprobado', firstName: id.toUpperCase(), lastName: 'Ejemplo', memberNumber: id, gender: 'nd',
+      id, status: 'aprobado', role: 'socio', firstName: id.toUpperCase(), lastName: 'Ejemplo', memberNumber: id, gender: 'nd',
       email: `${id}@example.com`, elo: 1200, rated: 10, played: 10, won: 5, mail: true, photo: null, reason: null,
       requestedAt: this.now, decidedAt: this.now, ...patch,
     });

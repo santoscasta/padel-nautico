@@ -16,7 +16,7 @@ npm install
 npm run build && npm run demo
 ```
 
-Abre `http://localhost:3210` y entra como socia, como administrador o como persona nueva. No necesita base de datos.
+Abre `http://localhost:3210` y entra como socia, con cualquiera de los tres cargos (superadministrador, administrador o gestora) o como persona nueva. No necesita base de datos.
 
 ## Comprobaciones
 

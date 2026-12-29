@@ -2,6 +2,7 @@
 import type { Deps } from '@/lib/service/deps';
 import { eloOf } from '@/lib/domain/level';
 import type { Gender, Seat } from '@/lib/domain/match';
+import type { MemberRole } from '@/lib/domain/roles';
 import { addDays, dayOf, DAY_MS, HOUR, instant } from '@/lib/domain/time';
 import * as matches from '@/lib/service/matches';
 import * as members from '@/lib/service/members';
@@ -26,16 +27,20 @@ const PEOPLE: ReadonlyArray<Seed> = [
 ];
 export const DEMO_LOGINS = [
   { id: demoId(1), label: 'Marta, socia' },
-  { id: demoId(4), label: 'Luis, administrador' },
+  { id: demoId(4), label: 'Luis, superadministrador' },
+  { id: demoId(8), label: 'Diego, administrador' },
+  { id: demoId(5), label: 'Carmen, gestora' },
   { id: demoId(99), label: 'Una persona nueva' },
   { id: demoId(41), label: 'Nuria, a la espera de aprobación' },
   { id: demoId(43), label: 'Félix, solicitud rechazada' },
   { id: demoId(44), label: 'Olga, acceso suspendido' },
 ] as const;
 
+const ROLES: Readonly<Record<number, MemberRole>> = { 5: 'gestor', 8: 'admin' };
+
 function member([firstName, lastName, gender, tenths, rated]: Seed, i: number, now: number): Member {
   return {
-    id: demoId(i + 1), status: 'aprobado', firstName, lastName, memberNumber: `D-${100 + i}`, gender,
+    id: demoId(i + 1), status: 'aprobado', role: ROLES[i + 1] ?? 'socio', firstName, lastName, memberNumber: `D-${100 + i}`, gender,
     email: i === 3 ? 'admin@example.com' : `socio${i + 1}@example.com`, elo: eloOf(tenths), rated, played: rated + 1,
     won: Math.round(rated * 0.55), mail: true, photo: null, reason: null,
     requestedAt: now - 60 * DAY_MS, decidedAt: now - 59 * DAY_MS,

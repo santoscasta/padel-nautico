@@ -4,7 +4,7 @@ import { isDay } from '@/lib/domain/time';
 import * as admin from '@/lib/service/competition-admin';
 import * as dates from '@/lib/service/fixtures';
 import * as pairs from '@/lib/service/pairs';
-import { asAdmin, asMember, type Result } from './run';
+import { asMember, asStaff, type Result } from './run';
 
 const Id = z.uuid();
 /** Los cruces se llaman como su competición, más grupo, ronda y posición. */
@@ -101,37 +101,37 @@ export async function reportNotPlayed(matchId: string): Promise<Result> {
 /* Administración */
 
 export async function createCompetition(input: unknown): Promise<Result> {
-  return asAdmin(async ({ member }, deps) => {
+  return asStaff('torneos', async ({ member }, deps) => {
     await admin.createCompetition(deps, member.id, NewCompetition.parse(input));
     return { message: 'Competición creada. La inscripción está abierta.' };
   });
 }
 export async function extendRegistration(id: string, closesOn: string): Promise<Result> {
-  return asAdmin(async (_, deps) => {
+  return asStaff('torneos', async (_, deps) => {
     await admin.extend(deps, Id.parse(id), DayText.parse(closesOn));
     return { message: 'Inscripción ampliada.' };
   });
 }
 export async function publishCompetition(id: string): Promise<Result> {
-  return asAdmin(async ({ member }, deps) => {
+  return asStaff('torneos', async ({ member }, deps) => {
     await admin.publish(deps, member.id, Id.parse(id));
     return { message: 'Cruces publicados.' };
   });
 }
 export async function decideFixture(id: string, fixtureId: string, decision: unknown): Promise<Result> {
-  return asAdmin(async ({ member }, deps) => {
+  return asStaff('torneos', async ({ member }, deps) => {
     await admin.decide(deps, member.id, Id.parse(id), FixtureId.parse(fixtureId), DecisionInput.parse(decision));
     return { message: 'Hecho.' };
   });
 }
 export async function adminWithdrawPair(id: string, pairId: string): Promise<Result> {
-  return asAdmin(async ({ member }, deps) => {
+  return asStaff('torneos', async ({ member }, deps) => {
     await pairs.withdraw(deps, member.id, Id.parse(id), Id.parse(pairId));
     return { message: 'Pareja retirada.' };
   });
 }
 export async function cancelCompetition(id: string, reason: string): Promise<Result> {
-  return asAdmin(async ({ member }, deps) => {
+  return asStaff('torneos', async ({ member }, deps) => {
     await admin.cancelAll(deps, member.id, Id.parse(id), Reason.parse(reason));
     return { message: 'Competición cancelada.' };
   });

@@ -16,7 +16,7 @@ let deps: Deps;
 const SAT = '2026-12-26';
 const at = (day: string, clock: string) => { now = instant(day, clock); };
 const member = (id: string, patch: Partial<Member> = {}): Member => ({
-  id, status: 'aprobado', firstName: id.toUpperCase(), lastName: 'Ejemplo', memberNumber: id, gender: 'nd', email: `${id}@example.com`,
+  id, status: 'aprobado', role: 'socio', firstName: id.toUpperCase(), lastName: 'Ejemplo', memberNumber: id, gender: 'nd', email: `${id}@example.com`,
   elo: 1200, rated: 10, played: 10, won: 5, mail: true, photo: null, reason: null, requestedAt: now, decidedAt: now, ...patch,
 });
 const input = (patch: Partial<matches.NewMatch> = {}): matches.NewMatch => ({

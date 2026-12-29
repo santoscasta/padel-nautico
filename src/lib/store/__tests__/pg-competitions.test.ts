@@ -25,7 +25,7 @@ const people = Array.from({ length: 8 }, () => randomUUID());
 let id = '';
 
 const member = (memberId: string, email: string | null) => store.insertMember({
-  id: memberId, status: 'aprobado', firstName: 'Socia', lastName: 'Ejemplo', memberNumber: 'A-1', gender: 'nd', email, elo: 1200,
+  id: memberId, status: 'aprobado', role: 'socio', firstName: 'Socia', lastName: 'Ejemplo', memberNumber: 'A-1', gender: 'nd', email, elo: 1200,
   rated: 9, played: 0, won: 0, mail: true, photo: null, reason: null, requestedAt: now, decidedAt: now,
 });
 const read = async (): Promise<CompetitionState> => {

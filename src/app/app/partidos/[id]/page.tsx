@@ -12,6 +12,7 @@ import { capital, dayLong } from '@/lib/domain/time';
 import { freshDeps, peopleIn } from '@/lib/queries';
 import { canSee } from '@/lib/service/matches';
 import { pushKeys } from '@/lib/service/push';
+import { can } from '@/lib/domain/roles';
 import { requireActive } from '@/lib/session';
 import { detailOf } from './detail';
 import { MatchPanel } from './MatchPanel';
@@ -22,13 +23,15 @@ const one = (v: string | string[] | undefined): string | null => (typeof v === '
 const UUID = /^[0-9a-f-]{36}$/i;
 
 export default async function MatchPage({ params, searchParams }: PageProps<'/app/partidos/[id]'>) {
-  const { member: me, isAdmin } = await requireActive();
+  const { member: me, role } = await requireActive();
+  const isAdmin = can(role, 'partidos');
+  const reviews = can(role, 'resultados');
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const deps = await freshDeps();
   const { store, now: clock } = deps;
   const match = UUID.test(id) ? await store.getMatch(id) : null;
   const code = one(query.c);
-  if (!match || !canSee(match, { id: me.id, isAdmin }, code)) notFound();
+  if (!match || !canSee(match, { id: me.id, seesAll: reviews }, code)) notFound();
 
   const now = clock();
   const inside = isPlayer(match, me.id);
@@ -52,7 +55,7 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
   });
   const wanted = SEATS.find((s) => String(s) === one(query.plaza) && !detail.view.seats[s - 1]) ?? null;
   const publicKey = inside && detail.editable ? (await pushKeys(deps)).publicKey : null;
-  const showScores = inside || isAdmin;
+  const showScores = inside || reviews;
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-5 lg:max-w-none">
@@ -62,7 +65,7 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
       {query.creado && inside && <Banner tone="bien" role="status">{match.repeatOf ? 'Partido creado. Hemos invitado a los demás.' : 'Partido creado. Compártelo para completar los cuatro.'}</Banner>}
       {publicKey && <PushPrompt memberId={me.id} publicKey={publicKey} />}
       <MatchPanel detail={detail} title={capital(dayLong(match.day))} initialSeat={['unirse', 'turno', 'invitado'].includes(detail.step.do) ? wanted : null}>
-        {match.final && <ScoreCard friendly={match.friendly} title="Resultado" proposal={match.final} people={people} viewerId={me.id} full={inside || isAdmin} levels={levels} />}
+        {match.final && <ScoreCard friendly={match.friendly} title="Resultado" proposal={match.final} people={people} viewerId={me.id} full={showScores} levels={levels} />}
         {!match.final && showScores && match.proposal && (
           <ScoreCard friendly={match.friendly} title={match.counter ? 'Primera versión' : 'Resultado apuntado'} proposal={match.proposal} people={people} viewerId={me.id} full />
         )}

@@ -24,7 +24,7 @@ beforeAll(async () => {
   for (const f of readdirSync(DIR).filter((x) => x.endsWith('.sql')).sort()) await lite.exec(readFileSync(path.join(DIR, f), 'utf8'));
   for (const id of [ana, bea, cloe, dani]) {
     await store.insertMember({
-      id, status: 'aprobado', firstName: 'Socia', lastName: 'Ejemplo', memberNumber: 'A-1', gender: 'nd', email: null, elo: 1200,
+      id, status: 'aprobado', role: 'socio', firstName: 'Socia', lastName: 'Ejemplo', memberNumber: 'A-1', gender: 'nd', email: null, elo: 1200,
       rated: 0, played: 0, won: 0, mail: true, photo: null, reason: null, requestedAt: NOW, decidedAt: NOW,
     });
   }
@@ -83,7 +83,11 @@ it('guarda compañeros, silenciados y ausencias, y los borra con la cuenta', asy
   expect(await social.absencesBy(cloe)).toHaveLength(1);
   const later = make([ana], { invites: [bea, cloe].map((memberId) => ({ memberId, by: ana, at: NOW, answer: null, muted: false })), known: [ana, cloe], day: '2026-12-30' });
   await save(later);
+  await store.saveDevice(cloe, { endpoint: 'https://fcm.googleapis.com/cloe', p256dh: 'x', auth: 'x' }, null);
+  await store.updateMember(cloe, ['aprobado'], { role: 'gestor' });
   await store.forget(cloe);
+  expect(await store.getMember(cloe)).toMatchObject({ status: 'borrado', role: 'socio', email: null });
+  expect((await db.query('select 1 from public.club_devices where member_id = $1', [cloe])).rows).toEqual([]);
   expect(await store.getMatch(later.id)).toMatchObject({ invites: [{ memberId: bea }], known: [ana], waiting: [], version: 2 });
   expect([await social.companions(ana), await social.mutes(cloe), await social.absencesBy(cloe)]).toEqual([[], [], []]);
   await store.purge(NOW + 181 * 86_400_000);

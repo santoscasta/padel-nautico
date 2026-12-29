@@ -108,7 +108,7 @@ function socialOf({ match: m, people, me, isAdmin, now, companions, hopeful, rep
     inviter: invite && !inside ? { id: invite.by, name: shortName(people.get(invite.by)), muted: mutes.includes(invite.by) } : null,
     canInvite: free,
     invitable: free ? companions.filter((p) => !taken.includes(p.id) && fitsMatch(m, p)).map(option) : [],
-    repeat: canRepeat(m, me.id) && (!repeated || canSee(repeated, { id: me.id, isAdmin })) ? { href: repeated ? `/app/partidos/${repeated.id}` : `/app/partidos/nuevo?repetir=${m.id}`, done: repeated !== null } : null,
+    repeat: canRepeat(m, me.id) && (!repeated || canSee(repeated, { id: me.id, seesAll: isAdmin })) ? { href: repeated ? `/app/partidos/${repeated.id}` : `/app/partidos/nuevo?repetir=${m.id}`, done: repeated !== null } : null,
     savable: m.status === 'cerrado' ? alive.filter((p) => !saved.includes(p.id)).map(option) : [],
     absences: m.players.length === 4 && canReportAbsence(m, me.id, now)
       ? { options: others.map((p) => ({ value: p.id, label: shortName(p) })), reported: reported.filter((a) => a.matchId === m.id).map((a) => a.memberId) }

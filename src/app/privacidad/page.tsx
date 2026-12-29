@@ -30,7 +30,7 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-2 pl-5">
           <li>Los socios aprobados ven tu nombre y la inicial de tu apellido, tu foto, tu nivel y cuántos partidos has jugado.</li>
           <li>Quienes juegan contigo ven además tus apellidos en ese partido.</li>
-          <li>Los administradores ven tu número de socio y tu correo para comprobar tu alta.</li>
+          <li>Los administradores y gestores ven tu número de socio y tu correo para comprobar tu alta.</li>
           <li>Tu disponibilidad y tus compañeros solo los ves tú. A quien guardas no se lo decimos.</li>
           <li>Las ausencias solo las ven los administradores. No cambian tu nivel ni suspenden tu cuenta de forma automática. Puedes pedir las tuyas, o que se corrijan, en el contacto de esta página.</li>
           <li>Los socios ven las parejas y los resultados de los torneos y la liga.</li>

@@ -6,7 +6,7 @@ import { matchView, spokenPairs } from '../match-view';
 import { isMyTurn, nextStepFor, shareText } from '../next-step';
 
 const person = (id: string, rated = 12): Member => ({
-  id, status: 'aprobado', firstName: 'Marta', lastName: 'Robles', memberNumber: '1', gender: 'mujer', email: 'x@example.com',
+  id, status: 'aprobado', role: 'socio', firstName: 'Marta', lastName: 'Robles', memberNumber: '1', gender: 'mujer', email: 'x@example.com',
   elo: 1300, rated, played: 12, won: 3, mail: true, photo: null, reason: null, requestedAt: 0, decidedAt: 0,
 });
 const people = new Map([['a', person('a')], ['b', person('b', 2)], ['c', { ...person('c'), status: 'borrado' as const, firstName: null, elo: null }]]);

@@ -10,6 +10,7 @@ import { kindText, rangeText } from '@/lib/domain/match';
 import { capital } from '@/lib/domain/time';
 import { cn } from '@/lib/utils/cn';
 import { freshDeps } from '@/lib/queries';
+import { can } from '@/lib/domain/roles';
 import { requireActive } from '@/lib/session';
 import { Playing } from './Playing';
 import { Registration } from './Registration';
@@ -32,12 +33,12 @@ function Facts({ competition: c }: { competition: Competition }) {
 
 export default async function CompetitionPage({ params }: PageProps<'/app/competiciones/[id]'>) {
   const { id } = await params;
-  const { member: me, isAdmin } = await requireActive(`/app/competiciones/${encodeURIComponent(id)}`);
+  const { member: me, role } = await requireActive(`/app/competiciones/${encodeURIComponent(id)}`);
   const deps = await freshDeps();
   const state = isId(id) ? await deps.store.competitions.get(id) : null;
   if (!state) notFound();
   const { competition: c } = state;
-  const sources = await sourcesFor(deps, state, { id: me.id, isAdmin });
+  const sources = await sourcesFor(deps, state, { id: me.id, isAdmin: can(role, 'torneos') });
   const wide = c.status !== 'inscripcion' && c.format === 'torneo';
   return (
     <div className={cn('mx-auto flex flex-col gap-6', wide ? 'max-w-[1136px]' : 'max-w-[720px]')}>

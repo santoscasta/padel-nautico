@@ -16,7 +16,7 @@ export const MAX_INVITES_PER_DAY = 20;
 export async function waitForSeat(deps: Deps, actor: string, id: string, code: string | null): Promise<Match> {
   const me = await playable(deps, actor);
   return command(deps, id, actor, async (m, ctx) => {
-    if (!canSee(m, { id: actor, isAdmin: false }, code)) throw new NotFoundError(TEXT_NO_MATCH);
+    if (!canSee(m, { id: actor, seesAll: false }, code)) throw new NotFoundError(TEXT_NO_MATCH);
     const block = waitBlock(m, { id: actor, elo: me.elo, level: levelOf(me.elo), gender: me.gender }, {
       now: ctx.now, busyThatDay: await busyOn(deps, actor, m.day, m.id), hasLink: code === m.code,
     });

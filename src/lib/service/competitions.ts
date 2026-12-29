@@ -14,7 +14,7 @@ import { endFixtureMatch, REASON_DROPPED } from '@/lib/domain/fixture-match';
 import type { Match, NoticeDraft } from '@/lib/domain/match';
 import { RuleError } from '@/lib/domain/rule';
 import { MINUTE } from '@/lib/domain/time';
-import { activeAdmins, NotFoundError, shortName, type Deps } from './deps';
+import { NotFoundError, shortName, staffFor, type Deps } from './deps';
 import { command, settle } from './matches';
 
 const MAX_TRIES = 5;
@@ -38,7 +38,7 @@ export type Options = Readonly<{
 const logged = (e: unknown): void => console.error('[competiciones]', e instanceof Error ? e.message : 'desconocido');
 
 export async function contextOf(deps: Deps): Promise<Ctx> {
-  return { now: deps.now(), admins: (await activeAdmins(deps)).map((a) => a.id) };
+  return { now: deps.now(), admins: (await staffFor(deps, 'torneos')).map((a) => a.id) };
 }
 
 /** A quien juega el cruce no le toca decidirlo; si no hay nadie más, se le avisa igual. */

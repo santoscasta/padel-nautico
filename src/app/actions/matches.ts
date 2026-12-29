@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Teams } from '@/lib/domain/match';
 import * as matches from '@/lib/service/matches';
 import { parseReason } from '@/lib/service/members';
-import { asAdmin, asMember, type Result } from './run';
+import { asMember, asStaff, type Result } from './run';
 
 const Id = z.uuid();
 const SeatNumber = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
@@ -120,21 +120,21 @@ export async function answerResult(id: string, answer: string): Promise<Result> 
 }
 
 export async function adminCancel(id: string, reason: string): Promise<Result> {
-  return asAdmin(async ({ member }, deps) => {
+  return asStaff('partidos', async ({ member }, deps) => {
     await matches.adminCancel(deps, member.id, Id.parse(id), parseReason(reason));
     return { message: 'Partido cancelado.' };
   });
 }
 
 export async function adminRemove(id: string, target: string, reason: string): Promise<Result> {
-  return asAdmin(async ({ member }, deps) => {
+  return asStaff('partidos', async ({ member }, deps) => {
     await matches.adminRemove(deps, member.id, Id.parse(id), Id.parse(target), parseReason(reason));
     return { message: 'Jugador quitado.' };
   });
 }
 
 export async function adminDecide(id: string, verdict: string): Promise<Result> {
-  return asAdmin(async ({ member }, deps) => {
+  return asStaff('resultados', async ({ member }, deps) => {
     await matches.adminDecide(deps, member.id, Id.parse(id), z.enum(['primera', 'segunda', 'anular']).parse(verdict));
     return { message: 'Resultado decidido.' };
   });
