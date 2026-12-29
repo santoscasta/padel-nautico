@@ -2,11 +2,19 @@ import type { NextConfig } from 'next';
 
 const toApp = (source: string, destination = '/app') => ({ source, destination, permanent: false });
 
+const HOME = 'https://padelnautico.es';
+/** Direcciones de antes. La entrada con Google vuelve siempre a HOME, así que desde ellas fallaría. */
+const OLD_HOSTS = ['palacns.up.railway.app', 'www.padelnautico.es'];
+const toHome = (host: string) => ({
+  source: '/:path*', has: [{ type: 'host' as const, value: host }], destination: `${HOME}/:path*`, permanent: false,
+});
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: { serverActions: { bodySizeLimit: '6mb' } },
   async redirects() {
     return [
+      ...OLD_HOSTS.map(toHome),
       toApp('/app/me', '/app/perfil'),
       toApp('/app/me/edit', '/app/perfil/editar'),
       toApp('/app/notifications', '/app/avisos'),
