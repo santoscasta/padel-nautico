@@ -1,0 +1,191 @@
+import type { Absence } from '@/lib/domain/absences';
+import type { Availability, SlotKey } from '@/lib/domain/availability';
+import type { CompetitionState, CompetitionStatus } from '@/lib/domain/competition/types';
+import type { Device } from '@/lib/domain/device';
+import type { Gender, Match, NoticeDraft } from '@/lib/domain/match';
+import type { LevelChange } from '@/lib/domain/rating';
+import type { MemberRole } from '@/lib/domain/roles';
+import type { Clock, Day } from '@/lib/domain/time';
+
+export type MemberStatus = 'pendiente' | 'aprobado' | 'rechazado' | 'suspendido' | 'borrado';
+
+export type Member = Readonly<{
+  id: string;
+  status: MemberStatus;
+  /** Cargo nombrado desde la app. Para saber qué puede hacer alguien, usa `roleOf`. */
+  role: MemberRole;
+  firstName: string | null;
+  lastName: string | null;
+  memberNumber: string | null;
+  gender: Gender;
+  email: string | null;
+  elo: number | null;
+  /** Partidos cerrados con ganador: los que cuentan para la fiabilidad. */
+  rated: number;
+  played: number;
+  won: number;
+  mail: boolean;
+  photo: string | null;
+  reason: string | null;
+  requestedAt: number;
+  decidedAt: number | null;
+}>;
+
+export type MemberPatch = Partial<Omit<Member, 'id' | 'elo' | 'rated' | 'played' | 'won'>>;
+
+export type Notice = Readonly<{
+  id: string;
+  kind: string;
+  text: string;
+  href: string;
+  readAt: number | null;
+  createdAt: number;
+}>;
+
+export type MatchLevel = LevelChange & Readonly<{ matchId: string; createdAt: number }>;
+export type LevelEntry = MatchLevel | (Omit<LevelChange, 'outcome'> & Readonly<{ outcome: 'ajuste'; matchId: null; createdAt: number }>);
+export type LevelAdjustment = Readonly<{ memberId: string; adminId: string; before: number; after: number }>;
+export type CommitResult = 'ok' | 'conflicto' | 'dia_ocupado' | 'pista_ocupada' | 'ya_repetido';
+export type Commit = Readonly<{
+  match: Match;
+  /** Versión que se leyó, o null si el partido es nuevo. */
+  expected: number | null;
+  notices: ReadonlyArray<NoticeDraft>;
+  levels: ReadonlyArray<LevelChange>;
+}>;
+/** «pendiente» lo devuelve a la cola para otro intento. */
+export type MailState = 'enviado' | 'fallido' | 'pendiente';
+export type OutgoingMail = Readonly<{ id: string; email: string; body: string; href: string }>;
+export type OutgoingPush = Readonly<{ id: string; body: string; tag: string; devices: ReadonlyArray<Device> }>;
+/** Tras un fallo pasajero, cuánto se espera para volver a intentar un aviso. */
+export const PUSH_RETRY_MS = 10 * 60_000;
+
+export type VapidKeys = Readonly<{ publicKey: string; privateKey: string }>;
+
+/** Avisos en el móvil. */
+export interface PushStore {
+  /** Guarda el dispositivo mientras dure esa sesión y olvida los más antiguos si la persona tiene demasiados. */
+  saveDevice(memberId: string, device: Device, sessionHash: Uint8Array | null): Promise<void>;
+  hasDevice(memberId: string, endpoint: string): Promise<boolean>;
+  /** Con `memberId`, solo si es suyo. */
+  removeDevice(endpoint: string, memberId?: string): Promise<void>;
+  claimPush(now: number, limit: number): Promise<ReadonlyArray<OutgoingPush>>;
+  pushDone(id: string, state: MailState): Promise<void>;
+  getVapid(): Promise<VapidKeys | null>;
+  /** Guarda las claves si aún no hay y devuelve las que valen. */
+  initVapid(keys: VapidKeys): Promise<VapidKeys>;
+}
+
+/** Quien quiere que le avisen a esa hora, y cuántas propuestas le han sonado desde un momento dado. */
+export type Seeker = Readonly<{ member: Member; heard: number }>;
+
+/** Lo que una persona guarda sobre otras, y lo que busca. Nada de esto lo ve la otra persona. */
+export interface SocialStore {
+  getAvailability(memberId: string): Promise<Availability>;
+  setAvailability(memberId: string, value: Availability): Promise<void>;
+  /** Socios aprobados y con nivel que buscan en esa franja y no juegan ese día. */
+  seekers(slot: SlotKey, day: Day, since: number): Promise<ReadonlyArray<Seeker>>;
+
+  companions(memberId: string): Promise<ReadonlyArray<string>>;
+  addCompanions(memberId: string, ids: ReadonlyArray<string>): Promise<void>;
+  removeCompanion(memberId: string, id: string): Promise<void>;
+  /** De esas personas, con cuáles ha coincidido en un partido ya empezado. */
+  playedWith(memberId: string, ids: ReadonlyArray<string>): Promise<ReadonlyArray<string>>;
+
+  mutes(memberId: string): Promise<ReadonlyArray<string>>;
+  /** De esas personas, cuáles no quieren invitaciones de `memberId`. */
+  mutedBy(memberId: string, ids: ReadonlyArray<string>): Promise<ReadonlyArray<string>>;
+  setMute(memberId: string, id: string, on: boolean): Promise<void>;
+  invitesSince(memberId: string, since: number): Promise<number>;
+
+  /** Partidos por jugar en los que espera plaza o tiene una invitación que puede ver. */
+  hopefulFor(memberId: string): Promise<ReadonlyArray<Match>>;
+  /** La repetición viva de un partido. */
+  repeatOf(matchId: string): Promise<Match | null>;
+
+  /** Sustituye lo que esa persona había marcado en el partido. */
+  reportAbsences(matchId: string, by: string, ids: ReadonlyArray<string>, matchStart: number): Promise<void>;
+  absencesBy(memberId: string): Promise<ReadonlyArray<Absence>>;
+  /** Solo para administradores. Sin `memberId`, las de todos. */
+  absencesOf(since: number, memberId?: string): Promise<ReadonlyArray<Absence>>;
+  dismissAbsence(matchId: string, memberId: string): Promise<void>;
+}
+
+export type CompetitionChange = Readonly<{
+  state: CompetitionState;
+  /** Versión que se leyó, o null si es nueva. */
+  expected: number | null;
+  notices: ReadonlyArray<NoticeDraft>;
+}>;
+
+/** Torneos y liga. Los partidos de sus cruces son partidos normales y se guardan aparte. */
+export interface CompetitionStore {
+  get(id: string): Promise<CompetitionState | null>;
+  /** De la más reciente a la más antigua. */
+  list(statuses: ReadonlyArray<CompetitionStatus>, limit: number): Promise<ReadonlyArray<CompetitionState>>;
+  /** Competiciones con algún plazo vencido. */
+  listDue(now: number, limit: number): Promise<ReadonlyArray<string>>;
+  /** Partidos que no cuadran con su cruce. Los que nadie espera, solo si se crearon antes de `before`. */
+  drifted(before: number): Promise<ReadonlyArray<Match>>;
+  matches(ids: ReadonlyArray<string>): Promise<ReadonlyArray<Match>>;
+  /** Guarda la competición con sus avisos. Falso si otro cambio se adelantó. */
+  save(change: CompetitionChange): Promise<boolean>;
+}
+
+export interface Store extends PushStore {
+  readonly social: SocialStore;
+  readonly competitions: CompetitionStore;
+  getMember(id: string): Promise<Member | null>;
+  getMembers(ids: ReadonlyArray<string>): Promise<ReadonlyArray<Member>>;
+  membersByEmail(emails: ReadonlyArray<string>): Promise<ReadonlyArray<Member>>;
+  membersByStatus(status: MemberStatus): Promise<ReadonlyArray<Member>>;
+  /** Socios aprobados con un cargo nombrado desde la app. */
+  membersWithRole(): Promise<ReadonlyArray<Member>>;
+  searchMembers(text: string): Promise<ReadonlyArray<Member>>;
+  numbersInUse(numbers: ReadonlyArray<string>): Promise<Readonly<Record<string, number>>>;
+  insertMember(member: Member): Promise<boolean>;
+  /** Cambia un socio solo si sigue en uno de los estados indicados y, si se pide, con ese cargo. */
+  updateMember(id: string, from: ReadonlyArray<MemberStatus>, patch: MemberPatch, role?: MemberRole): Promise<boolean>;
+  /** Guarda el nivel inicial solo si aún no tiene partidos que cuenten ni se lo ha ajustado un administrador. */
+  setInitialElo(id: string, elo: number): Promise<boolean>;
+  /** Cambia el nivel de un socio aprobado y lo anota. Falso si ya no era `before`. */
+  adjustElo(change: LevelAdjustment): Promise<boolean>;
+  /** Borra sus datos y su acceso. */
+  forget(id: string): Promise<void>;
+
+  getMatch(id: string): Promise<Match | null>;
+  getMatchByCode(code: string): Promise<Match | null>;
+  /** Partidos programados de esos días que esa persona puede ver en la lista. */
+  listScheduled(from: Day, to: Day, viewerId: string): Promise<ReadonlyArray<Match>>;
+  listForMember(memberId: string): Promise<ReadonlyArray<Match>>;
+  listInReview(): Promise<ReadonlyArray<Match>>;
+  listDue(now: number, limit: number): Promise<ReadonlyArray<Match>>;
+  courtsTaken(day: Day): Promise<Readonly<Record<Clock, ReadonlyArray<number>>>>;
+  commit(change: Commit): Promise<CommitResult>;
+
+  /** Los últimos cambios de su nivel, también los ajustes. */
+  levelsOf(memberId: string, limit: number): Promise<ReadonlyArray<LevelEntry>>;
+  levelsIn(matchIds: ReadonlyArray<string>): Promise<ReadonlyArray<MatchLevel>>;
+
+  listNotices(memberId: string, limit: number): Promise<ReadonlyArray<Notice>>;
+  countUnread(memberId: string): Promise<number>;
+  markRead(memberId: string, id: string | 'todos'): Promise<void>;
+  /** `force`, para los avisos de cuenta: van por correo aunque el socio lo tenga apagado o reciba avisos en el móvil. */
+  addNotice(draft: NoticeDraft, force: boolean): Promise<void>;
+  claimMail(limit: number): Promise<ReadonlyArray<OutgoingMail>>;
+  mailDone(id: string, state: MailState): Promise<void>;
+
+  getHours(): Promise<ReadonlyArray<Clock>>;
+  setHours(hours: ReadonlyArray<Clock>): Promise<void>;
+
+  savePhoto(memberId: string, webp: Uint8Array): Promise<string>;
+  readPhoto(memberId: string): Promise<Uint8Array | null>;
+  deletePhoto(memberId: string): Promise<void>;
+
+  /** Borra lo caducado y devuelve las cuentas que hay que eliminar. */
+  purge(now: number): Promise<ReadonlyArray<string>>;
+}
+
+export const DEFAULT_HOURS: ReadonlyArray<Clock> = [
+  '09:00', '10:30', '12:00', '13:30', '15:00', '16:30', '18:00', '19:30', '21:00',
+];

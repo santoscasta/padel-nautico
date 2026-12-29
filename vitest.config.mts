@@ -9,7 +9,13 @@ export default defineConfig({
   },
   test: {
     coverage: {
-      include: ["src/lib/domain/**/*.ts"],
+      include: [
+        "src/lib/{domain,service,view}/**/*.ts",
+        "src/lib/store/{rows,memory-store,pg-store,memory-social,pg-social}.ts",
+        "src/lib/auth/*.ts",
+        "src/lib/{env,safe-path}.ts",
+      ],
+      exclude: ["**/__tests__/**"],
       provider: "v8",
       reporter: ["text", "html", "json-summary"],
       reportsDirectory: "./coverage",

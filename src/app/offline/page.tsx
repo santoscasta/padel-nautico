@@ -1,12 +1,15 @@
-export const dynamic = 'force-static';
+import type { Metadata } from 'next';
+import { Plain } from '@/components/shell/Plain';
+
+export const metadata: Metadata = { title: 'Sin conexión' };
 
 export default function OfflinePage() {
   return (
-    <main className="mx-auto max-w-md px-6 py-16 text-center text-zinc-800">
-      <h1 className="text-3xl font-semibold">Sin conexión</h1>
-      <p className="mt-3 text-sm text-zinc-600">
-        No hay internet ahora mismo. Cuando vuelvas a estar online, recarga la página para seguir donde lo dejaste.
-      </p>
-    </main>
+    <Plain>
+      <h1 className="text-pagina">Estás sin conexión</h1>
+      <p>Cuando vuelvas a tener red, abre Pádel Náutico otra vez para ver tus partidos al día.</p>
+      {/* Navegación completa a propósito: sin red no hay enlaces del lado del navegador. */}
+      <a href="/app" className="boton boton-principal self-start">Reintentar</a>
+    </Plain>
   );
 }

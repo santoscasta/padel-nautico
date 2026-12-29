@@ -1,252 +1,135 @@
 import Link from 'next/link';
-import { Plus, ArrowRight, Trophy, Target, Flame } from 'lucide-react';
-import { Card, CardEyebrow } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Avatar } from '@/components/ui/Avatar';
-import { Badge } from '@/components/ui/Badge';
-import { Stat } from '@/components/ui/Stat';
-import { requireSession } from '@/lib/auth/session';
-import { getRepo } from '@/lib/repositories/provider';
+import { joinBlock } from '@/lib/domain/access';
+import { ChevronRight } from 'lucide-react';
+import { DayNav } from '@/components/match/DayNav';
+import { MatchCard } from '@/components/match/MatchCard';
+import { Calado } from '@/components/profile/Calado';
+import { Banner, Empty } from '@/components/ui/Notice';
+import { availabilityText } from '@/lib/domain/availability';
+import { inRange, isProvisional, levelBand, levelOf } from '@/lib/domain/level';
+import { seatsFor } from '@/lib/domain/waitlist';
+import { isPlayer, kindFits, statusTag, type Match } from '@/lib/domain/match';
+import {
+  addDays, bookingOpensAt, capital, dayLong, dayOf, dayShort, MAX_DAYS_AHEAD, weekdayOf, type Day,
+} from '@/lib/domain/time';
+import { CompetitionsRow } from '@/components/competition/Placed';
+import { freshDeps, peopleIn } from '@/lib/queries';
+import { requireActive } from '@/lib/session';
+import type { Member } from '@/lib/store/types';
+import { matchView } from '@/lib/view/match-view';
 
-const STATUS_LABEL: Record<string, string> = {
-  draft: 'Borrador',
-  open: 'Abierto',
-  groups: 'Grupos',
-  knockout: 'Play-off',
-  complete: 'Cerrado',
-};
+const urlFor = (day: Day, all: boolean): string => `/app?dia=${day}${all ? '&todos=1' : ''}`;
 
-const STATUS_TONE = {
-  draft: 'neutral',
-  open: 'accent',
-  groups: 'info',
-  knockout: 'spark',
-  complete: 'neutral',
-} as const;
+function suits(m: Match, me: Member): boolean {
+  if (isPlayer(m, me.id)) return true;
+  return seatsFor(m, me.id, me.gender) > 0 && kindFits(m.kind, me.gender) && (me.elo === null || inRange(me.elo, m.range));
+}
 
-export default async function AppHomePage() {
-  const session = await requireSession();
-  const repo = await getRepo();
-  const [tournaments, snapshots] = await Promise.all([
-    repo.listTournaments(),
-    repo.listRatingSnapshotsForSubject('player', session.player.id),
-  ]);
+const byNeed = (a: Match, b: Match): number => a.time.localeCompare(b.time) || b.players.length - a.players.length;
 
-  const active = tournaments.filter(
-    (t) => t.status === 'open' || t.status === 'groups' || t.status === 'knockout',
-  );
-  const closed = tournaments.filter((t) => t.status === 'complete');
-
-  const lastDelta =
-    snapshots.length === 0 ? 0 : snapshots[snapshots.length - 1].delta;
-  const matchesPlayed = session.player.matchesPlayed;
-  const rating = Math.round(session.player.rating);
-
+function NextMatch({ match, today }: { match: Match; today: Day }) {
+  const day = match.day === today ? 'Hoy' : capital(dayShort(match.day));
   return (
-    <div className="space-y-8">
-      <AthleteHero
-        name={session.displayName}
-        avatarUrl={session.player.avatarUrl}
-        rating={rating}
-        matchesPlayed={matchesPlayed}
-        delta={Math.round(lastDelta)}
-      />
-
-      <section aria-labelledby="actions-heading" className="grid grid-cols-2 gap-3">
-        <h2 id="actions-heading" className="sr-only">Acciones rápidas</h2>
-        <ActionTile
-          href="/app/tournaments/new"
-          label="Crear torneo"
-          sublabel="30 segundos"
-          Icon={Plus}
-          tone="accent"
-        />
-        <ActionTile
-          href="/app/leaderboard"
-          label="Ver ranking"
-          sublabel="Tu posición"
-          Icon={Trophy}
-          tone="muted"
-        />
-      </section>
-
-      <section aria-labelledby="active-heading" className="space-y-3">
-        <header className="flex items-baseline justify-between">
-          <h2
-            id="active-heading"
-            className="font-[family-name:var(--font-display)] text-xl font-bold uppercase tracking-tight"
-          >
-            En juego
-          </h2>
-          <Link
-            href="/app/tournaments"
-            className="cursor-pointer text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-ink-soft)] transition-colors hover:text-[color:var(--color-accent)]"
-          >
-            Ver todos →
-          </Link>
-        </header>
-
-        {active.length === 0 ? (
-          <Card variant="flat" className="border border-dashed border-[color:var(--color-line)]">
-            <div className="flex flex-col items-start gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-[color:var(--color-surface-2)] text-[color:var(--color-ink-mute)]">
-                <Target className="h-5 w-5" aria-hidden />
-              </span>
-              <div>
-                <p className="font-semibold">Sin torneos en marcha</p>
-                <p className="text-sm text-[color:var(--color-ink-soft)]">
-                  Crea uno y empieza a jugar este finde.
-                </p>
-              </div>
-              <Button asChild size="sm">
-                <Link href="/app/tournaments/new">Nuevo torneo</Link>
-              </Button>
-            </div>
-          </Card>
-        ) : (
-          <ul className="space-y-3">
-            {active.map((t) => (
-              <li key={t.id}>
-                <Link
-                  href={`/app/tournaments/${t.id}`}
-                  className="group block rounded-[var(--radius-lg)] outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--color-bg)]"
-                >
-                  <Card className="cursor-pointer transition-colors duration-[var(--duration-fast)] group-hover:border-[color:var(--color-accent)]/40">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="font-[family-name:var(--font-display)] text-lg font-bold uppercase tracking-tight">
-                          {t.name}
-                        </p>
-                        <p className="mt-1 text-xs text-[color:var(--color-ink-soft)]">
-                          {t.size} parejas · {t.groupCount === 1 ? 'grupo único' : `${t.groupCount} grupos`} · top {t.playoffCutoff}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Badge tone={STATUS_TONE[t.status as keyof typeof STATUS_TONE]}>
-                          {STATUS_LABEL[t.status] ?? t.status}
-                        </Badge>
-                        <ArrowRight
-                          className="h-4 w-4 text-[color:var(--color-ink-mute)] transition-transform duration-[var(--duration-fast)] group-hover:translate-x-0.5 group-hover:text-[color:var(--color-accent)]"
-                          aria-hidden
-                        />
-                      </div>
-                    </div>
-                  </Card>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {closed.length > 0 ? (
-        <section aria-labelledby="closed-heading" className="space-y-3">
-          <h2
-            id="closed-heading"
-            className="font-[family-name:var(--font-display)] text-xl font-bold uppercase tracking-tight"
-          >
-            Cerrados
-          </h2>
-          <ul className="space-y-2">
-            {closed.slice(0, 3).map((t) => (
-              <li key={t.id}>
-                <Link
-                  href={`/app/tournaments/${t.id}`}
-                  className="flex cursor-pointer items-center justify-between rounded-[var(--radius-md)] border border-[color:var(--color-line)] bg-[color:var(--color-surface)] px-4 py-3 text-sm transition-colors duration-[var(--duration-fast)] hover:border-[color:var(--color-accent)]/40"
-                >
-                  <span className="font-medium">{t.name}</span>
-                  <Badge tone="neutral">Cerrado</Badge>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-    </div>
+    <Link href={`/app/partidos/${match.id}`} className="flex min-h-14 items-center gap-3 rounded-campo bg-tinta px-4 py-3 text-blanco hover:bg-rio">
+      <span className="min-w-0 flex-1">
+        <span className="block text-etiqueta">Tu próximo partido</span>
+        <span className="block font-semibold"><span className="cifras">{day}, {match.time}</span> · <span className="whitespace-nowrap">{statusTag(match).text}</span></span>
+      </span>
+      <ChevronRight aria-hidden="true" className="flex-none" />
+    </Link>
   );
 }
 
-/* ------------------------------------------------------------------ hero */
-
-function AthleteHero({
-  name,
-  avatarUrl,
-  rating,
-  matchesPlayed,
-  delta,
-}: {
-  name: string;
-  avatarUrl: string | null;
-  rating: number;
-  matchesPlayed: number;
-  delta: number;
-}) {
-  const deltaTone: 'ok' | 'danger' | 'default' =
-    delta > 0 ? 'ok' : delta < 0 ? 'danger' : 'default';
-  const deltaPrefix = delta > 0 ? '+' : '';
+function LevelPanel({ me }: { me: Member & { elo: number } }) {
   return (
-    <Card variant="spotlight" className="overflow-hidden">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <Avatar src={avatarUrl} name={name} size="xl" />
-          <div className="min-w-0">
-            <CardEyebrow>Buenas</CardEyebrow>
-            <h1 className="mt-1 truncate font-[family-name:var(--font-display)] text-[length:var(--text-display)] font-bold uppercase tracking-tight">
-              {name}
-            </h1>
-          </div>
-        </div>
-        <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[color:var(--color-spark)]/15 text-[color:var(--color-spark)] sm:inline-flex">
-          <Flame className="h-5 w-5" aria-hidden />
-        </span>
+    <section className="tarjeta flex flex-col gap-4 p-5" aria-labelledby="tu-nivel">
+      <h2 id="tu-nivel" className="text-seccion">Tu nivel: {levelBand(me.elo).name}</h2>
+      <Calado elo={me.elo} rated={me.rated} />
+      <p className="text-menor text-tinta-suave">{isProvisional(me.rated) ? 'Provisional' : 'Estable'}</p>
+      <Link href="/app/perfil" className="enlace inline-flex min-h-12 items-center self-start">Ver mi perfil</Link>
+    </section>
+  );
+}
+
+export default async function MatchesPage({ searchParams }: PageProps<'/app'>) {
+  const { member: me } = await requireActive();
+  const { dia, todos } = await searchParams;
+  const deps = await freshDeps();
+  const { store, now: clock } = deps;
+  const now = clock();
+  const today = dayOf(now);
+  const days = Array.from({ length: MAX_DAYS_AHEAD + 1 }, (_, i) => addDays(today, i));
+  const day = days.find((d) => d === dia) ?? today;
+  const all = todos === '1';
+
+  const matches = await store.listScheduled(today, days[MAX_DAYS_AHEAD], me.id);
+  const [people, availability] = await Promise.all([peopleIn(store, matches), store.social.getAvailability(me.id)]);
+  const visible = matches.filter((m) => all || suits(m, me));
+  const list = visible.filter((m) => m.day === day).toSorted(byNeed);
+  const hidden = matches.filter((m) => m.day === day).length - list.length;
+  const mine = matches.find((m) => isPlayer(m, me.id));
+  const busy = matches.some((m) => m.day === day && isPlayer(m, me.id));
+  const canJoin = (m: Match) => !isPlayer(m, me.id) && joinBlock(
+    m, { id: me.id, elo: me.elo, level: me.elo === null ? null : levelOf(me.elo), gender: me.gender },
+    { now, busyThatDay: busy, hasLink: false },
+  ) === null;
+  const createHref = `/app/partidos/nuevo?dia=${day}`;
+
+  return (
+    <div className="grid gap-6 lg:grid-rows-[auto_1fr] lg:grid-cols-[208px_minmax(0,640px)_minmax(0,304px)] lg:gap-8">
+      <div className="flex flex-col gap-4 lg:col-start-2 lg:row-start-1">
+        {me.elo === null && (
+          <Banner tone="aviso">
+            <p className="font-semibold">Te falta el nivel para poder jugar.</p>
+            <Link href="/nivel" className="enlace inline-flex min-h-12 items-center">Contestar cinco preguntas</Link>
+          </Banner>
+        )}
+        {mine && <div className="lg:hidden"><NextMatch match={mine} today={today} /></div>}
+        <h1 className="text-pagina">Partidos</h1>
+        <CompetitionsRow deps={deps} />
       </div>
 
-      <dl className="mt-7 grid grid-cols-3 gap-4">
-        <Stat value={rating} label="Rating" tone="accent" />
-        <Stat value={matchesPlayed} label="Partidos" />
-        <Stat
-          value={`${deltaPrefix}${delta}`}
-          label="Último Δ"
-          tone={deltaTone}
-        />
-      </dl>
-    </Card>
-  );
-}
+      <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+        <DayNav days={days.map((d) => ({ day: d, count: visible.filter((m) => m.day === d).length, href: urlFor(d, all) }))} selected={day} />
+      </div>
 
-/* ------------------------------------------------------------------ tile */
+      <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-2">
+        <h2 className="sr-only lg:not-sr-only lg:text-seccion">{capital(dayLong(day))}</h2>
+        <p className="text-menor text-tinta-suave">
+          {now >= bookingOpensAt(day)
+            ? 'Las pistas de este día ya se pueden reservar en el Área de Socios.'
+            : `La reserva del ${weekdayOf(day)} se abre el ${weekdayOf(addDays(day, -1))} a las 00:00.`}
+        </p>
+        <Link
+          href={urlFor(day, !all)} scroll={false} role="switch" aria-checked={!all}
+          className="flex min-h-12 items-center gap-3 self-start font-semibold"
+        >
+          <span className="interruptor" aria-hidden="true" />Solo los que puedo jugar
+        </Link>
+        <Link href="/app/avisame" className="flex min-h-12 items-center justify-between gap-3 rounded-campo bg-blanco px-4 py-2 font-semibold hover:bg-cielo-suave">
+          <span className="min-w-0">{availabilityText(availability)}</span><ChevronRight aria-hidden="true" className="flex-none" />
+        </Link>
+        {busy && <Banner>Ya juegas este día, así que no puedes unirte a otro.</Banner>}
+        {list.map((m) => <MatchCard key={m.id} match={matchView(m, people, me.id)} canJoin={canJoin(m)} gender={me.gender} />)}
+        {list.length === 0 && hidden === 0 && (
+          <Empty actions={<Link href={createHref} className="boton boton-principal">Crear partido</Link>}>
+            Nadie ha creado partido para {day === today ? 'hoy' : `el ${weekdayOf(day)}`}. Crea el primero y compártelo.
+          </Empty>
+        )}
+        {hidden > 0 && (
+          <Empty actions={<>
+            <Link href={urlFor(day, true)} scroll={false} className="boton boton-secundario">Ver todos</Link>
+            {list.length === 0 && <Link href={createHref} className="boton boton-principal">Crear partido</Link>}
+          </>}>
+            {hidden === 1 ? 'Hay 1 partido más, completo o que no encaja contigo.' : `Hay ${hidden} partidos más, completos o que no encajan contigo.`}
+          </Empty>
+        )}
+      </div>
 
-type ActionTileProps = {
-  href: string;
-  label: string;
-  sublabel: string;
-  Icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
-  tone: 'accent' | 'muted';
-};
-
-function ActionTile({ href, label, sublabel, Icon, tone }: ActionTileProps) {
-  const styles =
-    tone === 'accent'
-      ? 'border-[color:var(--color-accent)]/40 bg-[color:var(--color-accent)]/10 hover:bg-[color:var(--color-accent)]/15'
-      : 'border-[color:var(--color-line)] bg-[color:var(--color-surface)] hover:border-[color:var(--color-accent)]/40';
-  const iconStyles =
-    tone === 'accent'
-      ? 'bg-[color:var(--color-accent)] text-[color:var(--color-accent-ink)]'
-      : 'bg-[color:var(--color-surface-2)] text-[color:var(--color-ink)]';
-  return (
-    <Link
-      href={href}
-      className={`flex cursor-pointer flex-col gap-3 rounded-[var(--radius-lg)] border p-4 transition-colors duration-[var(--duration-fast)] ${styles}`}
-    >
-      <span className={`grid h-10 w-10 place-items-center rounded-full ${iconStyles}`}>
-        <Icon className="h-5 w-5" aria-hidden />
-      </span>
-      <span>
-        <span className="block font-[family-name:var(--font-display)] text-base font-bold uppercase tracking-tight">
-          {label}
-        </span>
-        <span className="block text-xs text-[color:var(--color-ink-soft)]">{sublabel}</span>
-      </span>
-    </Link>
+      <aside className="hidden flex-col gap-4 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:flex" aria-label="Lo tuyo">
+        {mine && <NextMatch match={mine} today={today} />}
+        {me.elo !== null && <LevelPanel me={{ ...me, elo: me.elo }} />}
+      </aside>
+    </div>
   );
 }

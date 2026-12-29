@@ -1,0 +1,56 @@
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import { Plain } from '@/components/shell/Plain';
+import { Back } from '@/components/ui/Back';
+import { Banner } from '@/components/ui/Notice';
+
+export const metadata: Metadata = { title: 'Privacidad' };
+
+const Part = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section className="flex flex-col gap-2"><h2 className="text-seccion">{title}</h2>{children}</section>
+);
+
+export default function PrivacyPage() {
+  const contact = process.env.PRIVACY_CONTACT;
+  return (
+    <Plain>
+      <Back href="/" />
+      <h1 className="text-pagina">Privacidad</h1>
+      <p>Pádel Náutico es una iniciativa de socios para organizar partidos de pádel. Esto es lo que guarda y quién lo ve.</p>
+      {!contact && <Banner tone="aviso">Texto provisional. Falta indicar quién es el responsable de los datos antes de abrir la app a los socios.</Banner>}
+      <Part title="Qué guardamos">
+        <p>Tu nombre y apellidos, tu número de socio, el correo con el que entras, tu nivel, si juegas como mujer o como hombre, tus partidos y resultados, y tu foto si la subes.</p>
+        <p>Si activas los avisos, guardamos un identificador de tu dispositivo para enviártelos.</p>
+        <p>También guardamos los días y horas que marcas en «Avísame» y las listas de espera en las que estás.</p>
+        <p>Guardamos tus compañeros, las invitaciones y si alguien indica que una persona no se presentó a un partido.</p>
+        <p>Si participas en un torneo o en la liga, guardamos tu pareja y vuestros resultados.</p>
+        <p>No pedimos teléfono, fecha de nacimiento, DNI ni ubicación. No hay publicidad ni seguimiento de terceros.</p>
+      </Part>
+      <Part title="Quién lo ve">
+        <ul className="list-disc space-y-2 pl-5">
+          <li>Los socios aprobados ven tu nombre y la inicial de tu apellido, tu foto, tu nivel y cuántos partidos has jugado.</li>
+          <li>Quienes juegan contigo ven además tus apellidos en ese partido.</li>
+          <li>Los administradores y gestores ven tu número de socio y tu correo para comprobar tu alta.</li>
+          <li>Tu disponibilidad y tus compañeros solo los ves tú. A quien guardas no se lo decimos.</li>
+          <li>Las ausencias solo las ven los administradores. No cambian tu nivel ni suspenden tu cuenta de forma automática. Puedes pedir las tuyas, o que se corrijan, en el contacto de esta página.</li>
+          <li>Los socios ven las parejas y los resultados de los torneos y la liga.</li>
+          <li>Quien no es socio aprobado no ve nada.</li>
+        </ul>
+      </Part>
+      <Part title="Para qué lo usamos">
+        <p>Para comprobar que eres socio, proponerte partidos de tu nivel y avisarte de los cambios. Nada más.</p>
+      </Part>
+      <Part title="Cuánto tiempo">
+        <p>Una solicitud rechazada y no corregida se borra a los 90 días. Los avisos, también a los 90 días. La disponibilidad se borra 90 días después de apagarla; las invitaciones, 30 días después del partido; y las ausencias, a los 180 días. El resto, mientras tengas cuenta.</p>
+      </Part>
+      <Part title="Cómo borrarlo">
+        <p>En tu perfil, «Borrar mi cuenta» elimina tus datos y tu acceso. En los partidos, torneos y ligas ya jugados aparecerás como «Socio dado de baja».</p>
+      </Part>
+      <Part title="Dónde está">
+        <p>La app y sus datos están en Railway, en servidores de Europa. Se entra con Google, y los correos se envían con Resend. Usamos solo las cookies necesarias para mantener tu sesión.</p>
+        <p>Los avisos en el móvil pasan, cifrados, por el servicio de Apple, Google o Mozilla, según tu dispositivo.</p>
+      </Part>
+      {contact && <Part title="Responsable y contacto"><p>{contact}</p></Part>}
+    </Plain>
+  );
+}

@@ -1,28 +1,30 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createServerSupabase } from '@/lib/supabase/server';
+import { ATTEMPT_COOKIE, ATTEMPT_OPTIONS, SESSION_COOKIE, sessionOptions } from '@/lib/auth/cookies';
+import { finishGoogle, readAttempt } from '@/lib/auth/google';
+import { openSession, SESSION_DAYS } from '@/lib/auth/sessions';
+import { appUrl, canSignIn } from '@/lib/env';
+import { safePath } from '@/lib/safe-path';
+import { getDb } from '@/lib/store/db';
 
-export async function GET(request: NextRequest) {
-  const url = new URL(request.url);
-  const code = url.searchParams.get('code');
-  const next = url.searchParams.get('next') ?? '/app';
+// Detrás del servidor de Railway, `request.url` lleva la dirección interna: se usa siempre la pública.
+function goTo(path: string): NextResponse {
+  const response = NextResponse.redirect(new URL(path, appUrl()));
+  response.cookies.set(ATTEMPT_COOKIE, '', { ...ATTEMPT_OPTIONS, maxAge: 0 });
+  return response;
+}
 
-  if (!code) {
-    return NextResponse.redirect(new URL('/login?error=missing_code', request.url));
-  }
-
-  // Any failure here — env misconfiguration, Supabase network error, malformed
-  // cookie jar — should degrade to a /login redirect rather than a 500. The
-  // user retries login instead of seeing an opaque Vercel error page.
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const attempt = readAttempt(request.cookies.get(ATTEMPT_COOKIE)?.value);
+  const next = safePath(attempt?.next ?? null);
+  const failed = () => goTo(`/login?error=1&next=${encodeURIComponent(next)}`);
+  if (!attempt || !canSignIn()) return failed();
   try {
-    const supabase = await createServerSupabase();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) {
-      return NextResponse.redirect(new URL('/login?error=exchange_failed', request.url));
-    }
-    return NextResponse.redirect(new URL(next, request.url));
+    const token = await openSession(getDb(), await finishGoogle(request.nextUrl.search, attempt));
+    const response = goTo(next);
+    response.cookies.set(SESSION_COOKIE, token, sessionOptions(SESSION_DAYS));
+    return response;
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'unknown';
-    console.error('[auth/callback] unexpected error:', message);
-    return NextResponse.redirect(new URL('/login?error=callback_failed', request.url));
+    console.error('[entrada]', err instanceof Error ? err.message : 'desconocido');
+    return failed();
   }
 }

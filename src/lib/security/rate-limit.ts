@@ -60,9 +60,9 @@ export function getRateLimiter(): RateLimiter {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (url && token) {
-    _global = createUpstashRateLimiter({ url, token, max: 10, windowMs: 60_000 });
+    _global = createUpstashRateLimiter({ url, token, max: 30, windowMs: 60_000 });
   } else {
-    _global = createInMemoryRateLimiter({ max: 10, windowMs: 60_000 });
+    _global = createInMemoryRateLimiter({ max: 30, windowMs: 60_000 });
   }
   return _global;
 }

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { updateSession } from '@/lib/supabase/middleware';
+import { SESSION_COOKIE } from '@/lib/auth/cookies';
+import { canSignIn, isDemo } from '@/lib/env';
 
 function generateNonce(): string {
   const bytes = new Uint8Array(16);
@@ -7,53 +8,50 @@ function generateNonce(): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
-function applySecurityHeaders(response: NextResponse, nonce: string): NextResponse {
-  const csp = [
+function contentPolicy(nonce: string): string {
+  const dev = process.env.NODE_ENV === 'development';
+  return [
     `default-src 'self'`,
-    `script-src 'self' 'nonce-${nonce}'`,
+    `script-src 'self' 'nonce-${nonce}'${dev ? " 'unsafe-eval'" : ''}`,
     `style-src 'self' 'unsafe-inline'`,
-    `img-src 'self' data: https:`,
+    `img-src 'self' data: blob:`,
     `font-src 'self'`,
-    `connect-src 'self' https://*.supabase.co wss://*.supabase.co`,
+    `connect-src 'self'${dev ? ' ws:' : ''}`,
     `frame-src 'none'`,
+    `frame-ancestors 'none'`,
     `object-src 'none'`,
     `base-uri 'self'`,
+    `form-action 'self' https://accounts.google.com`,
   ].join('; ');
-
-  response.headers.set('content-security-policy', csp);
-  response.headers.set('x-nonce', nonce);
-  response.headers.set('x-content-type-options', 'nosniff');
-  response.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
-  response.headers.set('x-frame-options', 'DENY');
-  return response;
 }
 
-export async function proxy(request: NextRequest): Promise<NextResponse> {
+/** Primer filtro, sin consultar la base de datos: cada página vuelve a comprobar la sesión por su cuenta. */
+function toLogin(request: NextRequest): NextResponse | null {
+  const { pathname, search } = request.nextUrl;
+  if (pathname !== '/app' && !pathname.startsWith('/app/')) return null;
+  if (!isDemo() && !canSignIn()) return null;
+  if (request.cookies.has(isDemo() ? 'pala_demo' : SESSION_COOKIE)) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = '/login';
+  url.search = `?next=${encodeURIComponent(`${pathname}${search}`)}`;
+  return NextResponse.redirect(url);
+}
+
+export function proxy(request: NextRequest): NextResponse {
   const nonce = generateNonce();
+  const policy = contentPolicy(nonce);
+  // Next lee el nonce de la cabecera de la petición para firmar sus propios scripts.
+  const headers = new Headers(request.headers);
+  headers.set('x-nonce', nonce);
+  headers.set('content-security-policy', policy);
 
-  const supabaseConfigured =
-    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  // The middleware runs on every request, so a throw here takes down the whole
-  // app (including /login). Fall back to a plain passthrough — the individual
-  // route handlers surface meaningful errors themselves.
-  let response: NextResponse;
-  try {
-    response = supabaseConfigured
-      ? await updateSession(request)
-      : NextResponse.next({ request });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'unknown';
-    console.error('[middleware] updateSession failed:', message);
-    response = NextResponse.next({ request });
-  }
-
-  return applySecurityHeaders(response, nonce);
+  const response = toLogin(request) ?? NextResponse.next({ request: { headers } });
+  response.headers.set('content-security-policy', policy);
+  return response;
 }
 
 export const config = {
   matcher: [
-    // Exclude static assets and the service worker.
     '/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|.*\\.(?:png|jpg|svg|webp|ico)$).*)',
   ],
 };

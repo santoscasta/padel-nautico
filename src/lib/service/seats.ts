@@ -1,0 +1,92 @@
+/** Espera, invitaciones y repetir: todo lo que lleva gente a un partido. */
+import { inviteFor, isLinked, waitBlock } from '@/lib/domain/access';
+import * as cmd from '@/lib/domain/commands';
+import { inRange, levelOf } from '@/lib/domain/level';
+import { isPlayer, kindFits, type Match } from '@/lib/domain/match';
+import { dayOf, instant } from '@/lib/domain/time';
+import { seatsFor, waiterOf } from '@/lib/domain/waitlist';
+import type { Member } from '@/lib/store/types';
+import { NotFoundError, shortName, TEXT_NO_MATCH, type Deps } from './deps';
+import { inTurn } from './in-turn';
+import { asPlayer, busyOn, canSee, command, playable } from './matches';
+
+const { RuleError } = cmd;
+export const MAX_INVITES_PER_DAY = 20;
+
+export async function waitForSeat(deps: Deps, actor: string, id: string, code: string | null): Promise<Match> {
+  const me = await playable(deps, actor);
+  return command(deps, id, actor, async (m, ctx) => {
+    if (!canSee(m, { id: actor, seesAll: false }, code)) throw new NotFoundError(TEXT_NO_MATCH);
+    const block = waitBlock(m, { id: actor, elo: me.elo, level: levelOf(me.elo), gender: me.gender }, {
+      now: ctx.now, busyThatDay: await busyOn(deps, actor, m.day, m.id), hasLink: code === m.code,
+    });
+    if (block) throw new RuleError(block);
+    return cmd.wait(m, actor, ctx);
+  });
+}
+
+/** Sale de la lista o rechaza la plaza que se le ofrecía. */
+export const stopWaiting = (deps: Deps, actor: string, id: string): Promise<Match> =>
+  command(deps, id, actor, (m, ctx) => {
+    if (!isLinked(m, actor)) throw new NotFoundError(TEXT_NO_MATCH);
+    return cmd.stopWaiting(m, actor, ctx);
+  });
+
+/** Quien ya juega un día deja de esperar en los demás partidos de ese día. */
+export async function stopWaitingThatDay(deps: Deps, actor: string, played: Match): Promise<void> {
+  const others = (await deps.store.social.hopefulFor(actor))
+    .filter((m) => m.day === played.day && m.id !== played.id && waiterOf(m, actor));
+  for (const m of others) {
+    // El partido ya está guardado: un fallo aquí no puede parecer que no se ha unido.
+    await command(deps, m.id, actor, (now, ctx) => cmd.stopWaiting(now, actor, ctx))
+      .catch((e: unknown) => console.error('[espera]', e));
+  }
+}
+
+export const declineInvite = (deps: Deps, actor: string, id: string): Promise<Match> =>
+  command(deps, id, actor, (m, ctx) => {
+    if (!inviteFor(m, actor)) throw new NotFoundError(TEXT_NO_MATCH);
+    return cmd.declineInvite(m, actor, ctx);
+  });
+
+export const fitsMatch = (m: Match, who: Member): boolean => m.visibility === 'privado'
+  || (who.elo !== null && inRange(who.elo, m.range) && kindFits(m.kind, who.gender) && seatsFor(m, who.id, who.gender) > 0);
+
+async function assertQuota(deps: Deps, actor: string, adding: number): Promise<void> {
+  const today = instant(dayOf(deps.now()), '00:00');
+  if ((await deps.store.social.invitesSince(actor, today)) + adding > MAX_INVITES_PER_DAY) {
+    throw new RuleError(`Hoy ya has enviado ${MAX_INVITES_PER_DAY} invitaciones. Mañana podrás enviar más.`);
+  }
+}
+
+/** Comprueba a quién se puede invitar y devuelve quiénes han silenciado a quien invita. */
+export async function checkInvitees(
+  deps: Deps, actor: string, m: Match, ids: ReadonlyArray<string>, allowed: ReadonlyArray<string>,
+): Promise<ReadonlyArray<string>> {
+  if (ids.some((id) => !allowed.includes(id))) throw new RuleError('Solo puedes invitar a tus compañeros.');
+  const people = await deps.store.getMembers(ids);
+  if (people.length !== new Set(ids).size || people.some((p) => p.status !== 'aprobado')) {
+    throw new RuleError('Una de esas personas ya no puede jugar.');
+  }
+  const misfit = people.find((p) => !fitsMatch(m, p));
+  if (misfit) throw new RuleError(`${shortName(misfit)} no encaja con el nivel o el tipo del partido.`);
+  await assertQuota(deps, actor, ids.length);
+  return deps.store.social.mutedBy(actor, ids);
+}
+
+export async function inviteCompanions(deps: Deps, actor: string, id: string, ids: ReadonlyArray<string>): Promise<Match> {
+  const allowed = await deps.store.social.companions(actor);
+  return inTurn(`invitar:${actor}`, () => asPlayer(deps, id, actor, async (m, ctx) =>
+    cmd.invite(m, actor, ids, await checkInvitees(deps, actor, m, ids, allowed), ctx)));
+}
+
+const REPEATABLE: ReadonlyArray<Match['status']> = ['por_resultado', 'propuesto', 'discutido', 'en_revision', 'cerrado', 'sin_resultado'];
+export const canRepeat = (m: Match, actor: string): boolean => isPlayer(m, actor) && REPEATABLE.includes(m.status);
+
+/** Los otros tres de un partido que se repite, si aún pueden jugar. */
+export async function repeatInvitees(deps: Deps, actor: string, sourceId: string): Promise<ReadonlyArray<Member>> {
+  const source = await deps.store.getMatch(sourceId);
+  if (!source || !canRepeat(source, actor)) throw new NotFoundError(TEXT_NO_MATCH);
+  const others = source.players.map((p) => p.memberId).filter((x) => x !== actor);
+  return (await deps.store.getMembers(others)).filter((p) => p.status === 'aprobado');
+}

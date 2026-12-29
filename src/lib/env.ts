@@ -1,36 +1,19 @@
-import { z } from 'zod';
+/** Correos de Google de los superadministradores. Solo se configuran por entorno; los demás cargos se nombran en la app. */
+export const adminEmails = (): ReadonlyArray<string> =>
+  (process.env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 
-// Required everywhere (auth, SSR pages, etc.).
-// Optional vars are only needed by specific code paths (admin client,
-// notifications, rate limiting) and validated at call site instead.
-// Requiring them globally would crash unrelated routes like /auth/callback
-// on deployments that don't configure the optional subsystems yet.
-const ServerEnvSchema = z.object({
-  NEXT_PUBLIC_APP_URL: z.string().url(),
-  NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
-  RESEND_API_KEY: z.string().min(1).optional(),
-  UPSTASH_REDIS_REST_URL: z.string().url().optional(),
-  UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
-  NEXT_PUBLIC_ENABLE_DEMO_MODE: z.enum(['true', 'false']).optional(),
-});
+/**
+ * Datos inventados en memoria, para enseñar y probar la app. Con base de datos no se activa nunca:
+ * la entrada sin contraseña de la muestra no puede llegar a los datos de los socios.
+ */
+export const isDemo = (): boolean =>
+  process.env.PALA_DEMO === '1' && !process.env.DATABASE_URL && !process.env.VERCEL;
 
-export type ServerEnv = z.infer<typeof ServerEnvSchema>;
+/** Sin base de datos o sin el acceso de Google nadie puede entrar: la portada lo dice en vez de ofrecer un botón que falla. */
+export const canSignIn = (): boolean => Boolean(
+  process.env.DATABASE_URL && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
+);
 
-export function getServerEnv(): ServerEnv {
-  const parsed = ServerEnvSchema.safeParse(process.env);
-  if (!parsed.success) {
-    const missing = parsed.error.issues.map((i) => i.path.join('.')).join(', ');
-    throw new Error(`Missing or invalid env vars: ${missing}`);
-  }
-  return parsed.data;
-}
+export const appUrl = (): string => (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
 
-export const PublicEnvSchema = ServerEnvSchema.pick({
-  NEXT_PUBLIC_APP_URL: true,
-  NEXT_PUBLIC_SUPABASE_URL: true,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: true,
-  NEXT_PUBLIC_ENABLE_DEMO_MODE: true,
-});
-export type PublicEnv = z.infer<typeof PublicEnvSchema>;
+export const canSendMail = (): boolean => Boolean(process.env.RESEND_API_KEY && process.env.RESEND_FROM);

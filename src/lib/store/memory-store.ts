@@ -1,0 +1,265 @@
+/** Almacén en memoria con las mismas reglas que la base de datos. Para pruebas y para el modo demo local. */
+import { randomUUID } from 'node:crypto';
+import { nextAt } from '@/lib/domain/advance';
+import { pushAt } from '@/lib/domain/notice-push';
+import { MAX_DEVICES, type Device } from '@/lib/domain/device';
+import type { Match } from '@/lib/domain/match';
+import type { MemberRole } from '@/lib/domain/roles';
+import { DAY_MS, HOUR } from '@/lib/domain/time';
+import {
+  DEFAULT_HOURS, PUSH_RETRY_MS,
+  type Commit, type CommitResult, type LevelAdjustment, type LevelEntry, type Member, type MemberStatus, type Notice, type MailState, type OutgoingMail,
+  type OutgoingPush, type Store, type VapidKeys,
+} from './types';
+import { MemoryCompetitions } from './memory-competitions';
+import { MemorySocial } from './memory-social';
+import { matchesWords, searchWords } from './search';
+
+type StoredNotice = Notice & Readonly<{ memberId: string; mailState: string; pushText: string | null; pushState: string; pushAt: number | null }>;
+
+/** Avisos que dejan de ser ciertos cuando el partido se llena, empieza o se cancela. */
+const OFFERS: ReadonlyArray<string> = ['avisame', 'invitacion', 'turno', 'plaza_libre'];
+const active = (m: Match): boolean => m.status !== 'cancelado';
+const plays = (m: Match, id: string): boolean => m.players.some((p) => p.memberId === id);
+const byStart = (a: Match, b: Match): number => `${a.day}${a.time}`.localeCompare(`${b.day}${b.time}`);
+
+export class MemoryStore implements Store {
+  readonly social: MemorySocial = new MemorySocial({
+    matches: () => [...this.matches.values()],
+    members: () => [...this.members.values()],
+    heard: (id, since) => this.notices.filter((n) => n.memberId === id && n.kind === 'avisame' && n.pushText && n.createdAt >= since).length,
+  });
+  readonly competitions: MemoryCompetitions = new MemoryCompetitions({
+    matches: () => [...this.matches.values()], notify: (draft) => this.addNotice(draft, false),
+  });
+  private members = new Map<string, Member>();
+  private matches = new Map<string, Match>();
+  private levels: ReadonlyArray<LevelEntry> = [];
+  private notices: ReadonlyArray<StoredNotice> = [];
+  private photos = new Map<string, Uint8Array>();
+  private devices: ReadonlyArray<Device & Readonly<{ memberId: string }>> = [];
+  private vapid: VapidKeys | null = null;
+  private hours: ReadonlyArray<string> = DEFAULT_HOURS;
+
+  constructor(private readonly clock: () => number = Date.now) {}
+
+  async getMember(id: string) { return this.members.get(id) ?? null; }
+  async getMembers(ids: ReadonlyArray<string>) {
+    return [...new Set(ids)].flatMap((id) => this.members.get(id) ?? []);
+  }
+  async membersByEmail(emails: ReadonlyArray<string>) {
+    return [...this.members.values()].filter((m) => m.email && emails.includes(m.email.toLowerCase()));
+  }
+  async membersByStatus(status: MemberStatus) {
+    return [...this.members.values()].filter((m) => m.status === status).sort((a, b) => a.requestedAt - b.requestedAt);
+  }
+  async membersWithRole() {
+    return [...this.members.values()].filter((m) => m.role !== 'socio' && m.status === 'aprobado')
+      .sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'es'));
+  }
+  async searchMembers(text: string) {
+    const words = searchWords(text);
+    return [...this.members.values()]
+      .filter((m) => m.status !== 'borrado')
+      .filter((m) => matchesWords(`${m.firstName} ${m.lastName} ${m.memberNumber}`, words))
+      .sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'es'))
+      .slice(0, 50);
+  }
+  async numbersInUse(numbers: ReadonlyArray<string>) {
+    const all = [...this.members.values()].map((m) => m.memberNumber);
+    return Object.fromEntries(numbers.map((n) => [n, all.filter((x) => x === n).length]));
+  }
+  async insertMember(member: Member) {
+    if (this.members.has(member.id)) return false;
+    this.members.set(member.id, member);
+    return true;
+  }
+  async updateMember(id: string, from: ReadonlyArray<MemberStatus>, patch: Partial<Member>, role?: MemberRole) {
+    const m = this.members.get(id);
+    if (!m || !from.includes(m.status) || (role && m.role !== role)) return false;
+    this.members.set(id, { ...m, ...patch });
+    return true;
+  }
+  async setInitialElo(id: string, elo: number) {
+    const m = this.members.get(id);
+    const adjusted = this.levels.some((l) => l.memberId === id && l.outcome === 'ajuste');
+    if (!m || m.rated > 0 || adjusted || !['pendiente', 'aprobado'].includes(m.status)) return false;
+    this.members.set(id, { ...m, elo });
+    return true;
+  }
+  async adjustElo({ memberId, before, after }: LevelAdjustment) {
+    const m = this.members.get(memberId);
+    if (m?.status !== 'aprobado' || m.elo !== before) return false;
+    this.members.set(memberId, { ...m, elo: after });
+    this.levels = [...this.levels, { memberId, before, after, outcome: 'ajuste', matchId: null, createdAt: this.clock() }];
+    return true;
+  }
+  async forget(id: string) {
+    const m = this.members.get(id);
+    this.notices = this.notices.filter((n) => n.memberId !== id && !n.href.endsWith(`&socio=${id}`));
+    this.levels = this.levels.filter((l) => l.memberId !== id);
+    this.photos.delete(id);
+    this.devices = this.devices.filter((d) => d.memberId !== id);
+    this.social.forget(id);
+    for (const x of this.matches.values()) {
+      const others = <E extends { memberId: string }>(list: ReadonlyArray<E>) => list.filter((e) => e.memberId !== id);
+      this.matches.set(x.id, {
+        ...x, waiting: others(x.waiting), missed: others(x.missed), invites: others(x.invites).filter((i) => i.by !== id),
+        known: x.known.filter((k) => k !== id), barred: x.barred.filter((k) => k !== id),
+      });
+    }
+    if (!m) return;
+    this.members.set(id, {
+      ...m, status: 'borrado', role: 'socio', firstName: null, lastName: null, memberNumber: null, gender: 'nd', email: null,
+      elo: null, rated: 0, played: 0, won: 0, mail: false, photo: null, reason: null,
+    });
+  }
+
+  async getMatch(id: string) { return this.matches.get(id) ?? null; }
+  async getMatchByCode(code: string) { return [...this.matches.values()].find((m) => m.code === code) ?? null; }
+  async listScheduled(from: string, to: string, viewerId: string) {
+    return [...this.matches.values()]
+      .filter((m) => m.status === 'programado' && m.day >= from && m.day <= to)
+      .filter((m) => m.visibility === 'abierto' || plays(m, viewerId))
+      .sort(byStart);
+  }
+  async listForMember(memberId: string) {
+    return [...this.matches.values()].filter((m) => active(m) && plays(m, memberId)).sort(byStart);
+  }
+  async listInReview() {
+    return [...this.matches.values()].filter((m) => m.status === 'en_revision')
+      .sort((a, b) => (a.reviewAt ?? 0) - (b.reviewAt ?? 0));
+  }
+  async listDue(now: number, limit: number) {
+    return [...this.matches.values()].filter((m) => (nextAt(m) ?? Infinity) <= now).slice(0, limit);
+  }
+  async courtsTaken(day: string) {
+    const booked = [...this.matches.values()].filter((m) => active(m) && m.day === day && m.court.number);
+    return booked.reduce<Record<string, number[]>>(
+      (acc, m) => ({ ...acc, [m.time]: [...(acc[m.time] ?? []), m.court.number as number] }), {},
+    );
+  }
+
+  async commit({ match, expected, notices, levels }: Commit): Promise<CommitResult> {
+    const current = this.matches.get(match.id);
+    if (expected === null ? current : current?.version !== expected) return 'conflicto';
+    const rest = [...this.matches.values()].filter((m) => m.id !== match.id && active(m) && m.day === match.day);
+    if (active(match)) {
+      if (rest.some((m) => match.players.some((p) => plays(m, p.memberId)))) return 'dia_ocupado';
+      const sameCourt = (m: Match) => m.time === match.time && m.court.number === match.court.number;
+      if (match.court.number && rest.some(sameCourt)) return 'pista_ocupada';
+    }
+    const twin = (m: Match) => active(m) && m.id !== match.id && m.repeatOf === match.repeatOf;
+    if (match.repeatOf && active(match) && [...this.matches.values()].some(twin)) return 'ya_repetido';
+    if (levels.some((l) => this.members.get(l.memberId)?.elo !== l.before)) return 'conflicto';
+
+    const now = this.clock();
+    this.matches.set(match.id, { ...match, version: expected === null ? match.version : expected + 1 });
+    for (const l of levels) {
+      const m = this.members.get(l.memberId) as Member;
+      this.members.set(m.id, {
+        ...m, elo: l.after, played: m.played + 1,
+        rated: m.rated + (l.outcome === 'empata' ? 0 : 1), won: m.won + (l.outcome === 'gana' ? 1 : 0),
+      });
+    }
+    this.levels = [...this.levels, ...levels.map((l) => ({ ...l, matchId: match.id, createdAt: now }))];
+    if (match.status !== 'programado' || match.players.length >= 4) {
+      const stale = (n: StoredNotice) => n.pushState === 'pendiente' && n.href === `/app/partidos/${match.id}` && OFFERS.includes(n.kind);
+      this.notices = this.notices.map((n) => (stale(n) ? { ...n, pushState: 'no' } : n));
+    }
+    for (const n of notices) await this.addNotice(n, false);
+    return 'ok';
+  }
+
+  async levelsOf(memberId: string, limit: number) {
+    return this.levels.filter((l) => l.memberId === memberId).toReversed().slice(0, limit);
+  }
+  async levelsIn(matchIds: ReadonlyArray<string>) {
+    return this.levels.flatMap((l) => (l.matchId !== null && matchIds.includes(l.matchId) ? [l] : []));
+  }
+
+  async listNotices(memberId: string, limit: number) {
+    return this.notices.filter((n) => n.memberId === memberId).toReversed().slice(0, limit);
+  }
+  async countUnread(memberId: string) {
+    return this.notices.filter((n) => n.memberId === memberId && !n.readAt).length;
+  }
+  async markRead(memberId: string, id: string) {
+    const now = this.clock();
+    this.notices = this.notices.map((n) =>
+      n.memberId === memberId && !n.readAt && (id === 'todos' || n.id === id) ? { ...n, readAt: now } : n);
+  }
+  async addNotice(draft: Commit['notices'][number], force: boolean) {
+    const m = this.members.get(draft.to);
+    if (!m || m.status === 'borrado') return;
+    const hasDevice = this.devices.some((d) => d.memberId === m.id);
+    const wantsMail = draft.mail && (force || (m.mail && !hasDevice)) && Boolean(m.email);
+    const { push = null } = draft;
+    const older = (n: StoredNotice) => push && n.memberId === m.id && n.href === draft.href && n.pushState === 'pendiente';
+    this.notices = [...this.notices.map((n) => (older(n) ? { ...n, pushState: 'no' } : n)), {
+      id: randomUUID(), memberId: m.id, kind: draft.kind, text: draft.text, href: draft.href,
+      readAt: null, createdAt: this.clock(), mailState: wantsMail ? 'pendiente' : 'no',
+      pushText: push?.text ?? null, pushState: push && hasDevice ? 'pendiente' : 'no', pushAt: push && pushAt(push, this.clock()),
+    }];
+  }
+  async claimMail(limit: number): Promise<ReadonlyArray<OutgoingMail>> {
+    const picked = this.notices.filter((n) => n.mailState === 'pendiente').slice(0, limit);
+    const ids = picked.map((n) => n.id);
+    this.notices = this.notices.map((n) => (ids.includes(n.id) ? { ...n, mailState: 'enviando' } : n));
+    return picked.flatMap((n) => {
+      const email = this.members.get(n.memberId)?.email;
+      return email ? [{ id: n.id, email, body: n.text, href: n.href }] : [];
+    });
+  }
+  async mailDone(id: string, state: MailState) {
+    this.notices = this.notices.map((n) => (n.id === id ? { ...n, mailState: state } : n));
+  }
+
+  async saveDevice(memberId: string, device: Device) {
+    const rest = this.devices.filter((d) => d.endpoint !== device.endpoint);
+    const mine = [{ ...device, memberId }, ...rest.filter((d) => d.memberId === memberId)].slice(0, MAX_DEVICES);
+    this.devices = [...mine, ...rest.filter((d) => d.memberId !== memberId)];
+  }
+  async hasDevice(memberId: string, endpoint: string) {
+    return this.devices.some((d) => d.memberId === memberId && d.endpoint === endpoint);
+  }
+  async removeDevice(endpoint: string, memberId?: string) {
+    this.devices = this.devices.filter((d) => d.endpoint !== endpoint || (memberId !== undefined && d.memberId !== memberId));
+  }
+  async claimPush(now: number, limit: number): Promise<ReadonlyArray<OutgoingPush>> {
+    const picked = this.notices.filter((n) => n.pushState === 'pendiente' && (n.pushAt ?? Infinity) <= now
+      && (n.pushAt ?? 0) > now - 12 * HOUR && n.createdAt > now - DAY_MS).slice(0, limit);
+    const ids = picked.map((n) => n.id);
+    this.notices = this.notices.map((n) => (ids.includes(n.id) ? { ...n, pushState: 'enviando' } : n));
+    return picked.map((n) => ({
+      id: n.id, body: n.pushText ?? '', tag: n.href,
+      devices: this.devices.filter((d) => d.memberId === n.memberId).map(({ endpoint, p256dh, auth }) => ({ endpoint, p256dh, auth })),
+    }));
+  }
+  async pushDone(id: string, state: MailState) {
+    this.notices = this.notices.map((n) => (n.id === id ? { ...n, pushState: state, pushAt: state === 'pendiente' ? this.clock() + PUSH_RETRY_MS : n.pushAt } : n));
+  }
+  async getVapid() { return this.vapid; }
+  async initVapid(keys: VapidKeys) {
+    this.vapid ??= keys;
+    return this.vapid;
+  }
+
+  async getHours() { return this.hours; }
+  async setHours(hours: ReadonlyArray<string>) { this.hours = hours; }
+
+  async savePhoto(memberId: string, webp: Uint8Array) {
+    this.photos.set(memberId, webp);
+    return String(this.clock());
+  }
+  async readPhoto(memberId: string) { return this.photos.get(memberId) ?? null; }
+  async deletePhoto(memberId: string) { this.photos.delete(memberId); }
+
+  async purge(now: number) {
+    const limit = now - 90 * DAY_MS;
+    this.notices = this.notices.filter((n) => n.createdAt >= limit);
+    this.social.purge(now);
+    return [...this.members.values()]
+      .filter((m) => m.status === 'rechazado' && (m.decidedAt ?? now) < limit).map((m) => m.id);
+  }
+}

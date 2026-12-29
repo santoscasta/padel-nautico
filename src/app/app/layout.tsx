@@ -1,54 +1,37 @@
 import Link from 'next/link';
-import { Suspense } from 'react';
-import { BottomNav } from '@/components/shell/BottomNav';
-import { NotificationBell } from '@/components/shell/NotificationBell';
-import { TopUserBadge } from '@/components/shell/TopUserBadge';
-import { InstallPrompt } from '@/components/pwa/InstallPrompt';
-import { Brandmark } from '@/components/ui/Brandmark';
+import { Bell } from 'lucide-react';
+import { Brand, River } from '@/components/brand/Brand';
+import { PushSync } from '@/components/push/PushSync';
+import { BottomNav, Count, TopNav } from '@/components/shell/Nav';
+import { ToastProvider } from '@/components/ui/Toast';
+import { isStaff } from '@/lib/domain/roles';
+import { freshDeps, pendingFor } from '@/lib/queries';
+import { requireActive } from '@/lib/session';
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({ children }: LayoutProps<'/app'>) {
+  const { member, role } = await requireActive();
+  const { store } = await freshDeps();
+  const [unread, pending] = await Promise.all([store.countUnread(member.id), isStaff(role) ? pendingFor(role) : null]);
+  const admin = pending && { pending: pending.total };
+
   return (
-    <div className="relative min-h-dvh bg-[color:var(--color-bg)] pb-40">
-      {/* Ambient brand glow behind the top header */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-72 overflow-hidden"
-      >
-        <div
-          className="absolute -top-32 left-1/2 h-[28rem] w-[28rem] -translate-x-1/2 rounded-full opacity-40 blur-3xl"
-          style={{
-            background:
-              'radial-gradient(closest-side, oklch(72% 0.21 145 / 0.45), transparent 70%)',
-          }}
-        />
-      </div>
-
-      <header className="sticky top-0 z-30 border-b border-[color:var(--color-line)]/60 bg-[color:var(--color-bg)]/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-4">
-          <Link
-            href="/app"
-            className="flex cursor-pointer items-center gap-2 text-[color:var(--color-ink)] transition-colors hover:text-[color:var(--color-accent)]"
-          >
-            <Brandmark size={36} />
-            <span className="font-[family-name:var(--font-display)] text-base font-bold uppercase tracking-tight">
-              Padeljarto
-            </span>
+    <ToastProvider>
+      <a href="#contenido" className="sr-only z-50 rounded-campo bg-blanco px-4 py-3 font-semibold focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Saltar al contenido</a>
+      <header className="sobre-cesped bg-cesped pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex min-h-16 max-w-[1200px] items-center gap-6 px-4 lg:min-h-20 lg:px-8">
+          <Link href="/app" aria-label="Pádel Náutico, ver partidos"><Brand /></Link>
+          <TopNav admin={admin} />
+          <Link href="/app/avisos" className="relative ml-auto grid size-12 place-items-center rounded-campo text-blanco hover:bg-cesped-hondo lg:ml-0">
+            <Bell aria-hidden="true" size={26} />
+            <span className="sr-only">Avisos</span>
+            {unread > 0 && <span className="absolute right-0 top-0"><Count n={unread} label="sin leer" /></span>}
           </Link>
-          <div className="flex items-center gap-3">
-            <Suspense fallback={null}>
-              <NotificationBell />
-            </Suspense>
-            <Suspense fallback={null}>
-              <TopUserBadge />
-            </Suspense>
-          </div>
         </div>
       </header>
-
-      <main className="relative z-10 mx-auto max-w-3xl px-4 py-6 sm:py-8">{children}</main>
-
-      <InstallPrompt />
+      <River />
+      <main id="contenido" tabIndex={-1} className="mx-auto max-w-[1200px] px-4 pb-32 pt-6 outline-none lg:px-8 lg:pb-16 lg:pt-10">{children}</main>
       <BottomNav />
-    </div>
+      <PushSync memberId={member.id} />
+    </ToastProvider>
   );
 }

@@ -1,0 +1,147 @@
+import type { Gender, Match, MatchStatus, StatusTag } from '@/lib/domain/match';
+import { canReportAbsence, type Absence } from '@/lib/domain/absences';
+import { inviteFor } from '@/lib/domain/access';
+import { heldUntil, waiterOf } from '@/lib/domain/waitlist';
+import { canBookCourt, isFull, isPlayer } from '@/lib/domain/match';
+import { isInFixture } from '@/lib/domain/fixture-match';
+import { hasLead } from '@/lib/domain/commands';
+import { bookingOpensAt, dayShort, momentText, startOf } from '@/lib/domain/time';
+import { appUrl } from '@/lib/env';
+import { shortName } from '@/lib/service/deps';
+import { canSee } from '@/lib/service/matches';
+import { canRepeat, fitsMatch } from '@/lib/service/seats';
+import { joinNames, leavesText, levelHint } from '@/lib/view/text';
+import type { Check } from '@/components/ui/Checks';
+import type { Member } from '@/lib/store/types';
+import { bookingSteps } from '@/lib/view/booking-guide';
+import { matchView, type MatchView, type People } from '@/lib/view/match-view';
+import { nextStepFor, shareText, type NextStep } from '@/lib/view/next-step';
+
+/** Todo lo que necesita la ficha, ya filtrado para quien la mira. */
+export type MatchDetail = Readonly<{
+  view: MatchView;
+  tag: StatusTag;
+  status: MatchStatus;
+  dayText: string;
+  step: NextStep;
+  code: string | null;
+  isPlayer: boolean;
+  justJoined: boolean;
+  isOrganizer: boolean;
+  isBooker: boolean;
+  isAdmin: boolean;
+  /** Programado y sin empezar: todavía se puede cambiar. */
+  editable: boolean;
+  canBook: boolean;
+  bookingSteps: ReadonlyArray<string>;
+  opens: string | null;
+  booker: string;
+  organizer: string;
+  court: Readonly<{ state: Match['court']['state']; number: number | null; holder: string | null; holderId: string | null; holderIsMe: boolean }>;
+  otherCourts: ReadonlyArray<number>;
+  hours: ReadonlyArray<string>;
+  share: Readonly<{ text: string; url: string }> | null;
+  elo: number | null;
+  /** Nombre del torneo o la liga, si es un cruce. */
+  fixture: string | null;
+  /** Le proponen fecha para su cruce y aún no ha contestado. */
+  mustAnswer: boolean;
+  /** «2 personas en lista de espera», para quien juega. */
+  waiting: string | null;
+  /** A quién ha invitado quien mira, y quién ha dicho que no. */
+  invited: string | null;
+  /** Partido de ese día cuya lista de espera dejaría al unirse. */
+  leavesList: string | null;
+  inviter: Readonly<{ id: string; name: string; muted: boolean }> | null;
+  /** Compañeros a los que se puede invitar ahora. */
+  invitable: ReadonlyArray<Check>;
+  canInvite: boolean;
+  repeat: Readonly<{ href: string; done: boolean }> | null;
+  /** Los otros tres, para guardarlos. */
+  savable: ReadonlyArray<Check>;
+  absences: Readonly<{ options: ReadonlyArray<Check>; reported: ReadonlyArray<string> }> | null;
+  gender: Gender;
+}>;
+
+type Input = Readonly<{
+  match: Match; people: People; me: Member; isAdmin: boolean; now: number; block: string | null; code: string | null;
+  hours: ReadonlyArray<string>; taken: Readonly<Record<string, ReadonlyArray<number>>>;
+  waitBlock: string | null;
+  companions: ReadonlyArray<Member>;
+  hopeful: ReadonlyArray<Match>;
+  reported: ReadonlyArray<Absence>;
+  repeated: Match | null;
+  mutes: ReadonlyArray<string>;
+}>;
+
+const option = (p: Member): Check => ({ value: p.id, label: shortName(p), hint: levelHint(p) });
+
+function waitingText(m: Match): string | null {
+  if (m.waiting.length === 0 || heldUntil(m) !== null) return null;
+  return m.waiting.length === 1 ? '1 persona en lista de espera' : `${m.waiting.length} personas en lista de espera`;
+}
+
+/** De quien no contesta no se dice nada, para no delatar a quien ha silenciado. */
+function invitedText(m: Match, me: string, people: People): string | null {
+  const mine = m.invites.filter((i) => i.by === me && !isPlayer(m, i.memberId));
+  if (m.status !== 'programado' || isFull(m) || mine.length === 0) return null;
+  const names = (list: Match['invites']) => joinNames(list.map((i) => shortName(people.get(i.memberId))));
+  const no = mine.filter((i) => i.answer === 'no');
+  return `Has invitado a ${names(mine)}${no.length > 0 ? ` ${names(no)} no ${no.length === 1 ? 'puede' : 'pueden'}.` : ''}`;
+}
+
+/** Compañeros, repetir y ausencias: solo para quien juega el partido. */
+function socialOf({ match: m, people, me, isAdmin, now, companions, hopeful, reported, repeated, mutes }: Input) {
+  const inside = isPlayer(m, me.id);
+  const others = inside ? m.players.filter((p) => p.memberId !== me.id).flatMap((p) => people.get(p.memberId) ?? []) : [];
+  const alive = others.filter((p) => p.status === 'aprobado');
+  const saved = companions.map((p) => p.id);
+  const sameDay = hopeful.filter((x) => x.day === m.day && x.id !== m.id && waiterOf(x, me.id));
+  const invite = inviteFor(m, me.id);
+  const free = inside && !isFull(m) && !m.fixture && heldUntil(m) === null && m.status === 'programado' && now < startOf(m);
+  const taken = [...m.players.map((p) => p.memberId), ...m.invites.filter((i) => !i.muted || i.by === me.id).map((i) => i.memberId)];
+  return {
+    fixture: m.fixture?.title ?? null,
+    waiting: inside ? waitingText(m) : null,
+    leavesList: leavesText(sameDay.map((x) => x.time)),
+    invited: inside ? invitedText(m, me.id, people) : null,
+    inviter: invite && !inside ? { id: invite.by, name: shortName(people.get(invite.by)), muted: mutes.includes(invite.by) } : null,
+    canInvite: free,
+    invitable: free ? companions.filter((p) => !taken.includes(p.id) && fitsMatch(m, p)).map(option) : [],
+    repeat: canRepeat(m, me.id) && (!repeated || canSee(repeated, { id: me.id, seesAll: isAdmin })) ? { href: repeated ? `/app/partidos/${repeated.id}` : `/app/partidos/nuevo?repetir=${m.id}`, done: repeated !== null } : null,
+    savable: m.status === 'cerrado' ? alive.filter((p) => !saved.includes(p.id)).map(option) : [],
+    absences: m.players.length === 4 && canReportAbsence(m, me.id, now)
+      ? { options: others.map((p) => ({ value: p.id, label: shortName(p) })), reported: reported.filter((a) => a.matchId === m.id).map((a) => a.memberId) }
+      : null,
+  };
+}
+
+const JUST_NOW_MS = 10_000;
+
+export function detailOf(input: Input): MatchDetail {
+  const { match: m, people, me, isAdmin, now, block, waitBlock, code, hours, taken } = input;
+  const social = socialOf(input);
+  const inside = isPlayer(m, me.id);
+  const mySlot = m.players.find((p) => p.memberId === me.id);
+  const view = matchView(m, people, me.id, inside || isAdmin);
+  const short = matchView(m, people, me.id);
+  const nameOf = (id: string | null) => short.seats.find((s) => s?.memberId === id)?.name ?? '';
+  const editable = m.status === 'programado' && now < startOf(m);
+  const url = `${appUrl()}/p/${m.code}`;
+  const canShare = editable && !m.fixture && heldUntil(m) === null && (inside || m.visibility === 'abierto');
+  return {
+    ...social,
+    mustAnswer: isInFixture(m, me.id) && !inside && editable,
+    view, tag: view.tag, status: m.status, dayText: dayShort(m.day), step: nextStepFor(m, me.id, now, { join: block, wait: waitBlock, inviter: social.inviter?.name }),
+    code, isPlayer: inside, justJoined: now - (mySlot?.joinedAt ?? 0) < JUST_NOW_MS, isOrganizer: m.organizerId === me.id, isBooker: m.bookerId === me.id, isAdmin, editable,
+    canBook: canBookCourt(m, now), bookingSteps: bookingSteps(m), opens: now < bookingOpensAt(m.day) ? momentText(bookingOpensAt(m.day)) : null,
+    booker: nameOf(m.bookerId), organizer: nameOf(m.organizerId),
+    court: {
+      state: m.court.state, number: m.court.number, holder: m.court.holderId && inside ? nameOf(m.court.holderId) : null,
+      holderId: inside ? m.court.holderId : null, holderIsMe: m.court.holderId === me.id,
+    },
+    otherCourts: (taken[m.time] ?? []).filter((n) => n !== m.court.number),
+    hours: hours.filter((h) => h !== m.time && hasLead(m.day, h, now) && (taken[h] ?? []).length < 4),
+    share: canShare ? { text: shareText(m, dayShort(m.day), url), url } : null, elo: me.elo, gender: me.gender,
+  };
+}

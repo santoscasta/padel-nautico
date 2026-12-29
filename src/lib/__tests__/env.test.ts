@@ -1,24 +1,27 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { adminEmails, canSignIn, isDemo } from '../env';
 
-describe('env', () => {
-  afterEach(() => {
-    vi.resetModules();
-    vi.unstubAllEnvs();
+afterEach(() => vi.unstubAllEnvs());
+
+describe('entorno', () => {
+  it('abre la entrada solo con la base de datos y el acceso de Google', () => {
+    vi.stubEnv('DATABASE_URL', 'postgres://x');
+    vi.stubEnv('GOOGLE_CLIENT_ID', 'id');
+    vi.stubEnv('GOOGLE_CLIENT_SECRET', '');
+    expect(canSignIn()).toBe(false);
+    vi.stubEnv('GOOGLE_CLIENT_SECRET', 'secreto');
+    expect(canSignIn()).toBe(true);
   });
-
-  it('returns all required server env vars when set', async () => {
-    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'http://localhost:3000');
-    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://x.supabase.co');
-    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon-key');
-    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service-key');
-    vi.stubEnv('RESEND_API_KEY', 'resend-key');
-    const { getServerEnv } = await import('../env');
-    expect(getServerEnv().NEXT_PUBLIC_APP_URL).toBe('http://localhost:3000');
+  it('lee la lista de administradores sin importar mayúsculas ni espacios', () => {
+    vi.stubEnv('ADMIN_EMAILS', ' Uno@Example.com, ,dos@example.com');
+    expect(adminEmails()).toEqual(['uno@example.com', 'dos@example.com']);
   });
-
-  it('throws a readable error when a required var is missing', async () => {
-    vi.stubEnv('NEXT_PUBLIC_APP_URL', '');
-    const { getServerEnv } = await import('../env');
-    expect(() => getServerEnv()).toThrow(/NEXT_PUBLIC_APP_URL/);
+  it('la muestra no se enciende nunca junto a una base de datos', () => {
+    vi.stubEnv('PALA_DEMO', '1');
+    vi.stubEnv('VERCEL', '');
+    vi.stubEnv('DATABASE_URL', '');
+    expect(isDemo()).toBe(true);
+    vi.stubEnv('DATABASE_URL', 'postgres://x');
+    expect(isDemo()).toBe(false);
   });
 });
