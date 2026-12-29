@@ -4,6 +4,7 @@ import { eloOf } from '@/lib/domain/level';
 import type { Gender, Seat } from '@/lib/domain/match';
 import { addDays, dayOf, DAY_MS, HOUR, instant } from '@/lib/domain/time';
 import * as matches from '@/lib/service/matches';
+import * as members from '@/lib/service/members';
 import * as seats from '@/lib/service/seats';
 import * as social from '@/lib/service/social';
 import { seedCompetitions } from './competitions';
@@ -69,7 +70,7 @@ async function seed(): Promise<MemoryStore> {
   shift = -5 * DAY_MS;
 
   type Plan = Readonly<{ day: number; time: string; who: ReadonlyArray<number>; court?: number }> &
-    Partial<Pick<matches.NewMatch, 'visibility' | 'range' | 'kind'>>;
+    Partial<Pick<matches.NewMatch, 'visibility' | 'range' | 'kind' | 'friendly'>>;
   const make = async ({ day, time, who, court, ...rest }: Plan) => {
     const m = await matches.createMatch(deps, demoId(who[0]), {
       day: addDays(today, day), time, visibility: 'abierto', range: 'amplio', kind: 'todos', ...rest, court: null,
@@ -125,6 +126,9 @@ async function seed(): Promise<MemoryStore> {
   await social.setAvailability(deps, demoId(1), { on: true, slots: ['1-noche', '5-manana'] });
   await seedCompetitions({ deps, person: demoId, goTo });
   shift = 0;
+  await make({ day: 6, time: '18:00', who: [14, 13], kind: 'mixto' });
+  await make({ day: 6, time: '12:00', who: [3, 11], friendly: true });
+  await members.adjustLevel(deps, demoId(4), demoId(1), '4,0', 'Tus últimos rivales tenían menos nivel del que marcaban.');
   for (const n of [1, 4]) {
     const old = (await store.listNotices(demoId(n), 200)).slice(UNREAD);
     for (const notice of old) await store.markRead(demoId(n), notice.id);

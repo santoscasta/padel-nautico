@@ -2,7 +2,7 @@
  * Lista de espera. Una plaza libre se ofrece por turnos y queda guardada para quien lo tiene; si el partido está
  * al caer no hay turnos: se avisa a todos y entra quien llegue antes. El turno no corre en horas de silencio.
  */
-import type { Match, NoticeDraft, Waiter } from './match';
+import { freeSeats, seatFits, type Gender, type Match, type NoticeDraft, type Waiter } from './match';
 import { isQuiet, quietEnd, turnLimit } from './notice-push';
 import { hrefOf, notify, when } from './notices';
 import { addDays, clockOf, DAY_MS, dayOf, HOUR, instant, MINUTE, startOf } from './time';
@@ -19,13 +19,27 @@ type Change = Readonly<{ match: Match; notices: ReadonlyArray<NoticeDraft> }>;
 
 export const waiterOf = (m: Match, id: string): Waiter | null => m.waiting.find((w) => w.memberId === id) ?? null;
 const offers = (m: Match): ReadonlyArray<Waiter> => m.waiting.filter((w) => w.until !== null);
-const free = (m: Match): number => 4 - m.players.length;
-/** Plazas en las que puede entrar esa persona: las que no están guardadas para otra. */
-export const seatsFor = (m: Match, id: string | null): number =>
-  free(m) - offers(m).filter((w) => w.memberId !== id).length;
+/** Plazas libres. En un mixto, con `gender`, solo las suyas. */
+const free = (m: Match, gender?: Gender): number =>
+  freeSeats(m).filter((s) => !gender || seatFits(m.kind, s, gender)).length;
+/** Plazas en las que puede entrar esa persona: las que no están guardadas para otra. En un mixto hace falta su `gender`. */
+export function seatsFor(m: Match, id: string | null, gender?: Gender): number {
+  const own = m.kind === 'mixto' && id !== null ? gender ?? waiterOf(m, id)?.gender : undefined;
+  return free(m, own) - offers(m).filter((w) => w.memberId !== id && (!own || w.gender === own)).length;
+}
 /** Hasta cuándo están guardadas todas las plazas libres, o null si alguna es para cualquiera. */
 export const heldUntil = (m: Match): number | null =>
   free(m) > 0 && seatsFor(m, null) <= 0 ? Math.min(...offers(m).map((w) => w.until as number)) : null;
+
+/** Por qué no hay plaza para esa persona aunque el partido no esté completo. */
+export function heldText(m: Match, gender: Gender): string {
+  if (free(m, gender) === 0) {
+    const who = gender === 'mujer' ? ['un hombre', 'hombres'] : ['una mujer', 'mujeres'];
+    return free(m) === 1 ? `La plaza libre es para ${who[0]}.` : `Las plazas libres son para ${who[1]}.`;
+  }
+  const until = Math.min(...offers(m).filter((w) => m.kind !== 'mixto' || w.gender === gender).map((w) => w.until as number));
+  return `La plaza está guardada para la lista de espera hasta las ${clockOf(until)}.`;
+}
 
 /** A partir de qué momento deja de haber turnos: tres horas antes, o al empezar la noche anterior a un partido temprano. */
 export function turnsEndAt(m: Match): number {
@@ -52,7 +66,7 @@ function callEveryone(m: Match): Change {
   const match: Match = { ...m, waiting: m.waiting.map((w) => ({ ...w, until: null })) };
   return {
     match,
-    notices: notify(match, match.waiting.map((w) => w.memberId), 'plaza_libre', `Hay una plaza libre el ${when(m)}. Entra quien llegue antes.`, true),
+    notices: notify(match, match.waiting.filter((w) => free(m, w.gender) > 0).map((w) => w.memberId), 'plaza_libre', `Hay una plaza libre el ${when(m)}. Entra quien llegue antes.`, true),
   };
 }
 
@@ -62,9 +76,12 @@ export function offerSeats(m: Match, now: number): Change {
   const announced: Match = { ...m, announceAt: m.fixture ? null : now + ANNOUNCE_DELAY_MS };
   if (m.waiting.length === 0) return { match: announced, notices: [] };
   if (isLastCall(m, now)) return callEveryone(announced);
-  const next = m.waiting.filter((w) => w.until === null).slice(0, Math.max(0, seatsFor(m, null))).map((w) => w.memberId);
   const until = addAwake(now, startOf(m) - now >= DAY_MS ? LONG_TURN : SHORT_TURN);
-  const waiting = m.waiting.map((w) => (next.includes(w.memberId) ? { ...w, until } : w));
+  // Por orden de llegada, a cada uno solo si queda una plaza que le valga.
+  const waiting = m.waiting.reduce<ReadonlyArray<Waiter>>((list, w) => (
+    w.until === null && seatsFor({ ...m, waiting: list }, w.memberId) > 0 ? list.map((x) => (x === w ? { ...w, until } : x)) : list
+  ), m.waiting);
+  const next = m.waiting.filter((w, i) => w !== waiting[i]).map((w) => w.memberId);
   const offered: Match = { ...m, waiting };
   // Si la lista no cubre todas las plazas, la que sobra es para cualquiera.
   const match: Match = seatsFor(offered, null) > 0 ? { ...offered, announceAt: announced.announceAt } : offered;

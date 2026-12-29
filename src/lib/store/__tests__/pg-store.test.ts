@@ -54,6 +54,21 @@ describe('socios', () => {
   });
 });
 
+describe('ajuste de nivel', () => {
+  it('lo anota una sola vez, cierra el cuestionario y se borra con la cuenta', async () => {
+    const eva = member('Eva');
+    await store.insertMember(eva);
+    const change = { memberId: eva.id, adminId: ana.id, before: 1200.5, after: 1400 };
+    expect(await store.adjustElo(change)).toBe(true);
+    expect(await store.adjustElo(change)).toBe(false);
+    expect((await store.getMember(eva.id))?.elo).toBe(1400);
+    expect(await store.levelsOf(eva.id, 5)).toMatchObject([{ outcome: 'ajuste', matchId: null, before: 1200.5, after: 1400 }]);
+    expect(await store.setInitialElo(eva.id, 1000)).toBe(false);
+    await store.forget(eva.id);
+    expect(await store.levelsOf(eva.id, 5)).toEqual([]);
+  });
+});
+
 describe('partidos', () => {
   it('enseña los abiertos a todos y los privados solo a quien juega', async () => {
     const open = make([ana.id], { visibility: 'abierto' });
@@ -150,4 +165,10 @@ describe('sesiones', () => {
     expect(await store.readPhoto(id)).toBeNull();
     expect(await store.getMember(id)).toMatchObject({ status: 'borrado', email: null, firstName: null });
   });
+});
+
+it('guarda un partido mixto y amistoso', async () => {
+  const m = make([ana.id], { kind: 'mixto', friendly: true, day: '2027-01-20' });
+  expect(await save(m)).toBe('ok');
+  expect(await store.getMatch(m.id)).toMatchObject({ kind: 'mixto', friendly: true });
 });

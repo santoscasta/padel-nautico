@@ -4,7 +4,7 @@ import * as cmd from '@/lib/domain/commands';
 import { inRange, levelOf } from '@/lib/domain/level';
 import { isPlayer, kindFits, type Match } from '@/lib/domain/match';
 import { dayOf, instant } from '@/lib/domain/time';
-import { waiterOf } from '@/lib/domain/waitlist';
+import { seatsFor, waiterOf } from '@/lib/domain/waitlist';
 import type { Member } from '@/lib/store/types';
 import { NotFoundError, shortName, TEXT_NO_MATCH, type Deps } from './deps';
 import { inTurn } from './in-turn';
@@ -49,8 +49,8 @@ export const declineInvite = (deps: Deps, actor: string, id: string): Promise<Ma
     return cmd.declineInvite(m, actor, ctx);
   });
 
-export const fitsMatch = (m: Pick<Match, 'visibility' | 'range' | 'kind'>, who: Member): boolean =>
-  m.visibility === 'privado' || (who.elo !== null && inRange(who.elo, m.range) && kindFits(m.kind, who.gender));
+export const fitsMatch = (m: Match, who: Member): boolean => m.visibility === 'privado'
+  || (who.elo !== null && inRange(who.elo, m.range) && kindFits(m.kind, who.gender) && seatsFor(m, who.id, who.gender) > 0);
 
 async function assertQuota(deps: Deps, actor: string, adding: number): Promise<void> {
   const today = instant(dayOf(deps.now()), '00:00');

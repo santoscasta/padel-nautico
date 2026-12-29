@@ -39,7 +39,7 @@ export async function setMail(on: boolean): Promise<Result> {
 
 export async function setGender(gender: string): Promise<Result> {
   return asMember(async ({ member }, deps) => {
-    await deps.store.updateMember(member.id, ['aprobado'], { gender: z.enum(['mujer', 'hombre', 'nd']).parse(gender) });
+    await members.setGender(deps, member.id, z.enum(['mujer', 'hombre', 'nd']).parse(gender));
     return { message: 'Guardado.' };
   });
 }
@@ -106,6 +106,12 @@ export async function correctMember(id: string, input: Record<string, unknown>):
   return asAdmin(async (_, deps) => {
     await members.correctMember(deps, Id.parse(id), input);
     return { message: 'Datos corregidos.' };
+  });
+}
+export async function adjustLevel(id: string, level: string, reason: string): Promise<Result> {
+  return asAdmin(async ({ member }, deps) => {
+    await members.adjustLevel(deps, member.id, Id.parse(id), z.string().max(5).parse(level), z.string().parse(reason));
+    return { message: 'Nivel ajustado.' };
   });
 }
 export async function saveHours(hours: string[]): Promise<Result> {

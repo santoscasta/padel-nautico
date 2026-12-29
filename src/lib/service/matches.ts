@@ -7,11 +7,11 @@ import { seatInFixture } from '@/lib/domain/fixture-match';
 import { slotOf } from '@/lib/domain/availability';
 import { ELO_MIN, inRange, levelOf, rangeAround, type RangeKind } from '@/lib/domain/level';
 import {
-  isPlayer, kindFits, NO_EXTRA, TEXT_DAY_TAKEN, TEXT_NO_LEVEL,
+  isPlayer, kindFits, NO_EXTRA, SEATS, seatFits, TEXT_DAY_TAKEN, TEXT_NO_LEVEL,
   type FixtureRef, type Match, type MatchKind, type Outcome, type Seat, type Teams, type Visibility,
 } from '@/lib/domain/match';
 import type { SetScore } from '@/lib/domain/score';
-import { ANNOUNCE_DELAY_MS } from '@/lib/domain/waitlist';
+import { ANNOUNCE_DELAY_MS, seatsFor } from '@/lib/domain/waitlist';
 import { addDays, bookingOpensAt, dayOf, instant, isDay, MAX_DAYS_AHEAD, momentText, type Clock, type Day } from '@/lib/domain/time';
 import type { CommitResult, Member } from '@/lib/store/types';
 import { followFixture, leaveCompetitions, settleCompetitions } from './competitions';
@@ -32,7 +32,8 @@ async function interestedIn(deps: Deps, m: Match): Promise<Ctx['interested']> {
   if (m.announceAt === null || m.announceAt > now) return [];
   const found = await deps.store.social.seekers(slotOf(m.day, m.time), m.day, instant(dayOf(now), '00:00'));
   return found
-    .filter(({ member }) => inRange(member.elo as number, m.range) && kindFits(m.kind, member.gender))
+    .filter(({ member }) => inRange(member.elo as number, m.range) && kindFits(m.kind, member.gender)
+      && seatsFor(m, member.id, member.gender) > 0)
     .map(({ member, heard }) => ({ id: member.id, sound: heard < MAX_HEARD_PER_DAY }));
 }
 
@@ -45,7 +46,7 @@ async function contextFor(deps: Deps, m: Match, extra: ReadonlyArray<string> = [
   const byId = new Map(people.map((p) => [p.id, p]));
   const person = (id: string): Person => {
     const p = byId.get(id);
-    return { id, name: shortName(p), elo: p?.elo ?? ELO_MIN, rated: p?.rated ?? 0 };
+    return { id, name: shortName(p), elo: p?.elo ?? ELO_MIN, rated: p?.rated ?? 0, gender: p?.gender ?? 'nd' };
   };
   return { now: deps.now(), person, admins: admins.map((a) => a.id), interested };
 }
@@ -131,6 +132,8 @@ export type NewMatch = Readonly<{
   range: RangeKind;
   kind: MatchKind;
   court: number | null;
+  /** Amistoso: no mueve el nivel. */
+  friendly?: boolean;
   /** Partido que se repite: se invita a los otros tres. */
   repeatOf?: string | null;
   invite?: ReadonlyArray<string>;
@@ -156,13 +159,16 @@ async function withInvites(deps: Deps, actor: string, m: Match, { repeatOf, invi
 
 function draftOf(me: Member & { elo: number }, input: NewMatch, fixture: FixtureRef | null, now: number): Match {
   const open = input.visibility === 'abierto';
+  const kind: MatchKind = open ? input.kind : 'todos';
+  const seat = fixture ? seatInFixture(fixture.teams, me.id) : SEATS.find((s) => seatFits(kind, s, me.gender)) ?? 1;
   return {
     ...NO_EXTRA, known: [me.id], announceAt: open ? now + ANNOUNCE_DELAY_MS : null, repeatOf: input.repeatOf ?? null, fixture,
+    friendly: !fixture && (input.friendly ?? false),
     id: randomUUID(), code: randomBytes(12).toString('base64url'), day: input.day, time: input.time,
     visibility: input.visibility,
-    range: rangeAround(me.elo, open ? input.range : 'cualquiera'), kind: open ? input.kind : 'todos',
+    range: rangeAround(me.elo, open ? input.range : 'cualquiera'), kind,
     organizerId: me.id, bookerId: me.id,
-    players: [{ memberId: me.id, seat: fixture ? seatInFixture(fixture.teams, me.id) : 1, joinedAt: now }],
+    players: [{ memberId: me.id, seat, joinedAt: now }],
     court: input.court === null
       ? { state: 'sin_reservar', number: null, holderId: null }
       : { state: 'reservada', number: input.court, holderId: me.id },
@@ -232,7 +238,7 @@ export const changeTime = (deps: Deps, actor: string, id: string, time: Clock) =
     return out;
   });
 
-export async function openToAll(deps: Deps, actor: string, id: string, range: RangeKind, kind: MatchKind) {
+export async function openToAll(deps: Deps, actor: string, id: string, range: RangeKind, kind: cmd.SameKind) {
   const me = await playable(deps, actor);
   if (!kindFits(kind, me.gender)) throw new RuleError('No puedes abrir un partido de ese tipo.');
   return asPlayer(deps, id, actor, (m, ctx) => cmd.openToAll(m, actor, rangeAround(me.elo, range), kind, ctx));

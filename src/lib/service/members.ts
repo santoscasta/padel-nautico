@@ -1,8 +1,10 @@
 /** Alta, nivel, perfil y administración de socios. */
 import { z } from 'zod';
 import { RuleError } from '@/lib/domain/commands';
-import { eloFromAnswers } from '@/lib/domain/level';
+import { eloFromAnswers, eloOf, formatLevelFine, levelOf } from '@/lib/domain/level';
+import type { Gender } from '@/lib/domain/match';
 import { minutesOf } from '@/lib/domain/time';
+import { waiterOf } from '@/lib/domain/waitlist';
 import type { Member } from '@/lib/store/types';
 import { activeAdmins, NotFoundError, type Deps } from './deps';
 import { leaveAll } from './matches';
@@ -68,7 +70,7 @@ export async function saveLevel(deps: Deps, id: string, answers: ReadonlyArray<n
   const elo = eloFromAnswers(answers);
   if (elo === null) throw new RuleError('Elige una respuesta para seguir.');
   if (!(await deps.store.setInitialElo(id, elo))) {
-    throw new RuleError('Tu nivel ya se mueve con tus partidos. No se puede repetir el cuestionario.');
+    throw new RuleError('Tu nivel ya no depende del cuestionario. No se puede repetir.');
   }
 }
 
@@ -125,6 +127,33 @@ export async function correctMember(deps: Deps, id: string, input: unknown): Pro
   const data = parse(PersonSchema, input);
   const ok = await deps.store.updateMember(id, ['pendiente', 'aprobado', 'rechazado', 'suspendido'], data);
   if (!ok) throw new NotFoundError('No encontramos a nadie con esos datos.');
+}
+
+/** En un mixto decide qué plaza ocupa o espera: antes de cambiarlo hay que salir de los que están por jugar. */
+export async function setGender(deps: Deps, id: string, gender: Gender): Promise<void> {
+  const [mine, hopeful] = await Promise.all([deps.store.listForMember(id), deps.store.social.hopefulFor(id)]);
+  const tied = mine.some((m) => m.status === 'programado' && m.kind === 'mixto') || hopeful.some((m) => m.kind === 'mixto' && waiterOf(m, id));
+  if (tied) throw new RuleError('Tienes un partido mixto por jugar o esperas plaza en uno. Sal de él antes de cambiar esto.');
+  await deps.store.updateMember(id, ['aprobado'], { gender });
+}
+
+const LevelInput = z.string().trim().regex(/^([1-6]([.,]\d)?|7([.,]0)?)$/).transform((v) => Math.round(Number(v.replace(',', '.')) * 10));
+
+/** Corrige el nivel de otra persona. Los partidos ya jugados no se recalculan. */
+export async function adjustLevel(deps: Deps, admin: string, id: string, level: string, why: string): Promise<void> {
+  if (admin === id) throw new RuleError('Tu propio nivel lo tiene que ajustar otro administrador.');
+  const parsed = LevelInput.safeParse(level);
+  if (!parsed.success) throw new RuleError('Escribe un nivel entre 1,0 y 7,0, con un decimal como mucho.');
+  const reason = parseReason(why);
+  const before = (await deps.store.getMember(id))?.elo ?? null;
+  if (before === null) throw new RuleError('Esa persona aún no tiene nivel.');
+  if (levelOf(before) === parsed.data) throw new RuleError('Ese ya es su nivel.');
+  const after = eloOf(parsed.data);
+  if (!(await deps.store.adjustElo({ memberId: id, adminId: admin, before, after }))) {
+    throw new RuleError('Su nivel o su cuenta acaban de cambiar. Míralo otra vez.');
+  }
+  await deps.store.addNotice(account(id,
+    `Un administrador ha ajustado tu nivel de ${formatLevelFine(before)} a ${formatLevelFine(after)}. Motivo: ${reason}`, '/app/perfil'), false);
 }
 
 const FIRST_HOUR = 9 * 60;

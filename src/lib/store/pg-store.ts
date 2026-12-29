@@ -5,11 +5,11 @@ import type { Db } from './db';
 import { MATCH, MEMBER } from './sql';
 import { PgCompetitions } from './pg-competitions';
 import { PgSocial } from './pg-social';
-import { commitPayload, levelFrom, matchFrom, memberFrom, memberPatchRow, memberRow, noticeFrom, noticeRow } from './rows';
+import { commitPayload, entryFrom, levelFrom, matchFrom, memberFrom, memberPatchRow, memberRow, noticeFrom, noticeRow } from './rows';
 import { searchWords } from './search';
 import {
   DEFAULT_HOURS, PUSH_RETRY_MS,
-  type Commit, type CommitResult, type CompetitionStore, type MailState, type Member, type MemberPatch, type MemberStatus, type OutgoingMail, type OutgoingPush, type SocialStore, type Store, type VapidKeys,
+  type Commit, type CommitResult, type CompetitionStore, type LevelAdjustment, type MailState, type Member, type MemberPatch, type MemberStatus, type OutgoingMail, type OutgoingPush, type SocialStore, type Store, type VapidKeys,
 } from './types';
 
 type Row = Record<string, unknown>;
@@ -77,7 +77,14 @@ export class PgStore implements Store {
   }
   async setInitialElo(id: string, elo: number) {
     return (await this.all(
-      `update club_members set elo = $2 where id = $1 and rated = 0 and status in ('pendiente','aprobado') returning id`, id, elo)).length === 1;
+      `update club_members set elo = $2 where id = $1 and rated = 0 and status in ('pendiente','aprobado')
+        and not exists (select 1 from club_level_adjustments where member_id = $1) returning id`, id, elo)).length === 1;
+  }
+  async adjustElo({ memberId, adminId, before, after }: LevelAdjustment) {
+    return (await this.all(`with changed as (
+        update club_members set elo = $4 where id = $1 and elo = $3 and status = 'aprobado' returning id)
+      insert into club_level_adjustments (member_id, admin_id, before, after) select id, $2, $3, $4 from changed returning id`,
+      memberId, adminId, before, after)).length === 1;
   }
   async forget(id: string) {
     await this.all('select club_forget($1)', id);
@@ -116,7 +123,11 @@ export class PgStore implements Store {
   }
 
   levelsOf(memberId: string, limit: number) {
-    return this.list(levelFrom, `${LEVEL} where member_id = $1 order by created_at desc limit $2`, memberId, limit);
+    return this.list(entryFrom, `select to_jsonb(l) as r from (
+        select match_id, member_id, before, after, outcome, created_at from club_level_changes where member_id = $1
+        union all
+        select null, member_id, before, after, 'ajuste', created_at from club_level_adjustments where member_id = $1
+      ) l order by l.created_at desc limit $2`, memberId, limit);
   }
   async levelsIn(matchIds: ReadonlyArray<string>) {
     return matchIds.length === 0 ? [] : this.list(levelFrom, `${LEVEL} where match_id = any($1::uuid[])`, [...matchIds]);

@@ -8,7 +8,7 @@ import { useAct } from '@/components/ui/useAct';
 import { competitionError, PAIR_LIMITS } from '@/lib/domain/competition/create';
 import type { Format } from '@/lib/domain/competition/types';
 import { formatTenths, LEVEL_MAX, LEVEL_MIN } from '@/lib/domain/level';
-import type { MatchKind } from '@/lib/domain/match';
+import type { SameKind } from '@/lib/domain/commands';
 import { dayLong } from '@/lib/domain/time';
 
 type Props = { today: string; closesOn: string; mondays: ReadonlyArray<string>; firstMonday: string };
@@ -28,7 +28,7 @@ function LevelSelect({ name, label, value, onChange }: { name: string; label: st
 function useCompetitionForm({ closesOn: firstClose, firstMonday }: Props) {
   const [format, setFormat] = useState<Format>('liga');
   const [name, setName] = useState('');
-  const [kind, setKind] = useState<MatchKind>('todos');
+  const [kind, setKind] = useState<SameKind>('todos');
   const [range, setRange] = useState({ min: LEVEL_MIN, max: LEVEL_MAX });
   const [maxPairs, setMaxPairs] = useState<number>(PAIR_LIMITS.liga.initial);
   const [closesOn, setClosesOn] = useState(firstClose);
@@ -62,7 +62,7 @@ function Form({ onDone, ...props }: Props & { onDone: () => void }) {
         ]}
       />
       <TextField name="nombre" label="Nombre" hint="Por ejemplo, Liga de primavera." maxLength={40} value={v.name} onChange={(e) => set.setName(e.target.value)} />
-      <Choice<MatchKind>
+      <Choice<SameKind>
         name="tipo" legend="Tipo" columns={2} value={v.kind} onChange={set.setKind}
         options={[{ value: 'todos', label: 'Todos' }, { value: 'femenino', label: 'Femenino' }, { value: 'masculino', label: 'Masculino' }]}
       />

@@ -39,7 +39,9 @@ export type Notice = Readonly<{
   createdAt: number;
 }>;
 
-export type LevelEntry = LevelChange & Readonly<{ matchId: string; createdAt: number }>;
+export type MatchLevel = LevelChange & Readonly<{ matchId: string; createdAt: number }>;
+export type LevelEntry = MatchLevel | (Omit<LevelChange, 'outcome'> & Readonly<{ outcome: 'ajuste'; matchId: null; createdAt: number }>);
+export type LevelAdjustment = Readonly<{ memberId: string; adminId: string; before: number; after: number }>;
 export type CommitResult = 'ok' | 'conflicto' | 'dia_ocupado' | 'pista_ocupada' | 'ya_repetido';
 export type Commit = Readonly<{
   match: Match;
@@ -139,8 +141,10 @@ export interface Store extends PushStore {
   insertMember(member: Member): Promise<boolean>;
   /** Cambia un socio solo si sigue en uno de los estados indicados. */
   updateMember(id: string, from: ReadonlyArray<MemberStatus>, patch: MemberPatch): Promise<boolean>;
-  /** Guarda el nivel inicial solo si aún no tiene partidos que cuenten. */
+  /** Guarda el nivel inicial solo si aún no tiene partidos que cuenten ni se lo ha ajustado un administrador. */
   setInitialElo(id: string, elo: number): Promise<boolean>;
+  /** Cambia el nivel de un socio aprobado y lo anota. Falso si ya no era `before`. */
+  adjustElo(change: LevelAdjustment): Promise<boolean>;
   /** Borra sus datos y su acceso. */
   forget(id: string): Promise<void>;
 
@@ -154,8 +158,9 @@ export interface Store extends PushStore {
   courtsTaken(day: Day): Promise<Readonly<Record<Clock, ReadonlyArray<number>>>>;
   commit(change: Commit): Promise<CommitResult>;
 
+  /** Los últimos cambios de su nivel, también los ajustes. */
   levelsOf(memberId: string, limit: number): Promise<ReadonlyArray<LevelEntry>>;
-  levelsIn(matchIds: ReadonlyArray<string>): Promise<ReadonlyArray<LevelEntry>>;
+  levelsIn(matchIds: ReadonlyArray<string>): Promise<ReadonlyArray<MatchLevel>>;
 
   listNotices(memberId: string, limit: number): Promise<ReadonlyArray<Notice>>;
   countUnread(memberId: string): Promise<number>;

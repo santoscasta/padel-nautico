@@ -2,7 +2,7 @@
 import { nextAt } from '@/lib/domain/advance';
 import { NO_EXTRA, type Match, type MatchExtra, type NoticeDraft, type Proposal, type Seat } from '@/lib/domain/match';
 import { pushAt } from '@/lib/domain/notice-push';
-import type { Commit, LevelEntry, Member, MemberPatch, Notice } from './types';
+import type { Commit, LevelEntry, MatchLevel, Member, MemberPatch, Notice } from './types';
 
 type Row = Record<string, unknown>;
 const ms = (v: unknown): number => Date.parse(String(v));
@@ -90,8 +90,8 @@ export const noticeRow = (n: NoticeDraft, now: number): Row => ({
   push_text: n.push?.text ?? null, push_at: n.push ? iso(pushAt(n.push, now)) : null,
 });
 
-const extraRow = ({ waiting, missed, invites, barred, known, announceAt, fixture }: MatchExtra): Row =>
-  ({ waiting, missed, invites, barred, known, announceAt, fixture });
+const extraRow = ({ waiting, missed, invites, barred, known, announceAt, fixture, friendly }: MatchExtra): Row =>
+  ({ waiting, missed, invites, barred, known, announceAt, fixture, friendly });
 
 export function commitPayload({ match: m, expected, notices, levels }: Commit, now: number): Row {
   return {
@@ -117,7 +117,9 @@ export const noticeFrom = (r: Row): Notice => ({
   readAt: msOrNull(r.read_at), createdAt: ms(r.created_at),
 });
 
-export const levelFrom = (r: Row): LevelEntry => ({
-  matchId: String(r.match_id), memberId: String(r.member_id), before: Number(r.before), after: Number(r.after),
-  outcome: r.outcome as LevelEntry['outcome'], createdAt: ms(r.created_at),
-});
+/** Un cambio de nivel, venga de un partido o de un administrador. */
+export const entryFrom = (r: Row): LevelEntry => ({
+  matchId: text(r.match_id), memberId: String(r.member_id), before: Number(r.before), after: Number(r.after),
+  outcome: r.outcome, createdAt: ms(r.created_at),
+} as LevelEntry);
+export const levelFrom = (r: Row): MatchLevel => entryFrom(r) as MatchLevel;

@@ -57,7 +57,7 @@ async function worded(deps: Deps, told: ReadonlyArray<Told>): Promise<ReadonlyAr
   const people = new Map((await deps.store.getMembers([...new Set(ids)])).map((m) => [m.id, m]));
   const nameOf = (id: string): string => shortName(people.get(id));
   const noteOf = (m: Match): string => {
-    const person = (id: string) => ({ id, name: nameOf(id), elo: 0, rated: 0 });
+    const person = (id: string) => ({ id, name: nameOf(id), elo: 0, rated: 0, gender: 'nd' as const });
     const why = m.reason && m.reason !== REASON_DROPPED ? ` Motivo: ${m.reason}` : '';
     return `${holderReminder(m, { now: 0, admins: [], person })}${why}`;
   };

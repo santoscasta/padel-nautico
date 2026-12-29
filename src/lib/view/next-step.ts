@@ -28,7 +28,9 @@ const whyFull = (wait: string): string => (wait === TEXT_CLOSED || wait === TEXT
 function outside(m: Match, me: string, now: number, { join, wait = join, inviter }: Gate): NextStep {
   const waiter = waiterOf(m, me);
   if (waiter?.until && join === null) return { do: 'turno', text: `Hay una plaza para ti hasta ${limitFrom(waiter.until, now)}.` };
-  if (inviter && inviteFor(m, me)?.answer === null && seatsFor(m, me) > 0) {
+  // En un mixto puede no quedar plaza de las suyas: entonces lo útil es la lista de espera.
+  const canOnlyWait = join !== null && wait === null;
+  if (inviter && !canOnlyWait && inviteFor(m, me)?.answer === null && seatsFor(m, me) > 0) {
     return { do: 'invitado', text: `${inviter} te invita a este partido.`, block: join };
   }
   if (join === null) return { do: 'unirse' };
@@ -74,7 +76,7 @@ export function nextStepFor(m: Match, me: string, now: number, gate: Gate): Next
       const why = accept ? '' : whyNotSeal(m, me);
       return m.status === 'propuesto'
         ? { do: 'confirmar', accept, text: `${why}${until}, se dará por confirmado.` }
-        : { do: 'responder', accept, text: `${why}${until}, decidirá un administrador.` };
+        : { do: 'responder', accept, text: `${why}${until}, ${m.friendly ? 'el partido se queda sin resultado' : 'decidirá un administrador'}.` };
     }
     case 'en_revision': return say('No hay acuerdo. Lo está revisando un administrador.');
     case 'cerrado': return say('');
@@ -91,7 +93,8 @@ export function offerFor(m: Match, me: string): 'turno' | 'invitacion' | null {
 
 /** Partidos en los que alguien espera algo de esta persona. */
 export function isMyTurn(m: Match, me: string, now: number): boolean {
-  if (m.status === 'por_resultado') return now >= resultOpensAt(m);
+  // El tanteo de un amistoso se puede apuntar, pero no se le pide a nadie.
+  if (m.status === 'por_resultado') return !m.friendly && now >= resultOpensAt(m);
   if (m.status === 'programado') {
     return m.court.state === 'sin_reservar' && m.bookerId === me && canBookCourt(m, now);
   }
@@ -104,6 +107,8 @@ export function shareText(m: Match, day: string, link: string): string {
     `Pádel en el Náutico, ${day} a las ${m.time}.`,
     missing > 0 ? (missing === 1 ? 'Falta 1.' : `Faltan ${missing}.`) : '',
     m.visibility === 'abierto' ? rangeSentence(m) : '',
+    m.kind === 'mixto' ? 'Mixto.' : '',
+    m.friendly ? 'Amistoso.' : '',
     `Apúntate aquí: ${link}`,
   ];
   return parts.filter(Boolean).join(' ');

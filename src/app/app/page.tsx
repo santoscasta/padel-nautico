@@ -22,7 +22,7 @@ const urlFor = (day: Day, all: boolean): string => `/app?dia=${day}${all ? '&tod
 
 function suits(m: Match, me: Member): boolean {
   if (isPlayer(m, me.id)) return true;
-  return seatsFor(m, me.id) > 0 && kindFits(m.kind, me.gender) && (me.elo === null || inRange(me.elo, m.range));
+  return seatsFor(m, me.id, me.gender) > 0 && kindFits(m.kind, me.gender) && (me.elo === null || inRange(me.elo, m.range));
 }
 
 const byNeed = (a: Match, b: Match): number => a.time.localeCompare(b.time) || b.players.length - a.players.length;
@@ -110,7 +110,7 @@ export default async function MatchesPage({ searchParams }: PageProps<'/app'>) {
           <span className="min-w-0">{availabilityText(availability)}</span><ChevronRight aria-hidden="true" className="flex-none" />
         </Link>
         {busy && <Banner>Ya juegas este día, así que no puedes unirte a otro.</Banner>}
-        {list.map((m) => <MatchCard key={m.id} match={matchView(m, people, me.id)} canJoin={canJoin(m)} />)}
+        {list.map((m) => <MatchCard key={m.id} match={matchView(m, people, me.id)} canJoin={canJoin(m)} gender={me.gender} />)}
         {list.length === 0 && hidden === 0 && (
           <Empty actions={<Link href={createHref} className="boton boton-principal">Crear partido</Link>}>
             Nadie ha creado partido para {day === today ? 'hoy' : `el ${weekdayOf(day)}`}. Crea el primero y compártelo.

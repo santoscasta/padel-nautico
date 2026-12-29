@@ -44,7 +44,7 @@ export default async function ResultPage({ params }: PageProps<'/app/partidos/[i
         </>
       ) : (
         <ResultForm
-          matchId={id} me={me.id} teams={teams} sets={match.proposal?.sets ?? null} counter={counter} fixture={match.fixture && { decisive: match.fixture.decisive }}
+          matchId={id} me={me.id} teams={teams} sets={match.proposal?.sets ?? null} counter={counter} friendly={match.friendly} fixture={match.fixture && { decisive: match.fixture.decisive }}
           players={SEATS.flatMap((s) => {
             const slot = slotAt(match, s);
             return slot ? [seatView(people.get(slot.memberId), slot.memberId, s, me.id, true)] : [];

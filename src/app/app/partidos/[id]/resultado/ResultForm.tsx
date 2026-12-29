@@ -15,6 +15,7 @@ import type { SeatView } from '@/lib/view/match-view';
 
 type Props = {
   matchId: string; me: string; teams: Teams; sets: ReadonlyArray<SetScore> | null; counter: boolean; players: ReadonlyArray<SeatView>;
+  friendly: boolean;
   /** Partido de un cruce: las parejas no se cambian y, en torneo, tiene que haber ganador. */
   fixture?: Readonly<{ decisive: boolean }> | null;
 };
@@ -64,7 +65,7 @@ function PartnerSheet({ open, onClose, partner, onChoose, others }: PartnerProps
   );
 }
 
-export function ResultForm({ matchId, me, teams: firstTeams, sets: firstSets, counter, players, fixture = null }: Props) {
+export function ResultForm({ matchId, me, teams: firstTeams, sets: firstSets, counter, players, friendly, fixture = null }: Props) {
   const [teams, setTeams] = useState(firstTeams);
   const [sets, setSets] = useState<ReadonlyArray<SetScore>>(firstSets ?? [EMPTY, EMPTY]);
   const [pairing, setPairing] = useState(false);
@@ -126,12 +127,13 @@ export function ResultForm({ matchId, me, teams: firstTeams, sets: firstSets, co
       </div>
 
       <p role="status" className="cifras min-h-8 text-seccion">
-        {!problem && (winner ? (winner === mySide ? `Ganáis tú y ${nameOf(partner ?? '')}` : `Ganan ${pair(winner)}`) : 'Empate: no moverá el nivel')}
+        {!problem && (winner ? (winner === mySide ? `Ganáis tú y ${nameOf(partner ?? '')}` : `Ganan ${pair(winner)}`) : friendly ? 'Empate' : 'Empate: no moverá el nivel')}
       </p>
       {tried && <ErrorText>{problem}</ErrorText>}
       {error && <><ErrorText>{error}</ErrorText><Link href={`/app/partidos/${matchId}`} className="enlace">Ver el partido</Link></>}
+      {friendly && <p>Es amistoso: el nivel no cambia.</p>}
       <p>{counter
-        ? 'La otra pareja tendrá que aceptarla. Si no hay acuerdo, decidirá un administrador.'
+        ? `La otra pareja tendrá que aceptarla. Si no hay acuerdo, ${friendly ? 'el partido se queda sin resultado' : 'decidirá un administrador'}.`
         : 'La otra pareja tiene 48 horas para confirmarlo.'}</p>
       <button className="boton boton-principal" disabled={pending}>{pending ? 'Enviando…' : counter ? 'Enviar mi versión' : 'Enviar resultado'}</button>
 

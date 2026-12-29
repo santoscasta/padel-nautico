@@ -5,7 +5,7 @@ import { instant } from '../time';
 export const SATURDAY = '2026-12-26';
 export const at = (day: string, clock: string): number => instant(day, clock);
 
-export const person = (id: string, elo = 1200, rated = 10): Person => ({ id, name: `${id.toUpperCase()}.`, elo, rated });
+export const person = (id: string, elo = 1200, rated = 10): Person => ({ id, name: `${id.toUpperCase()}.`, elo, rated, gender: 'nd' });
 
 export function ctx(now: number, people: ReadonlyArray<Person> = [], admins: ReadonlyArray<string> = ['admin']): Ctx {
   return { now, admins, person: (id) => people.find((p) => p.id === id) ?? person(id) };

@@ -9,11 +9,12 @@ const Id = z.uuid();
 const SeatNumber = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
 const Clock = z.string().regex(/^\d{2}:\d{2}$/);
 const Range = z.enum(['parecido', 'amplio', 'cualquiera']);
-const Kind = z.enum(['todos', 'femenino', 'masculino']);
+const SameKind = z.enum(['todos', 'femenino', 'masculino']);
+const Kind = z.enum([...SameKind.options, 'mixto']);
 const Court = z.number().int().min(1).max(4);
 const NewMatch = z.object({
   day: z.string().max(10), time: Clock, visibility: z.enum(['abierto', 'privado']), range: Range, kind: Kind,
-  court: Court.nullable(),
+  court: Court.nullable(), friendly: z.boolean().optional(),
   repeatOf: Id.nullish(), invite: z.array(Id).max(30).optional(),
 });
 const Pair = z.tuple([Id, Id]);
@@ -88,7 +89,7 @@ export async function changeTime(id: string, time: string): Promise<Result> {
 
 export async function openToAll(id: string, range: string, kind: string): Promise<Result> {
   return asMember(async ({ member }, deps) => {
-    await matches.openToAll(deps, member.id, Id.parse(id), Range.parse(range), Kind.parse(kind));
+    await matches.openToAll(deps, member.id, Id.parse(id), Range.parse(range), SameKind.parse(kind));
     return { message: 'Ahora lo ven todos los socios.' };
   });
 }
@@ -112,8 +113,9 @@ export async function sendResult(id: string, input: ScoreInput, isCounter: boole
 export async function answerResult(id: string, answer: string): Promise<Result> {
   return asMember(async ({ member }, deps) => {
     const kind = z.enum(['confirmar', 'aceptar', 'rechazar']).parse(answer);
-    await matches.answerResult(deps, member.id, Id.parse(id), kind);
-    return { message: kind === 'rechazar' ? 'Decidirá un administrador.' : 'Resultado confirmado.' };
+    const { status } = await matches.answerResult(deps, member.id, Id.parse(id), kind);
+    if (kind !== 'rechazar') return { message: 'Resultado confirmado.' };
+    return { message: status === 'en_revision' ? 'Decidirá un administrador.' : 'El partido se queda sin resultado.' };
   });
 }
 

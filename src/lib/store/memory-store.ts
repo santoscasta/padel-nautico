@@ -7,7 +7,7 @@ import type { Match } from '@/lib/domain/match';
 import { DAY_MS, HOUR } from '@/lib/domain/time';
 import {
   DEFAULT_HOURS, PUSH_RETRY_MS,
-  type Commit, type CommitResult, type LevelEntry, type Member, type MemberStatus, type Notice, type MailState, type OutgoingMail,
+  type Commit, type CommitResult, type LevelAdjustment, type LevelEntry, type Member, type MemberStatus, type Notice, type MailState, type OutgoingMail,
   type OutgoingPush, type Store, type VapidKeys,
 } from './types';
 import { MemoryCompetitions } from './memory-competitions';
@@ -77,8 +77,16 @@ export class MemoryStore implements Store {
   }
   async setInitialElo(id: string, elo: number) {
     const m = this.members.get(id);
-    if (!m || m.rated > 0 || !['pendiente', 'aprobado'].includes(m.status)) return false;
+    const adjusted = this.levels.some((l) => l.memberId === id && l.outcome === 'ajuste');
+    if (!m || m.rated > 0 || adjusted || !['pendiente', 'aprobado'].includes(m.status)) return false;
     this.members.set(id, { ...m, elo });
+    return true;
+  }
+  async adjustElo({ memberId, before, after }: LevelAdjustment) {
+    const m = this.members.get(memberId);
+    if (m?.status !== 'aprobado' || m.elo !== before) return false;
+    this.members.set(memberId, { ...m, elo: after });
+    this.levels = [...this.levels, { memberId, before, after, outcome: 'ajuste', matchId: null, createdAt: this.clock() }];
     return true;
   }
   async forget(id: string) {
@@ -161,7 +169,9 @@ export class MemoryStore implements Store {
   async levelsOf(memberId: string, limit: number) {
     return this.levels.filter((l) => l.memberId === memberId).toReversed().slice(0, limit);
   }
-  async levelsIn(matchIds: ReadonlyArray<string>) { return this.levels.filter((l) => matchIds.includes(l.matchId)); }
+  async levelsIn(matchIds: ReadonlyArray<string>) {
+    return this.levels.flatMap((l) => (l.matchId !== null && matchIds.includes(l.matchId) ? [l] : []));
+  }
 
   async listNotices(memberId: string, limit: number) {
     return this.notices.filter((n) => n.memberId === memberId).toReversed().slice(0, limit);

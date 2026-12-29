@@ -3,7 +3,7 @@ import { closeSeats, holderReminder, notify, playerIds, when, type Ctx } from '.
 import { dateDropped, isInFixture, isOwnSeat, TEXT_FIXTURE } from './fixture-match';
 import type { LevelRange } from './level';
 import {
-  canBookCourt, COURTS, freeSeats, isFull, isPlayer, type Match, type MatchKind, type NoticeDraft, type Outcome, partnerSeat, type Seat, type Slot, slotAt, TEXT_FULL,
+  canBookCourt, COURTS, freeSeats, isFull, seatFits, seatGender, isPlayer, type Match, type MatchKind, type NoticeDraft, type Outcome, partnerSeat, type Seat, type Slot, slotAt, TEXT_FULL,
 } from './match';
 import { hopefulIds } from './notices';
 import { need } from './rule';
@@ -27,6 +27,8 @@ const player = (m: Match, actor: string): void => need(isPlayer(m, actor), TEXT_
 const notFixture = (m: Match): void => need(m.fixture === null, TEXT_FIXTURE);
 const ownSeat = (m: Match, actor: string, seat: Seat): void =>
   need(isOwnSeat(m, actor, seat), 'Tu plaza está al lado de tu pareja.');
+const fitsSeat = (m: Match, actor: string, seat: Seat, ctx: Ctx): void =>
+  need(seatFits(m.kind, seat, ctx.person(actor).gender), `Esa plaza es para ${seatGender(seat) === 'mujer' ? 'una mujer' : 'un hombre'}.`);
 const organizer = (m: Match, actor: string): void => need(m.organizerId === actor, TEXT_NOT_ORGANIZER);
 
 export const hasLead = (day: string, time: Clock, now: number): boolean =>
@@ -38,7 +40,8 @@ export function join(m: Match, actor: string, seat: Seat, ctx: Ctx): Outcome {
   need(!isFull(m), TEXT_FULL);
   need(freeSeats(m).includes(seat), 'Esa plaza se acaba de ocupar. Elige otra.');
   ownSeat(m, actor, seat);
-  need(seatsFor(m, actor) > 0, 'La plaza está guardada para la lista de espera.');
+  fitsSeat(m, actor, seat, ctx);
+  need(seatsFor(m, actor, ctx.person(actor).gender) > 0, 'La plaza está guardada para la lista de espera.');
   const match: Match = {
     ...m,
     players: [...m.players, { memberId: actor, seat, joinedAt: ctx.now }],
@@ -57,6 +60,7 @@ export function moveSeat(m: Match, actor: string, seat: Seat, ctx: Ctx): Outcome
   scheduled(m, ctx);
   player(m, actor);
   ownSeat(m, actor, seat);
+  fitsSeat(m, actor, seat, ctx);
   need(freeSeats(m).includes(seat), 'Esa plaza se acaba de ocupar. Elige otra.');
   return only({ ...m, players: m.players.map((p) => (p.memberId === actor ? { ...p, seat } : p)) });
 }
@@ -168,7 +172,10 @@ export function changeTime(m: Match, actor: string, time: Clock, ctx: Ctx): Outc
   ]);
 }
 
-export function openToAll(m: Match, actor: string, range: LevelRange, kind: MatchKind, ctx: Ctx): Outcome {
+/** Quien ya está dentro ocupa cualquier plaza, así que al abrirlo no puede pasar a mixto. */
+export type SameKind = Exclude<MatchKind, 'mixto'>;
+
+export function openToAll(m: Match, actor: string, range: LevelRange, kind: SameKind, ctx: Ctx): Outcome {
   scheduled(m, ctx);
   notFixture(m);
   organizer(m, actor);
@@ -194,7 +201,7 @@ export function wait(m: Match, actor: string, ctx: Ctx): Outcome {
   notFixture(m);
   return only({
     ...m,
-    waiting: [...m.waiting, { memberId: actor, since: ctx.now, until: null }],
+    waiting: [...m.waiting, { memberId: actor, since: ctx.now, until: null, ...(m.kind === 'mixto' && { gender: ctx.person(actor).gender }) }],
     missed: m.missed.filter((w) => w.memberId !== actor),
   });
 }

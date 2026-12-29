@@ -44,10 +44,10 @@ export function AltaForm({ initial }: { initial: AltaValues }) {
       />
       <div>
         <Choice<Gender>
-          name="gender" legend="Para partidos masculinos y femeninos" options={GENDERS} value={values.gender}
+          name="gender" legend="Para partidos masculinos, femeninos y mixtos" options={GENDERS} value={values.gender}
           onChange={(gender) => setValues((v) => ({ ...v, gender }))} error={fields.gender}
         />
-        <p className="mt-2 text-menor text-tinta-suave">Sirve para entrar en partidos femeninos o masculinos. No se muestra en tu perfil.</p>
+        <p className="mt-2 text-menor text-tinta-suave">Decide en qué partidos puedes entrar. No se muestra en tu perfil, pero en un mixto se ve por la plaza que ocupas.</p>
       </div>
       <div className="flex flex-col gap-2">
         <label className="opcion">

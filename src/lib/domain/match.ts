@@ -11,7 +11,7 @@ export const SEATS: ReadonlyArray<Seat> = [1, 2, 3, 4];
 export const COURTS = [1, 2, 3, 4] as const;
 
 export type Gender = 'mujer' | 'hombre' | 'nd';
-export type MatchKind = 'todos' | 'femenino' | 'masculino';
+export type MatchKind = 'todos' | 'femenino' | 'masculino' | 'mixto';
 export type Visibility = 'abierto' | 'privado';
 export type CourtState = 'sin_reservar' | 'reservada' | 'no_conseguida';
 export type MatchStatus =
@@ -23,8 +23,8 @@ export type Teams = Readonly<{ a: readonly [string, string]; b: readonly [string
 export type Proposal = Readonly<{ by: string; at: number; teams: Teams; sets: ReadonlyArray<SetScore> }>;
 export type Court = Readonly<{ state: CourtState; number: number | null; holderId: string | null }>;
 
-/** `until`: hasta cuándo se le guarda la plaza, si es su turno. */
-export type Waiter = Readonly<{ memberId: string; since: number; until: number | null }>;
+/** `until`: hasta cuándo se le guarda la plaza, si es su turno. `gender`: solo en los mixtos, donde decide qué plazas le valen. */
+export type Waiter = Readonly<{ memberId: string; since: number; until: number | null; gender?: Gender }>;
 /** `muted`: la otra persona no quiere invitaciones de quien la hizo. No la ve, y a quien invita no se le dice. */
 export type Invite = Readonly<{ memberId: string; by: string; at: number; answer: 'si' | 'no' | null; muted: boolean }>;
 /** Partido de un cruce de torneo o liga: solo entran esos cuatro y las parejas no cambian. */
@@ -43,9 +43,11 @@ export type MatchExtra = Readonly<{
   announceAt: number | null;
   repeatOf: string | null;
   fixture: FixtureRef | null;
+  /** Amistoso: su resultado no mueve el nivel. */
+  friendly: boolean;
 }>;
 export const NO_EXTRA: MatchExtra = {
-  waiting: [], missed: [], invites: [], barred: [], known: [], announceAt: null, repeatOf: null, fixture: null,
+  waiting: [], missed: [], invites: [], barred: [], known: [], announceAt: null, repeatOf: null, fixture: null, friendly: false,
 };
 
 export type Match = MatchExtra & Readonly<{
@@ -143,7 +145,7 @@ export function teamsFromSeats(m: Match): Teams | null {
 }
 
 export const kindText: Record<MatchKind, string> = {
-  todos: 'Todos', femenino: 'Femenino', masculino: 'Masculino',
+  todos: 'Todos', femenino: 'Femenino', masculino: 'Masculino', mixto: 'Mixto',
 };
 
 export function rangeText(r: LevelRange): string {
@@ -151,7 +153,12 @@ export function rangeText(r: LevelRange): string {
 }
 
 export const kindFits = (kind: MatchKind, gender: Gender): boolean =>
-  kind === 'todos' || (kind === 'femenino' ? gender === 'mujer' : gender === 'hombre');
+  kind === 'todos' || (kind === 'mixto' ? gender !== 'nd' : gender === (kind === 'femenino' ? 'mujer' : 'hombre'));
+
+/** En un mixto cada pareja es de una mujer y un hombre: la plaza dice de quién es. */
+export const seatGender = (seat: Seat): Gender => (seat % 2 === 1 ? 'mujer' : 'hombre');
+export const seatFits = (kind: MatchKind, seat: Seat, gender: Gender): boolean =>
+  kind !== 'mixto' || seatGender(seat) === gender;
 
 export type Joiner = Readonly<{ id: string; elo: number | null; level: Tenths | null; gender: Gender }>;
 
@@ -170,7 +177,7 @@ export function statusTag(m: Match): StatusTag {
       if (m.court.state === 'reservada') return { text: `Listo · Pista ${m.court.number}`, tone: 'cesped' };
       return { text: 'Completo · Falta pista', tone: 'cielo' };
     }
-    case 'por_resultado': return { text: 'Falta el resultado', tone: 'cielo' };
+    case 'por_resultado': return m.friendly ? { text: 'Jugado', tone: 'niebla' } : { text: 'Falta el resultado', tone: 'cielo' };
     case 'propuesto':
     case 'discutido': return { text: 'Por confirmar', tone: 'cielo' };
     case 'en_revision': return { text: 'En revisión', tone: 'cielo' };

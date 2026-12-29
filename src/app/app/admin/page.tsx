@@ -9,6 +9,7 @@ import { RequestCard } from '@/components/admin/RequestCard';
 import { ReviewActions } from '@/components/admin/ReviewActions';
 import { ScoreCard } from '@/components/match/ScoreCard';
 import { Empty } from '@/components/ui/Notice';
+import { formatLevel } from '@/lib/domain/level';
 import { isPlayer } from '@/lib/domain/match';
 import { capital, clockOf, dayOf, dayShort } from '@/lib/domain/time';
 import { freshDeps, peopleIn, pendingForAdmin } from '@/lib/queries';
@@ -59,8 +60,8 @@ async function Members({ store, me, text, onlyAbsent, now }: MembersProps) {
   return (
     <MemberSearch
       text={text} meId={me} onlyAbsent={onlyAbsent}
-      members={listed.map(({ id, status, firstName, lastName, memberNumber, email }) => ({
-        id, status, firstName: firstName ?? '', lastName: lastName ?? '', memberNumber: memberNumber ?? '', email: email ?? '',
+      members={listed.map(({ id, status, firstName, lastName, memberNumber, email, elo }) => ({
+        id, status, firstName: firstName ?? '', lastName: lastName ?? '', memberNumber: memberNumber ?? '', email: email ?? '', level: elo === null ? null : formatLevel(elo),
         absences: absences.get(id) ?? [],
       }))}
     />

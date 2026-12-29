@@ -46,19 +46,25 @@ function LevelCard({ me, elo }: { me: Member; elo: number }) {
 }
 
 function Changes({ entries }: { entries: ReadonlyArray<LevelEntry> }) {
-  const word = { gana: 'Ganaste', pierde: 'Perdiste', empata: 'Empate' } as const;
+  const word = { gana: 'Ganaste', pierde: 'Perdiste', empata: 'Empate', ajuste: 'Ajuste de un administrador' } as const;
   return (
     <section className="tarjeta p-5" aria-labelledby="cambios">
       <h2 id="cambios" className="mb-2 text-seccion">Últimos cambios</h2>
       <ul>
-        {entries.map((l) => (
-          <li key={l.matchId} className="border-t border-linea first:border-t-0">
-            <Link href={`/app/partidos/${l.matchId}`} className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 py-2 hover:underline">
+        {entries.map((l) => {
+          const inside = (
+            <>
               <span><time dateTime={dayOf(l.createdAt)} title={clockOf(l.createdAt)} className="cifras mr-3">{dayCompact(dayOf(l.createdAt))}</time>{word[l.outcome]}</span>
               <span className="cifras">{formatLevelFine(l.before)} → {formatLevelFine(l.after)}</span>
-            </Link>
-          </li>
-        ))}
+            </>
+          );
+          const line = 'flex min-h-12 flex-wrap items-center justify-between gap-x-3 py-2';
+          return (
+            <li key={l.matchId ?? l.createdAt} className="border-t border-linea first:border-t-0">
+              {l.matchId ? <Link href={`/app/partidos/${l.matchId}`} className={`${line} hover:underline`}>{inside}</Link> : <p className={line}>{inside}</p>}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -95,10 +101,10 @@ export default async function ProfilePage() {
           <Link href="/app/avisame" className={row}>Avísame si sale un partido<ChevronRight aria-hidden="true" /></Link>
           <Link href="/app/companeros" className={row}>Compañeros<ChevronRight aria-hidden="true" /></Link>
           <Link href="/app/competiciones" className={row}>Torneos y liga<ChevronRight aria-hidden="true" /></Link>
-          {me.rated === 0 && me.elo !== null && <Link href="/nivel" className={row}>Repetir cuestionario<ChevronRight aria-hidden="true" /></Link>}
+          {me.rated === 0 && me.elo !== null && !entries.some((l) => l.outcome === 'ajuste') && <Link href="/nivel" className={row}>Repetir cuestionario<ChevronRight aria-hidden="true" /></Link>}
           <details className="plegado border-t border-linea">
             <summary className={row}>Cómo funciona el nivel<ChevronDown aria-hidden="true" /></summary>
-            <p className="px-5 pb-5">Va de 1,0 a 7,0. Sube si ganas y baja si pierdes, y se mueve más cuando el resultado sorprende. Solo cuentan los resultados confirmados. Nadie puede cambiarlo a mano.</p>
+            <p className="px-5 pb-5">Va de 1,0 a 7,0. Sube si ganas y baja si pierdes, y se mueve más cuando el resultado sorprende. Solo cuentan los resultados confirmados, y los amistosos no lo mueven. Un administrador puede ajustarlo si no encaja contigo; en ese caso te avisamos con el motivo.</p>
           </details>
           {(canSendMail() || isDemo()) && <MailSwitch on={me.mail} className={row} />}
           <InstallApp className={row} />

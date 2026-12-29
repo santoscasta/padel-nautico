@@ -25,7 +25,7 @@ function opensText(day: Day, now: number): string | null {
     : 'La reserva se abre esta noche a las 00:00.';
 }
 
-const KINDS: ReadonlyArray<MatchKind> = ['todos', 'femenino', 'masculino'];
+const KINDS: ReadonlyArray<MatchKind> = ['todos', 'femenino', 'masculino', 'mixto'];
 const WEEK = 7;
 /** El próximo mismo día de la semana, desde mañana. */
 function sameWeekday(source: Day, today: Day): Day {
@@ -40,7 +40,7 @@ async function repeatOf(deps: Awaited<ReturnType<typeof freshDeps>>, me: string,
   const live = await deps.store.social.repeatOf(id);
   if (live) redirect(`/app/partidos/${live.id}`);
   const invitees = await repeatInvitees(deps, me, id);
-  return { id, time: source.time, day: sameWeekday(source.day, dayOf(deps.now())), names: invitees.map(shortName), missing: 3 - invitees.length };
+  return { id, friendly: source.friendly, time: source.time, day: sameWeekday(source.day, dayOf(deps.now())), names: invitees.map(shortName), missing: 3 - invitees.length };
 }
 
 export default async function NewMatchPage({ searchParams }: PageProps<'/app/partidos/nuevo'>) {

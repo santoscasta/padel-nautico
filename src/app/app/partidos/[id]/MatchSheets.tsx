@@ -5,8 +5,9 @@ import { SocialSheets, type SocialSheet } from './SocialSheets';
 import { Choice } from '@/components/ui/Choice';
 import { Confirm } from '@/components/ui/Confirm';
 import type { RangeKind } from '@/lib/domain/level';
-import { COURTS, type MatchKind, type Seat } from '@/lib/domain/match';
-import { kindOptions, rangeOptions } from '../nuevo/CreateForm';
+import type { SameKind } from '@/lib/domain/commands';
+import { COURTS, seatFits, type Seat } from '@/lib/domain/match';
+import { rangeOptions, sameKindOptions } from '../nuevo/CreateForm';
 import { BookingSheet } from './BookingSheet';
 import { holderText } from './CourtBlock';
 import type { MatchDetail } from './detail';
@@ -23,7 +24,7 @@ const holderNote = (d: MatchDetail) =>
 function JoinSheet({ detail: d, seat, onSeat, ...sheet }: Omit<Props, 'sheet' | 'onOpen'> & { open: boolean }) {
   const { seats } = d.view;
   const partner = seats[PARTNER[seat - 1] - 1];
-  const free = ([1, 2, 3, 4] as const).filter((n) => !seats[n - 1]);
+  const free = ([1, 2, 3, 4] as const).filter((n) => !seats[n - 1] && (!d.view.mixed || seatFits('mixto', n, d.gender)));
   return (
     <Confirm {...sheet} title="¿Te apuntas?" yes="Unirme" no="Ahora no" action={() => act.joinMatch(d.view.id, seat, d.code)}>
       <p>
@@ -85,12 +86,12 @@ function TimeSheet({ detail: d, ...sheet }: SheetProps) {
 
 function OpenSheet({ detail: d, elo, ...sheet }: SheetProps & { elo: number }) {
   const [range, setRange] = useState<RangeKind>('parecido');
-  const [kind, setKind] = useState<MatchKind>('todos');
-  const kinds = kindOptions(d.gender);
+  const [kind, setKind] = useState<SameKind>('todos');
+  const kinds = sameKindOptions(d.gender);
   return (
     <Confirm {...sheet} title="Abrir a todos los socios" yes="Abrir partido" no="Dejarlo privado" action={() => act.openToAll(d.view.id, range, kind)}>
       <Choice<RangeKind> name="rango" legend="Nivel" value={range} onChange={setRange} options={rangeOptions(elo)} />
-      {kinds.length > 1 && <Choice<MatchKind> name="tipo" legend="Tipo" columns={2} value={kind} onChange={setKind} options={kinds} />}
+      {kinds.length > 1 && <Choice<SameKind> name="tipo" legend="Tipo" columns={2} value={kind} onChange={setKind} options={kinds} />}
       <p>Lo verán todos los socios. No podrás volver a hacerlo privado.</p>
     </Confirm>
   );

@@ -4,7 +4,7 @@
  */
 import { formatLevelFine } from './level';
 import {
-  awaiting, isFull, RESPONSE_MS, RESULT_WINDOW_MS, REVIEW_MS,
+  awaiting, isFull, type Gender, RESPONSE_MS, RESULT_WINDOW_MS, REVIEW_MS,
   type Match, type NoticeDraft, type Outcome, type Proposal,
   responders,
 } from './match';
@@ -14,7 +14,7 @@ import { scoreText, winnerOf } from './score';
 import { endTurns, expireOffers, seatsFor, waitSteps } from './waitlist';
 import { addDays, BOOKING_REMINDER_MS, bookingOpensAt, HOUR, instant, MINUTE, momentText, startOf } from './time';
 
-export type Person = Readonly<{ id: string; name: string; elo: number; rated: number }>;
+export type Person = Readonly<{ id: string; name: string; elo: number; rated: number; gender: Gender }>;
 export type Ctx = Readonly<{
   now: number;
   person: (id: string) => Person;
@@ -36,7 +36,16 @@ export const holderReminder = (m: Match, ctx: Ctx): string =>
     ? ` La reserva sigue a nombre de ${ctx.person(m.court.holderId).name} Se anula por teléfono hasta 8 horas antes.`
     : '';
 
+/** Un amistoso guarda el tanteo y nada más. */
+function closeFriendly(m: Match, final: Proposal): Outcome {
+  const match: Match = { ...m, status: 'cerrado', final };
+  const notices = [...final.teams.a, ...final.teams.b].flatMap((id) => notify(match, [id], 'resultado',
+    `Resultado confirmado: ${scoreText(final.sets, final.teams.b.includes(id))}. Era amistoso: tu nivel no cambia.`, false));
+  return { match, notices, levels: [] };
+}
+
 export function closeWith(m: Match, final: Proposal, ctx: Ctx): Outcome {
+  if (m.friendly) return closeFriendly(m, final);
   const rated = (id: string) => ctx.person(id);
   const levels: ReadonlyArray<LevelChange> = rate(
     final.teams.a.map(rated), final.teams.b.map(rated), winnerOf(final.sets),
@@ -52,7 +61,9 @@ export function closeWith(m: Match, final: Proposal, ctx: Ctx): Outcome {
   return { match, notices, levels };
 }
 
+/** Sin acuerdo decide un administrador, salvo en un amistoso, que se queda sin resultado. */
 export function toReview(m: Match, at: number, ctx: Ctx): Outcome {
+  if (m.friendly) return withoutResult(m);
   const match: Match = { ...m, status: 'en_revision', reviewAt: at };
   const text = `No hay acuerdo en el resultado del ${when(m)}. Decidirá un administrador.`;
   const admins = ctx.admins.filter((id) => !playerIds(m).includes(id));
@@ -155,7 +166,8 @@ function steps(m: Match): ReadonlyArray<Step> {
       ];
     case 'por_resultado':
       return [
-        reminder(start + 90 * MINUTE, () => notify(m, playerIds(m), 'apuntar', '¿Cómo quedó el partido? Apunta el resultado.', false), m, LONG_GRACE),
+        // En un amistoso no hace falta: no se insiste.
+        ...(m.friendly ? [] : [reminder(start + 90 * MINUTE, () => notify(m, playerIds(m), 'apuntar', '¿Cómo quedó el partido? Apunta el resultado.', false), m, LONG_GRACE)]),
         change(start + RESULT_WINDOW_MS, () => withoutResult(m, true)),
       ];
     case 'propuesto':

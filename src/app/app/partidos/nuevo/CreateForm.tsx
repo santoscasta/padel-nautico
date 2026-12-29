@@ -10,7 +10,8 @@ import { Banner, ErrorText } from '@/components/ui/Notice';
 import { useAct } from '@/components/ui/useAct';
 import { joinNames } from '@/lib/view/text';
 import { formatTenths, inRange, rangeAround, type RangeKind } from '@/lib/domain/level';
-import { COURTS, kindText, rangeText, type Gender, type MatchKind, type Visibility } from '@/lib/domain/match';
+import type { SameKind } from '@/lib/domain/commands';
+import { COURTS, kindText, rangeText, SEATS, seatFits, type Gender, type MatchKind, type Visibility } from '@/lib/domain/match';
 import { capital, dayLong, dayShort, plusMinutes, MATCH_MINUTES } from '@/lib/domain/time';
 import type { SeatView } from '@/lib/view/match-view';
 
@@ -25,7 +26,7 @@ export type DayChoice = Readonly<{
 }>;
 /** `kinds`: en qué tipos de partido encaja. El género no sale del servidor. */
 export type Companion = Readonly<{ id: string; name: string; hint?: string; elo: number | null; kinds: ReadonlyArray<MatchKind> }>;
-export type Repeat = Readonly<{ id: string; time: string; names: ReadonlyArray<string>; missing: number }>;
+export type Repeat = Readonly<{ id: string; friendly: boolean; time: string; names: ReadonlyArray<string>; missing: number }>;
 type Props = { companions: ReadonlyArray<Companion>; repeat: Repeat | null; days: ReadonlyArray<DayChoice>; initialDay: string; elo: number; gender: Gender; me: SeatView };
 
 export function rangeOptions(elo: number) {
@@ -39,10 +40,13 @@ export function rangeOptions(elo: number) {
     { value: 'cualquiera', label: 'Cualquiera', hint: span('cualquiera') },
   ] as const;
 }
-export function kindOptions(gender: Gender): ReadonlyArray<{ value: MatchKind; label: string }> {
-  const own: ReadonlyArray<MatchKind> = gender === 'mujer' ? ['femenino'] : gender === 'hombre' ? ['masculino'] : [];
-  return (['todos', ...own] as ReadonlyArray<MatchKind>).map((value) => ({ value, label: kindText[value] }));
+type KindOption<K extends MatchKind> = Readonly<{ value: K; label: string }>;
+export function sameKindOptions(gender: Gender): ReadonlyArray<KindOption<SameKind>> {
+  const own: ReadonlyArray<SameKind> = gender === 'mujer' ? ['femenino'] : gender === 'hombre' ? ['masculino'] : [];
+  return (['todos', ...own] as const).map((value) => ({ value, label: kindText[value] }));
 }
+const kindOptions = (gender: Gender): ReadonlyArray<KindOption<MatchKind>> =>
+  (gender === 'nd' ? sameKindOptions(gender) : [...sameKindOptions(gender), { value: 'mixto', label: kindText.mixto }]);
 
 const MISSING = [
   null, 'Uno de los cuatro ya no puede jugar. Quedará una plaza libre.', 'Dos de los cuatro ya no pueden jugar. Quedarán dos plazas libres.',
@@ -79,6 +83,7 @@ export function CreateForm({ companions, repeat, days, initialDay, elo, gender, 
   const [picked, setPicked] = useState<ReadonlyArray<string>>([]);
   const [range, setRange] = useState<RangeKind>('parecido');
   const [kind, setKind] = useState<MatchKind>('todos');
+  const [friendly, setFriendly] = useState(repeat?.friendly ?? false);
   const [hasCourt, setHasCourt] = useState(false);
   const [court, setCourt] = useState<number | null>(null);
   const [tried, setTried] = useState(false);
@@ -91,6 +96,8 @@ export function CreateForm({ companions, repeat, days, initialDay, elo, gender, 
   const invite = picked.filter((id) => fitting.some((c) => c.id === id));
   const wantsCourt = hasCourt && !choice.opens;
   const kinds = kindOptions(gender);
+  const mixed = open && kind === 'mixto';
+  const mySeat = mixed ? SEATS.find((s) => seatFits('mixto', s, gender)) ?? 1 : 1;
   const missingHour = tried && !hour ? 'Elige una hora.' : null;
   const missingCourt = tried && wantsCourt && !court ? 'Elige el número de pista.' : null;
 
@@ -102,7 +109,7 @@ export function CreateForm({ companions, repeat, days, initialDay, elo, gender, 
       return;
     }
     if (choice.busy || (wantsCourt && !court)) return;
-    run(() => createMatch({ day, time: hour.time, visibility, range, kind, court: wantsCourt ? court : null, repeatOf: repeat?.id, invite: repeat ? undefined : invite }));
+    run(() => createMatch({ day, time: hour.time, visibility, range, kind, friendly, court: wantsCourt ? court : null, repeatOf: repeat?.id, invite: repeat ? undefined : invite }));
   };
 
   return (
@@ -147,7 +154,19 @@ export function CreateForm({ companions, repeat, days, initialDay, elo, gender, 
           ]}
         />}
         {open && <Choice<RangeKind> name="nivel" legend="Nivel" value={range} onChange={setRange} options={rangeOptions(elo)} />}
-        {open && kinds.length > 1 && <Choice<MatchKind> name="tipo" legend="Tipo" columns={2} value={kind} onChange={setKind} options={kinds} />}
+        {open && kinds.length > 1 && (
+          <div>
+            <Choice<MatchKind> name="tipo" legend="Tipo" columns={2} value={kind} onChange={setKind} options={kinds} />
+            {mixed && <p className="mt-2 text-menor text-tinta-suave">Cada pareja, una mujer y un hombre.</p>}
+          </div>
+        )}
+        <Choice
+          name="cuenta" legend="¿Cuenta para el nivel?" value={friendly ? 'amistoso' : 'cuenta'} onChange={(v) => setFriendly(v === 'amistoso')}
+          options={[
+            { value: 'cuenta', label: 'Sí', hint: 'El resultado mueve el nivel de los cuatro.' },
+            { value: 'amistoso', label: 'No, es amistoso', hint: 'Podéis apuntar el resultado, pero el nivel no cambia.' },
+          ]}
+        />
 
         {!repeat && companions.length > 0 && <InviteFold options={fitting} value={invite} onChange={setPicked} />}
 
@@ -184,8 +203,8 @@ export function CreateForm({ companions, repeat, days, initialDay, elo, gender, 
           preview title={hour ? `${hour.time}–${plusMinutes(hour.time, MATCH_MINUTES)}` : 'Elige hora'}
           match={{
             id: '', day, time: hour?.time ?? '', end: '', status: 'programado', visibility, mine: true,
-            range: open ? rangeText(rangeAround(elo, range)) : null, kind: open ? kindText[kind] : null,
-            tag: { text: 'Faltan 3', tone: 'oro' }, court: wantsCourt && court ? `Pista ${court}` : null, seats: [me, null, null, null],
+            range: open ? rangeText(rangeAround(elo, range)) : null, kind: open ? kindText[kind] : null, mixed, friendly,
+            tag: { text: 'Faltan 3', tone: 'oro' }, court: wantsCourt && court ? `Pista ${court}` : null, seats: SEATS.map((s) => (s === mySeat ? me : null)),
           }}
         />
       </aside>

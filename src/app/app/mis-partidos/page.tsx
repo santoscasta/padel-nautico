@@ -59,7 +59,7 @@ function PlayedRow({ match: m, me, people, level }: { match: Match; me: string; 
       {m.status === 'cerrado' && result ? (
         <span className="col-start-2 flex flex-wrap gap-x-3 sm:col-start-3 sm:block sm:text-right">
           <span className="cifras block">{scoreText(result.sets, mineIsB)}</span>
-          <span className="cifras block text-menor text-tinta-suave">{move ?? 'Empate'}</span>
+          <span className="cifras block text-menor text-tinta-suave">{m.friendly ? 'Amistoso' : move ?? 'Empate'}</span>
         </span>
       ) : <Tag tag={statusTag(m)} className="col-start-2 justify-self-start sm:col-start-3" />}
     </li>

@@ -7,10 +7,10 @@ import { cn } from '@/lib/utils/cn';
 import type { People } from '@/lib/view/match-view';
 
 type Props = {
-  title: string; proposal: Proposal; people: People; viewerId: string; full: boolean; levels?: ReadonlyArray<LevelChange>;
+  title: string; proposal: Proposal; people: People; viewerId: string; full: boolean; friendly?: boolean; levels?: ReadonlyArray<LevelChange>;
 };
 
-export function ScoreCard({ title, proposal: p, people, viewerId, full, levels = [] }: Props) {
+export function ScoreCard({ title, proposal: p, people, viewerId, full, friendly = false, levels = [] }: Props) {
   const name = (id: string) => (id === viewerId ? 'Tú' : (full ? fullName : shortName)(people.get(id)));
   const winner = winnerOf(p.sets);
   const unfinished = p.sets.some((s) => !isFinishedSet(s));
@@ -35,7 +35,7 @@ export function ScoreCard({ title, proposal: p, people, viewerId, full, levels =
         ))}
       </ul>
       {unfinished && <p className="text-menor text-tinta-suave">El último set se quedó sin terminar.</p>}
-      {!winner && <p>Empate: no mueve el nivel.</p>}
+      {!winner && <p>{friendly ? 'Empate.' : 'Empate: no mueve el nivel.'}</p>}
       {winner && levels.length > 0 && (
         <div>
           <h3 className="mb-1 font-semibold">Cambio de nivel</h3>

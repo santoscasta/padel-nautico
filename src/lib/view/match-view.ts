@@ -1,7 +1,7 @@
 /** Lo que una pantalla puede enseñar de un partido. Aquí se decide qué nombre ve cada quien. */
 import { formatLevel, isProvisional } from '@/lib/domain/level';
 import {
-  isPlayer, kindText, rangeText, SEATS, slotAt, statusTag,
+  isPlayer, kindText, rangeText, SEATS, seatGender, slotAt, statusTag,
   type Match, type MatchStatus, type Seat, type StatusTag, type Visibility,
 } from '@/lib/domain/match';
 import { heldUntil, waiterOf } from '@/lib/domain/waitlist';
@@ -20,6 +20,9 @@ export type MatchView = Readonly<{
   visibility: Visibility;
   range: string | null;
   kind: string | null;
+  /** Cada plaza es para una mujer o para un hombre. */
+  mixed: boolean;
+  friendly: boolean;
   tag: StatusTag;
   court: string | null;
   seats: ReadonlyArray<SeatView | null>;
@@ -54,7 +57,7 @@ export function matchView(m: Match, people: People, viewerId: string, full = fal
   const open = m.visibility === 'abierto';
   return {
     id: m.id, day: m.day, time: m.time, end: plusMinutes(m.time, MATCH_MINUTES), status: m.status, visibility: m.visibility,
-    range: open ? rangeText(m.range) : null, kind: open ? kindText[m.kind] : null, tag: tagFor(m, viewerId),
+    range: open ? rangeText(m.range) : null, kind: open ? kindText[m.kind] : null, mixed: m.kind === 'mixto', friendly: m.friendly, tag: tagFor(m, viewerId),
     court: m.court.state === 'reservada' && m.players.length < 4 ? `Pista ${m.court.number}` : null,
     seats: SEATS.map((seat) => {
       const slot = slotAt(m, seat);
@@ -70,7 +73,11 @@ export const levelSpoken = (s: { level: string | null; provisional: boolean }): 
   s.level ? `nivel ${s.provisional ? 'provisional ' : ''}${s.level}` : 'sin nivel';
 
 /** La misma pista, contada para un lector de pantalla. */
-export function spokenPairs(seats: ReadonlyArray<SeatView | null>): ReadonlyArray<string> {
-  const one = (s: SeatView | null) => (s ? `${s.isMe ? 'Tú' : s.name.replace(/\.$/, '')}, ${levelSpoken(s)}` : 'plaza libre');
-  return [0, 2].map((i) => `Pareja ${i / 2 + 1}: ${one(seats[i])}; ${one(seats[i + 1])}.`);
+export function spokenPairs(seats: ReadonlyArray<SeatView | null>, mixed = false): ReadonlyArray<string> {
+  const empty = (i: number) => (mixed ? `plaza libre para ${seatGender((i + 1) as Seat) === 'mujer' ? 'una mujer' : 'un hombre'}` : 'plaza libre');
+  const one = (i: number) => {
+    const s = seats[i];
+    return s ? `${s.isMe ? 'Tú' : s.name.replace(/\.$/, '')}, ${levelSpoken(s)}` : empty(i);
+  };
+  return [0, 2].map((i) => `Pareja ${i / 2 + 1}: ${one(i)}; ${one(i + 1)}.`);
 }

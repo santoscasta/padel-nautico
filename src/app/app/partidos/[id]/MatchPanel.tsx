@@ -7,7 +7,7 @@ import { freeSeatLabel, Pista } from '@/components/match/Pista';
 import { Tag } from '@/components/match/Tag';
 import { ErrorText } from '@/components/ui/Notice';
 import { useAct } from '@/components/ui/useAct';
-import type { Seat } from '@/lib/domain/match';
+import { seatFits, SEATS, type Seat } from '@/lib/domain/match';
 import { CourtBlock } from './CourtBlock';
 import type { MatchDetail } from './detail';
 import { MainAction } from './MainAction';
@@ -21,8 +21,8 @@ export function MatchPanel({ detail: d, title, initialSeat, children }: Props) {
   const [seat, setSeat] = useState<Seat | null>(initialSeat);
   const { run, pending, error } = useAct();
   const { view: m } = d;
-  const firstFree = (m.seats.findIndex((s) => s === null) + 1 || 1) as Seat;
-  const chosen = seat && !m.seats[seat - 1] ? seat : firstFree;
+  const canTake = (n: Seat) => !m.seats[n - 1] && (!m.mixed || seatFits('mixto', n, d.gender));
+  const chosen = seat && canTake(seat) ? seat : SEATS.find(canTake) ?? 1;
   // En un cruce cada uno tiene su sitio.
   const canPick = !d.fixture
     && (['unirse', 'turno'].includes(d.step.do) || (d.step.do === 'invitado' && !d.step.block) || (d.editable && d.isPlayer));
@@ -35,7 +35,7 @@ export function MatchPanel({ detail: d, title, initialSeat, children }: Props) {
     setSeat(n);
     setSheet('unirse');
   };
-  const facts = [m.range, m.kind, d.organizer && `Organiza ${d.isOrganizer ? 'tú' : d.organizer}`].filter(Boolean).join(' · ');
+  const facts = [m.range, m.kind, m.friendly && 'Amistoso', d.organizer && `Organiza ${d.isOrganizer ? 'tú' : d.organizer}`].filter(Boolean).join(' · ');
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-10">
@@ -56,13 +56,14 @@ export function MatchPanel({ detail: d, title, initialSeat, children }: Props) {
         {/* Quien tiene que contestar a una fecha ve primero la pregunta. */}
         {d.mustAnswer && <MainAction detail={d} open={setSheet} />}
         <Pista
-          big linkPlayers seats={m.seats} justJoined={d.justJoined}
-          free={canPick ? (n) => ({
+          big linkPlayers seats={m.seats} mixed={m.mixed} justJoined={d.justJoined}
+          free={canPick ? (n) => (canTake(n) ? {
             onPick: () => pick(n), chosen: !d.isPlayer && seat === n,
             label: freeSeatLabel(m.seats, n, d.isPlayer ? 'Pasarme a' : 'Unirme en'),
-          }) : undefined}
+          } : null) : undefined}
         />
-        {canPick && d.isPlayer && m.seats.some((s) => !s) && <p className="text-menor text-tinta-suave">Para cambiar de plaza, pulsa una libre.</p>}
+        {canPick && d.isPlayer && SEATS.some(canTake) && <p className="text-menor text-tinta-suave">Para cambiar de plaza, pulsa una libre.</p>}
+        {m.friendly && d.isPlayer && <p className="text-menor text-tinta-suave">Es amistoso: si apuntáis el resultado, no mueve el nivel.</p>}
         {d.waiting && <p className="font-semibold">{d.waiting}</p>}
         {d.invited && <p>{d.invited}</p>}
         <ErrorText>{error}</ErrorText>

@@ -62,11 +62,11 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
       {query.creado && inside && <Banner tone="bien" role="status">{match.repeatOf ? 'Partido creado. Hemos invitado a los demás.' : 'Partido creado. Compártelo para completar los cuatro.'}</Banner>}
       {publicKey && <PushPrompt memberId={me.id} publicKey={publicKey} />}
       <MatchPanel detail={detail} title={capital(dayLong(match.day))} initialSeat={['unirse', 'turno', 'invitado'].includes(detail.step.do) ? wanted : null}>
-        {match.final && <ScoreCard title="Resultado" proposal={match.final} people={people} viewerId={me.id} full={inside || isAdmin} levels={levels} />}
+        {match.final && <ScoreCard friendly={match.friendly} title="Resultado" proposal={match.final} people={people} viewerId={me.id} full={inside || isAdmin} levels={levels} />}
         {!match.final && showScores && match.proposal && (
-          <ScoreCard title={match.counter ? 'Primera versión' : 'Resultado apuntado'} proposal={match.proposal} people={people} viewerId={me.id} full />
+          <ScoreCard friendly={match.friendly} title={match.counter ? 'Primera versión' : 'Resultado apuntado'} proposal={match.proposal} people={people} viewerId={me.id} full />
         )}
-        {!match.final && showScores && match.counter && <ScoreCard title="La otra versión" proposal={match.counter} people={people} viewerId={me.id} full />}
+        {!match.final && showScores && match.counter && <ScoreCard friendly={match.friendly} title="La otra versión" proposal={match.counter} people={people} viewerId={me.id} full />}
       </MatchPanel>
     </div>
   );

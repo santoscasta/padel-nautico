@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import Form from 'next/form';
-import { correctMember, readmit, suspend } from '@/app/actions/members';
+import { adjustLevel, correctMember, readmit, suspend } from '@/app/actions/members';
 import { Absences } from './Absences';
 import type { AbsenceView } from '@/lib/view/absences';
 import { Confirm } from '@/components/ui/Confirm';
@@ -12,7 +12,7 @@ import { TextField } from '@/components/ui/TextField';
 import { useAct } from '@/components/ui/useAct';
 import type { MemberStatus } from '@/lib/store/types';
 
-type Row = Readonly<{ id: string; status: MemberStatus; firstName: string; lastName: string; memberNumber: string; email: string; absences: ReadonlyArray<AbsenceView> }>;
+type Row = Readonly<{ id: string; status: MemberStatus; firstName: string; lastName: string; memberNumber: string; email: string; level: string | null; absences: ReadonlyArray<AbsenceView> }>;
 const STATUS: Record<MemberStatus, string> = {
   pendiente: 'Pendiente', aprobado: 'Aprobado', rechazado: 'Rechazado', suspendido: 'Suspendido', borrado: 'Dado de baja',
 };
@@ -38,8 +38,21 @@ function CorrectSheet({ member: m, onClose }: { member: Row; onClose: () => void
   );
 }
 
+function LevelSheet({ member: m, name, onClose }: { member: Row; name: string; onClose: () => void }) {
+  const [level, setLevel] = useState(m.level ?? '');
+  return (
+    <Confirm
+      open onClose={onClose} title="Ajustar nivel" yes="Guardar nivel" no="Volver" disabled={level.trim() === '' || level === m.level}
+      reasonHint="Lo leerá la persona." action={(reason) => adjustLevel(m.id, level, reason)}
+    >
+      <p>{name} tiene ahora un {m.level}. Sus próximos partidos partirán del nivel nuevo; los ya jugados no cambian.</p>
+      <TextField name="level" label="Nivel nuevo" hint="De 1,0 a 7,0." inputMode="decimal" autoComplete="off" maxLength={3} value={level} onChange={(e) => setLevel(e.target.value)} />
+    </Confirm>
+  );
+}
+
 function MemberRow({ member: m, isMe }: { member: Row; isMe: boolean }) {
-  const [sheet, setSheet] = useState<'corregir' | 'suspender' | null>(null);
+  const [sheet, setSheet] = useState<'corregir' | 'nivel' | 'suspender' | null>(null);
   const { run, pending, error } = useAct();
   const name = `${m.firstName} ${m.lastName}`;
   return (
@@ -48,6 +61,7 @@ function MemberRow({ member: m, isMe }: { member: Row; isMe: boolean }) {
         <div className="min-w-0">
           <h3 className="break-words font-sans text-base font-semibold">{name}</h3>
           <p className="break-all text-menor text-tinta-suave">Socio {m.memberNumber} · {m.email}</p>
+          {m.level && <p className="cifras text-menor">Nivel {m.level}</p>}
         </div>
         <span className={`px-2 text-etiqueta font-semibold ${m.status === 'aprobado' ? 'bg-brote' : 'bg-cielo-suave'}`}>{STATUS[m.status]}</span>
       </div>
@@ -55,10 +69,12 @@ function MemberRow({ member: m, isMe }: { member: Row; isMe: boolean }) {
       <ErrorText>{error}</ErrorText>
       <div className="flex flex-wrap gap-3">
         <button className="boton boton-secundario" onClick={() => setSheet('corregir')}>Corregir datos<span className="sr-only"> de {name}</span></button>
+        {m.status === 'aprobado' && m.level && !isMe && <button className="boton boton-secundario" onClick={() => setSheet('nivel')}>Ajustar nivel<span className="sr-only"> de {name}</span></button>}
         {m.status === 'aprobado' && !isMe && <button className="boton boton-baja" onClick={() => setSheet('suspender')}>Suspender<span className="sr-only"> a {name}</span></button>}
         {m.status === 'suspendido' && <button className="boton boton-secundario" disabled={pending} onClick={() => run(() => readmit(m.id))}>Volver a admitir<span className="sr-only"> a {name}</span></button>}
       </div>
       {sheet === 'corregir' && <CorrectSheet member={m} onClose={() => setSheet(null)} />}
+      {sheet === 'nivel' && <LevelSheet member={m} name={name} onClose={() => setSheet(null)} />}
       <Confirm
         open={sheet === 'suspender'} onClose={() => setSheet(null)} title={`¿Suspendes a ${name}?`} yes="Suspender" no="Volver" danger
         reasonHint="Lo leerá la persona." action={(reason) => suspend(m.id, reason)}

@@ -1,6 +1,6 @@
 /** Competición: liga interna o torneo social. El agregado se guarda entero como JSON. */
 import type { LevelRange } from '../level';
-import type { MatchKind } from '../match';
+import type { SameKind } from '../commands';
 import type { SetScore } from '../score';
 import type { Day } from '../time';
 
@@ -13,7 +13,7 @@ export type Competition = Readonly<{
   id: string;
   format: Format;
   name: string;
-  kind: MatchKind;
+  kind: SameKind;
   range: LevelRange;
   maxPairs: number;
   /** La inscripción se cierra a las 23:59 de este día. */

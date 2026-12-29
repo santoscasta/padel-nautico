@@ -1,16 +1,17 @@
 import Link from 'next/link';
 import { Lock } from 'lucide-react';
+import { seatFits, type Gender } from '@/lib/domain/match';
 import type { MatchView } from '@/lib/view/match-view';
 import { freeSeatLabel, Pista } from './Pista';
 import { Tag } from './Tag';
 
-type Props = { match: MatchView; canJoin?: boolean; preview?: boolean; title?: string };
+type Props = { match: MatchView; canJoin?: boolean; gender?: Gender; preview?: boolean; title?: string };
 
-export function MatchCard({ match: m, canJoin = false, preview = false, title }: Props) {
+export function MatchCard({ match: m, canJoin = false, gender = 'nd', preview = false, title }: Props) {
   const href = `/app/partidos/${m.id}`;
   const heading = title ?? m.time;
   const Title = preview ? 'h2' : 'h3';
-  const facts = [m.range, m.kind].filter(Boolean).join(' · ');
+  const facts = [m.range, m.kind, m.friendly && 'Amistoso'].filter(Boolean).join(' · ');
   return (
     <article className="tarjeta relative flex flex-col gap-3 py-4 transition-transform duration-150 has-[h3_a:active]:scale-[0.995]">
       <div className="flex flex-wrap items-start justify-between gap-2 pl-4">
@@ -31,8 +32,9 @@ export function MatchCard({ match: m, canJoin = false, preview = false, title }:
       </p>
       <div className="px-3">
         <Pista
-          seats={m.seats}
-          free={canJoin ? (seat) => ({ href: `${href}?plaza=${seat}`, label: freeSeatLabel(m.seats, seat) }) : undefined}
+          seats={m.seats} mixed={m.mixed}
+          free={canJoin ? (seat) => (!m.mixed || seatFits('mixto', seat, gender)
+            ? { href: `${href}?plaza=${seat}`, label: freeSeatLabel(m.seats, seat) } : null) : undefined}
         />
       </div>
     </article>

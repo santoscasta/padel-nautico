@@ -1,6 +1,6 @@
 /** Crear la competición y ampliar su inscripción. */
 import { LEVEL_MAX, LEVEL_MIN, type LevelRange } from '../level';
-import type { MatchKind } from '../match';
+import type { SameKind } from '../commands';
 import { addDays, dayOf, isDay, weekdayOf, type Day } from '../time';
 import { need, patchCompetition, step } from './base';
 import { mondayFrom } from './draw';
@@ -19,7 +19,7 @@ export type CompetitionInput = Readonly<{
   id: string;
   format: Format;
   name: string;
-  kind: MatchKind;
+  kind: SameKind;
   range?: LevelRange;
   maxPairs?: number;
   closesOn: Day;
