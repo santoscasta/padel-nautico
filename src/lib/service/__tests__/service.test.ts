@@ -17,7 +17,7 @@ const SAT = '2026-12-26';
 const at = (day: string, clock: string) => { now = instant(day, clock); };
 
 const member = (id: string, patch: Partial<Member> = {}): Member => ({
-  id, status: 'aprobado', firstName: id.toUpperCase(), lastName: 'Ejemplo', memberNumber: id, gender: 'nd',
+  id, status: 'aprobado', role: 'socio', firstName: id.toUpperCase(), lastName: 'Ejemplo', memberNumber: id, gender: 'nd',
   email: `${id}@example.com`, elo: 1200, rated: 10, played: 10, won: 5, mail: true, photo: null, reason: null,
   requestedAt: now, decidedAt: now, ...patch,
 });
@@ -163,7 +163,7 @@ describe('alta y cuenta', () => {
     deps = { ...deps, adminEmails: ['admin@example.com', 'jefa@example.com'] };
     await members.requestAccess(deps, who('j', 'jefa@example.com'), form);
     await members.requestAccess(deps, who('n', 'nora@example.com'), form);
-    expect(await store.getMember('j')).toMatchObject({ status: 'aprobado', firstName: 'Nora', lastName: 'De Prueba', memberNumber: 'AB-1' });
+    expect(await store.getMember('j')).toMatchObject({ status: 'aprobado', role: 'socio', firstName: 'Nora', lastName: 'De Prueba', memberNumber: 'AB-1' });
     expect((await store.getMember('n'))?.status).toBe('pendiente');
     expect(await texts('admin')).toContain('Hay una solicitud de alta por revisar.');
   });
@@ -195,7 +195,7 @@ describe('alta y cuenta', () => {
     const m = await four();
     await members.suspend(deps, 'a', 'Incumple las normas');
     expect(await store.getMatch(m.id)).toMatchObject({ organizerId: 'b', players: expect.not.arrayContaining([expect.objectContaining({ memberId: 'a' })]) });
-    await expect(members.suspend(deps, 'admin', 'Prueba de bloqueo')).rejects.toThrow('administrador');
+    await expect(members.suspend(deps, 'admin', 'Prueba de bloqueo')).rejects.toThrow('cargo');
     await expect(members.suspend(deps, 'a', 'Incumple las normas')).resolves.toBeUndefined();
     await members.readmit(deps, 'a');
     expect((await store.getMember('a'))?.status).toBe('aprobado');

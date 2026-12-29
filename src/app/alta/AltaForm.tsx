@@ -39,7 +39,7 @@ export function AltaForm({ initial }: { initial: AltaValues }) {
       <TextField {...text('firstName')} label="Nombre" autoComplete="given-name" maxLength={40} />
       <TextField {...text('lastName')} label="Apellidos" autoComplete="family-name" maxLength={60} />
       <TextField
-        {...text('memberNumber')} label="Número de socio" hint="Está en tu carnet. Solo lo verán los administradores."
+        {...text('memberNumber')} label="Número de socio" hint="Está en tu carnet. Solo lo verá quien administra la app."
         autoComplete="off" autoCapitalize="characters" maxLength={14}
       />
       <div>

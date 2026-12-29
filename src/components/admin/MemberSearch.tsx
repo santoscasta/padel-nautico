@@ -1,20 +1,42 @@
 'use client';
 import { useState } from 'react';
 import Form from 'next/form';
-import { correctMember, readmit, suspend } from '@/app/actions/members';
+import Link from 'next/link';
+import { correctMember, readmit, setRole, suspend } from '@/app/actions/members';
+import { Choice, type Option } from '@/components/ui/Choice';
 import { Confirm } from '@/components/ui/Confirm';
 import { Empty, ErrorText } from '@/components/ui/Notice';
 import { Sheet } from '@/components/ui/Sheet';
 import { TextField } from '@/components/ui/TextField';
 import { useAct } from '@/components/ui/useAct';
+import { isStaff, ROLE_NAMES, type MemberRole, type Role } from '@/lib/domain/roles';
 import type { MemberStatus } from '@/lib/store/types';
 
-type Row = Readonly<{ id: string; status: MemberStatus; firstName: string; lastName: string; memberNumber: string; email: string }>;
+export type MemberView = Readonly<{ id: string; status: MemberStatus; role: Role; firstName: string; lastName: string; memberNumber: string; email: string }>;
 const STATUS: Record<MemberStatus, string> = {
   pendiente: 'Pendiente', aprobado: 'Aprobado', rechazado: 'Rechazado', suspendido: 'Suspendido', borrado: 'Dado de baja',
 };
 
-function CorrectSheet({ member: m, onClose }: { member: Row; onClose: () => void }) {
+const ROLE_OPTIONS: ReadonlyArray<Option<MemberRole>> = [
+  { value: 'socio', label: 'Sin cargo', hint: 'Juega como cualquier socio.' },
+  { value: 'gestor', label: ROLE_NAMES.gestor, hint: 'Aprueba altas y decide resultados sin acuerdo.' },
+  { value: 'admin', label: ROLE_NAMES.admin, hint: 'Además corrige y suspende socios, cambia las horas y cancela partidos.' },
+];
+
+function RoleSheet({ member: m, current, onClose }: { member: MemberView; current: MemberRole; onClose: () => void }) {
+  const [role, choose] = useState<MemberRole>(current);
+  return (
+    <Confirm
+      open onClose={onClose} title={`Cargo de ${m.firstName} ${m.lastName}`} yes="Guardar cargo" no="Volver"
+      disabled={role === current} action={() => setRole(m.id, role)}
+    >
+      <Choice name="cargo" legend="Cargo" hideLegend options={ROLE_OPTIONS} value={role} onChange={choose} />
+      <p className="text-menor text-tinta-suave">Vale desde este momento y le llegará un aviso.</p>
+    </Confirm>
+  );
+}
+
+function CorrectSheet({ member: m, onClose }: { member: MemberView; onClose: () => void }) {
   const [values, setValues] = useState({ firstName: m.firstName, lastName: m.lastName, memberNumber: m.memberNumber });
   const { run, pending, error, fields } = useAct();
   const field = (name: keyof typeof values) => ({
@@ -35,8 +57,8 @@ function CorrectSheet({ member: m, onClose }: { member: Row; onClose: () => void
   );
 }
 
-function MemberRow({ member: m, isMe }: { member: Row; isMe: boolean }) {
-  const [sheet, setSheet] = useState<'corregir' | 'suspender' | null>(null);
+function MemberRow({ member: m, canName }: { member: MemberView; canName: boolean }) {
+  const [sheet, setSheet] = useState<'corregir' | 'cargo' | 'suspender' | null>(null);
   const { run, pending, error } = useAct();
   const name = `${m.firstName} ${m.lastName}`;
   return (
@@ -46,15 +68,20 @@ function MemberRow({ member: m, isMe }: { member: Row; isMe: boolean }) {
           <h3 className="break-words font-sans text-base font-semibold">{name}</h3>
           <p className="break-all text-menor text-tinta-suave">Socio {m.memberNumber} · {m.email}</p>
         </div>
-        <span className={`px-2 text-etiqueta font-semibold ${m.status === 'aprobado' ? 'bg-brote' : 'bg-cielo-suave'}`}>{STATUS[m.status]}</span>
+        <div className="flex flex-wrap gap-2">
+          {isStaff(m.role) && <span className="bg-oro px-2 text-etiqueta font-semibold">{ROLE_NAMES[m.role]}</span>}
+          <span className={`px-2 text-etiqueta font-semibold ${m.status === 'aprobado' ? 'bg-brote' : 'bg-cielo-suave'}`}>{STATUS[m.status]}</span>
+        </div>
       </div>
       <ErrorText>{error}</ErrorText>
       <div className="flex flex-wrap gap-3">
         <button className="boton boton-secundario" onClick={() => setSheet('corregir')}>Corregir datos<span className="sr-only"> de {name}</span></button>
-        {m.status === 'aprobado' && !isMe && <button className="boton boton-baja" onClick={() => setSheet('suspender')}>Suspender<span className="sr-only"> a {name}</span></button>}
+        {canName && m.status === 'aprobado' && m.role !== 'super' && <button className="boton boton-secundario" onClick={() => setSheet('cargo')}>{isStaff(m.role) ? 'Cambiar cargo' : 'Dar un cargo'}<span className="sr-only"> a {name}</span></button>}
+        {m.status === 'aprobado' && !isStaff(m.role) && <button className="boton boton-baja" onClick={() => setSheet('suspender')}>Suspender<span className="sr-only"> a {name}</span></button>}
         {m.status === 'suspendido' && <button className="boton boton-secundario" disabled={pending} onClick={() => run(() => readmit(m.id))}>Volver a admitir<span className="sr-only"> a {name}</span></button>}
       </div>
       {sheet === 'corregir' && <CorrectSheet member={m} onClose={() => setSheet(null)} />}
+      {sheet === 'cargo' && m.role !== 'super' && <RoleSheet member={m} current={m.role} onClose={() => setSheet(null)} />}
       <Confirm
         open={sheet === 'suspender'} onClose={() => setSheet(null)} title={`¿Suspendes a ${name}?`} yes="Suspender" no="Volver" danger
         reasonHint="Lo leerá la persona." action={(reason) => suspend(m.id, reason)}
@@ -65,7 +92,24 @@ function MemberRow({ member: m, isMe }: { member: Row; isMe: boolean }) {
   );
 }
 
-export function MemberSearch({ text, members, meId }: { text: string; members: ReadonlyArray<Row>; meId: string }) {
+type ListProps = { members: ReadonlyArray<MemberView>; canName: boolean };
+
+function MemberList({ members, canName }: ListProps) {
+  return <ul className="flex flex-col gap-3">{members.map((m) => <MemberRow key={m.id} member={m} canName={canName} />)}</ul>;
+}
+
+/** Quién ayuda a llevar la app. Solo lo ve el superadministrador. */
+export function Team({ members }: { members: ReadonlyArray<MemberView> }) {
+  return (
+    <>
+      <p>Personas que ayudan a llevar Pala. Solo un superadministrador puede dar y quitar cargos.</p>
+      <MemberList members={members} canName />
+      <Link href="/app/admin?seccion=socios" className="boton boton-principal self-start">Buscar a otra persona</Link>
+    </>
+  );
+}
+
+export function MemberSearch({ text, members, canName }: ListProps & { text: string }) {
   return (
     <>
       <Form action="/app/admin" className="flex flex-wrap items-end gap-3" role="search">
@@ -78,7 +122,7 @@ export function MemberSearch({ text, members, meId }: { text: string; members: R
       </Form>
       {members.length === 0
         ? <Empty>No encontramos a nadie con esos datos.</Empty>
-        : <ul className="flex flex-col gap-3">{members.map((m) => <MemberRow key={m.id} member={m} isMe={m.id === meId} />)}</ul>}
+        : <MemberList members={members} canName={canName} />}
       {members.length === 50 && <p>Hay más. Busca por nombre o número para encontrarlos.</p>}
     </>
   );

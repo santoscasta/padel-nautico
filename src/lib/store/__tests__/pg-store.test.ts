@@ -18,7 +18,7 @@ const store = new PgStore(db);
 const NOW = Date.parse('2026-12-24T10:00:00Z');
 
 const member = (firstName: string, patch: Partial<Member> = {}): Member => ({
-  id: randomUUID(), status: 'aprobado', firstName, lastName: 'Núñez', memberNumber: 'A-1', gender: 'nd',
+  id: randomUUID(), status: 'aprobado', role: 'socio', firstName, lastName: 'Núñez', memberNumber: 'A-1', gender: 'nd',
   email: `${firstName.toLowerCase()}@example.com`, elo: 1200.5, rated: 0, played: 0, won: 0, mail: true, photo: null, reason: null,
   requestedAt: NOW, decidedAt: NOW, ...patch,
 });
@@ -43,6 +43,18 @@ describe('socios', () => {
     expect(await store.membersByStatus('pendiente')).toEqual([]);
     expect(await store.numbersInUse(['A-1', 'Z'])).toEqual({ 'A-1': 3 });
     expect([await store.getMembers([]), await store.membersByEmail([]), await store.levelsIn([])]).toEqual([[], [], []]);
+  });
+
+  it('guarda los cargos, no acepta otros y los quita al borrar la cuenta', async () => {
+    const eva = member('Eva', { memberNumber: 'E-1' });
+    await store.insertMember(eva);
+    expect(await store.updateMember(eva.id, ['aprobado'], { role: 'gestor' })).toBe(true);
+    expect(await store.updateMember(eva.id, ['aprobado'], { status: 'suspendido' }, 'socio')).toBe(false);
+    expect((await store.membersWithRole()).map((m) => [m.id, m.role])).toEqual([[eva.id, 'gestor']]);
+    await expect(store.updateMember(eva.id, ['aprobado'], { role: 'super' as never })).rejects.toThrow();
+    await store.forget(eva.id);
+    expect(await store.getMember(eva.id)).toMatchObject({ status: 'borrado', role: 'socio' });
+    expect(await store.membersWithRole()).toEqual([]);
   });
 
   it('solo cambia a quien sigue en el estado esperado', async () => {
@@ -127,6 +139,16 @@ describe('sesiones', () => {
     expect(await identityOf(db, 'inventada')).toBeNull();
     const { rows } = await db.query('select token_hash from club_sessions');
     expect(JSON.stringify(rows)).not.toContain(two);
+  });
+  it('al entrar con otro correo de Google, lo cambia también en su ficha', async () => {
+    const eva = { googleId: 'g-eva', email: 'eva@example.com', name: 'Eva' };
+    const { id } = (await identityOf(db, await openSession(db, eva)))!;
+    await store.insertMember(member('Eva', { id }));
+    await openSession(db, { ...eva, email: 'eva.nueva@example.com' });
+    expect((await store.getMember(id))?.email).toBe('eva.nueva@example.com');
+    await openSession(db, { ...eva, email: null });
+    expect((await store.getMember(id))?.email).toBe('eva.nueva@example.com');
+    await store.forget(id);
   });
   it('no acepta sesiones caducadas y las limpia', async () => {
     const token = await openSession(db, profile);

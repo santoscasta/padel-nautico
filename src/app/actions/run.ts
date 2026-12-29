@@ -4,6 +4,7 @@ import { unstable_rethrow } from 'next/navigation';
 import { after } from 'next/server';
 import { ZodError } from 'zod';
 import { RuleError } from '@/lib/domain/commands';
+import { can, type Permission } from '@/lib/domain/roles';
 import { sendQueuedMail } from '@/lib/outbox';
 import { getRateLimiter } from '@/lib/security/rate-limit';
 import { NotFoundError, type Deps } from '@/lib/service/deps';
@@ -50,7 +51,8 @@ export async function asMember(work: (viewer: ActiveViewer, deps: Deps) => Promi
   return isActive(viewer) ? attempt(viewer, (deps) => work(viewer, deps)) : no(TEXT_SESSION);
 }
 
-export async function asAdmin(work: (viewer: ActiveViewer, deps: Deps) => Promise<Done>): Promise<Result> {
+/** Acciones de Administración: comprueba en cada petición que el cargo da ese permiso. */
+export async function asStaff(permission: Permission, work: (viewer: ActiveViewer, deps: Deps) => Promise<Done>): Promise<Result> {
   const viewer = await getViewer();
-  return isActive(viewer) && viewer.isAdmin ? attempt(viewer, (deps) => work(viewer, deps)) : no('No encontramos esta página.');
+  return isActive(viewer) && can(viewer.role, permission) ? attempt(viewer, (deps) => work(viewer, deps)) : no('No encontramos esta página.');
 }

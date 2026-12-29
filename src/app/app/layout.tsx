@@ -3,13 +3,14 @@ import { Bell } from 'lucide-react';
 import { Brand, River } from '@/components/brand/Brand';
 import { BottomNav, Count, TopNav } from '@/components/shell/Nav';
 import { ToastProvider } from '@/components/ui/Toast';
+import { isStaff } from '@/lib/domain/roles';
 import { freshDeps, pendingForAdmin } from '@/lib/queries';
 import { requireActive } from '@/lib/session';
 
 export default async function AppLayout({ children }: LayoutProps<'/app'>) {
-  const { member, isAdmin } = await requireActive();
+  const { member, role } = await requireActive();
   const { store } = await freshDeps();
-  const [unread, pending] = await Promise.all([store.countUnread(member.id), isAdmin ? pendingForAdmin(member.id) : null]);
+  const [unread, pending] = await Promise.all([store.countUnread(member.id), isStaff(role) ? pendingForAdmin(member.id) : null]);
   const admin = pending && { pending: pending.requests.length + pending.reviews.length };
 
   return (

@@ -12,6 +12,7 @@ import { Empty } from '@/components/ui/Notice';
 import { canSendMail, isDemo } from '@/lib/env';
 import { formatLevelFine, isProvisional, levelBand, PROVISIONAL_MATCHES } from '@/lib/domain/level';
 import { clockOf, dayCompact, dayOf } from '@/lib/domain/time';
+import { isStaff } from '@/lib/domain/roles';
 import { freshDeps, pendingForAdmin } from '@/lib/queries';
 import { fullName } from '@/lib/service/deps';
 import { requireActive } from '@/lib/session';
@@ -65,9 +66,9 @@ function Changes({ entries }: { entries: ReadonlyArray<LevelEntry> }) {
 const row = 'flex min-h-14 w-full items-center justify-between gap-3 border-t border-linea px-5 py-2 text-left font-semibold first:border-t-0 hover:bg-niebla -outline-offset-3';
 
 export default async function ProfilePage() {
-  const { member: me, isAdmin } = await requireActive();
+  const { member: me, role } = await requireActive();
   const { store } = await freshDeps();
-  const [entries, pending] = await Promise.all([store.levelsOf(me.id, 5), isAdmin ? pendingForAdmin(me.id) : null]);
+  const [entries, pending] = await Promise.all([store.levelsOf(me.id, 5), isStaff(role) ? pendingForAdmin(me.id) : null]);
   const work = pending ? pending.requests.length + pending.reviews.length : 0;
 
   return (
@@ -85,7 +86,7 @@ export default async function ProfilePage() {
 
       <div className="flex min-w-0 flex-col gap-6">
         <section className="tarjeta overflow-hidden" aria-label="Opciones">
-          {isAdmin && <Link href="/app/admin" className={row}><span>Administración {work > 0 && <Count n={work} label="pendientes" />}</span><ChevronRight aria-hidden="true" /></Link>}
+          {isStaff(role) && <Link href="/app/admin" className={row}><span>Administración {work > 0 && <Count n={work} label="pendientes" />}</span><ChevronRight aria-hidden="true" /></Link>}
           <Link href="/app/perfil/editar" className={row}>Editar perfil<ChevronRight aria-hidden="true" /></Link>
           {me.rated === 0 && me.elo !== null && <Link href="/nivel" className={row}>Repetir cuestionario<ChevronRight aria-hidden="true" /></Link>}
           <details className="plegado border-t border-linea">

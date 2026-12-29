@@ -13,6 +13,7 @@ export function memberFrom(r: Row): Member {
   return {
     id: String(r.id),
     status: r.status as Member['status'],
+    role: r.role as Member['role'],
     firstName: text(r.first_name),
     lastName: text(r.last_name),
     memberNumber: text(r.member_number),
@@ -31,7 +32,7 @@ export function memberFrom(r: Row): Member {
 }
 
 const COLUMNS: Record<keyof MemberPatch, string> = {
-  status: 'status', firstName: 'first_name', lastName: 'last_name', memberNumber: 'member_number', gender: 'gender',
+  status: 'status', role: 'role', firstName: 'first_name', lastName: 'last_name', memberNumber: 'member_number', gender: 'gender',
   email: 'email', mail: 'mail', photo: 'photo', reason: 'reason', requestedAt: 'requested_at', decidedAt: 'decided_at',
 };
 

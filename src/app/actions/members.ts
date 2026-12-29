@@ -2,9 +2,10 @@
 import sharp from 'sharp';
 import { z } from 'zod';
 import { RuleError } from '@/lib/domain/commands';
+import { MEMBER_ROLES } from '@/lib/domain/roles';
 import * as members from '@/lib/service/members';
 import { signOut } from './session';
-import { asAdmin, asMember, asViewer, type Result } from './run';
+import { asMember, asStaff, asViewer, type Result } from './run';
 
 const Id = z.uuid();
 const MAX_PHOTO = 5 * 1024 * 1024;
@@ -79,38 +80,44 @@ export async function openNotice(id: string): Promise<Result> {
 }
 
 export async function approve(id: string): Promise<Result> {
-  return asAdmin(async (_, deps) => {
+  return asStaff('altas', async (_, deps) => {
     await members.approve(deps, Id.parse(id));
     return { message: 'Alta aprobada.' };
   });
 }
 export async function reject(id: string, reason: string): Promise<Result> {
-  return asAdmin(async (_, deps) => {
+  return asStaff('altas', async (_, deps) => {
     await members.reject(deps, Id.parse(id), z.string().parse(reason));
     return { message: 'Alta rechazada.' };
   });
 }
 export async function suspend(id: string, reason: string): Promise<Result> {
-  return asAdmin(async (_, deps) => {
+  return asStaff('socios', async (_, deps) => {
     await members.suspend(deps, Id.parse(id), z.string().parse(reason));
     return { message: 'Acceso suspendido.' };
   });
 }
 export async function readmit(id: string): Promise<Result> {
-  return asAdmin(async (_, deps) => {
+  return asStaff('socios', async (_, deps) => {
     await members.readmit(deps, Id.parse(id));
     return { message: 'Vuelve a tener acceso.' };
   });
 }
 export async function correctMember(id: string, input: Record<string, unknown>): Promise<Result> {
-  return asAdmin(async (_, deps) => {
+  return asStaff('socios', async (_, deps) => {
     await members.correctMember(deps, Id.parse(id), input);
     return { message: 'Datos corregidos.' };
   });
 }
 export async function saveHours(hours: string[]): Promise<Result> {
-  return asAdmin(async (_, deps) => {
+  return asStaff('horas', async (_, deps) => {
     await members.saveHours(deps, z.array(z.string().max(5)).max(20).parse(hours));
     return { message: 'Horas guardadas.' };
+  });
+}
+export async function setRole(id: string, role: string): Promise<Result> {
+  return asStaff('cargos', async (_, deps) => {
+    await members.setRole(deps, Id.parse(id), z.enum(MEMBER_ROLES).parse(role));
+    return { message: 'Cargo guardado.' };
   });
 }

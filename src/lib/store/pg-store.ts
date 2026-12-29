@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { NoticeDraft } from '@/lib/domain/match';
+import type { MemberRole } from '@/lib/domain/roles';
 import type { Db } from './db';
 import { commitPayload, levelFrom, matchFrom, memberFrom, memberPatchRow, memberRow, noticeFrom } from './rows';
 import { searchWords } from './search';
@@ -44,6 +45,9 @@ export class PgStore implements Store {
   membersByStatus(status: MemberStatus) {
     return this.list(memberFrom, `${MEMBER} where status = $1 order by requested_at limit 200`, status);
   }
+  membersWithRole() {
+    return this.list(memberFrom, `${MEMBER} where role <> 'socio' and status = 'aprobado' order by first_name, last_name`);
+  }
   searchMembers(text: string) {
     return this.list(memberFrom,
       `${MEMBER} where status <> 'borrado' and search like all($1::text[]) order by first_name, last_name limit 50`,
@@ -62,13 +66,13 @@ export class PgStore implements Store {
        on conflict (id) do nothing returning id`, ...Object.values(row));
     return added.length === 1;
   }
-  async updateMember(id: string, from: ReadonlyArray<MemberStatus>, patch: MemberPatch) {
+  async updateMember(id: string, from: ReadonlyArray<MemberStatus>, patch: MemberPatch, role?: MemberRole) {
     // Los nombres de columna salen de una lista fija (rows.ts), nunca de lo que envía el navegador.
     const row = memberPatchRow(patch);
-    const sets = Object.keys(row).map((column, i) => `${column} = $${i + 3}`);
+    const sets = Object.keys(row).map((column, i) => `${column} = $${i + 4}`);
     if (sets.length === 0) return false;
-    return (await this.all(`update club_members set ${sets.join(', ')} where id = $1 and status = any($2::text[]) returning id`,
-      id, [...from], ...Object.values(row))).length === 1;
+    return (await this.all(`update club_members set ${sets.join(', ')} where id = $1 and status = any($2::text[])
+      and ($3::text is null or role = $3) returning id`, id, [...from], role ?? null, ...Object.values(row))).length === 1;
   }
   async setInitialElo(id: string, elo: number) {
     return (await this.all(

@@ -1,4 +1,4 @@
-/** Correos de Google que administran la app. Solo se configuran por entorno. */
+/** Correos de Google de los superadministradores. Solo se configuran por entorno; los demás cargos se nombran en la app. */
 export const adminEmails = (): ReadonlyArray<string> =>
   (process.env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 

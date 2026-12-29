@@ -9,6 +9,7 @@ import { isPlayer, joinBlock, SEATS } from '@/lib/domain/match';
 import { capital, dayLong } from '@/lib/domain/time';
 import { freshDeps, peopleIn } from '@/lib/queries';
 import { canSee } from '@/lib/service/matches';
+import { can } from '@/lib/domain/roles';
 import { requireActive } from '@/lib/session';
 import { detailOf } from './detail';
 import { MatchPanel } from './MatchPanel';
@@ -19,12 +20,14 @@ const one = (v: string | string[] | undefined): string | null => (typeof v === '
 const UUID = /^[0-9a-f-]{36}$/i;
 
 export default async function MatchPage({ params, searchParams }: PageProps<'/app/partidos/[id]'>) {
-  const { member: me, isAdmin } = await requireActive();
+  const { member: me, role } = await requireActive();
+  const isAdmin = can(role, 'partidos');
+  const reviews = can(role, 'resultados');
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const { store, now: clock } = await freshDeps();
   const match = UUID.test(id) ? await store.getMatch(id) : null;
   const code = one(query.c);
-  if (!match || !canSee(match, { id: me.id, isAdmin }, code)) notFound();
+  if (!match || !canSee(match, { id: me.id, seesAll: reviews }, code)) notFound();
 
   const now = clock();
   const inside = isPlayer(match, me.id);
@@ -38,7 +41,7 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
   );
   const detail = detailOf({ match, people, me, isAdmin, now, block, code, hours, taken });
   const wanted = SEATS.find((s) => String(s) === one(query.plaza) && !detail.view.seats[s - 1]) ?? null;
-  const showScores = inside || isAdmin;
+  const showScores = inside || reviews;
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-5 lg:max-w-none">
@@ -47,7 +50,7 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
       </Link>
       {query.creado && inside && <Banner tone="bien" role="status">Partido creado. Compártelo para completar los cuatro.</Banner>}
       <MatchPanel detail={detail} title={capital(dayLong(match.day))} initialSeat={detail.step.do === 'unirse' ? wanted : null}>
-        {match.final && <ScoreCard title="Resultado" proposal={match.final} people={people} viewerId={me.id} full={inside || isAdmin} levels={levels} />}
+        {match.final && <ScoreCard title="Resultado" proposal={match.final} people={people} viewerId={me.id} full={inside || reviews} levels={levels} />}
         {!match.final && showScores && match.proposal && (
           <ScoreCard title={match.counter ? 'Primera versión' : 'Resultado apuntado'} proposal={match.proposal} people={people} viewerId={me.id} full />
         )}

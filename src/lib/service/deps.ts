@@ -1,3 +1,4 @@
+import type { Role } from '@/lib/domain/roles';
 import type { Member, Store } from '@/lib/store/types';
 
 export type Deps = Readonly<{ store: Store; now: () => number; adminEmails: ReadonlyArray<string> }>;
@@ -13,6 +14,15 @@ export const shortName = (m: Member | null | undefined): string =>
 export const fullName = (m: Member | null | undefined): string =>
   m?.firstName && m.lastName ? `${m.firstName} ${m.lastName}` : GONE;
 
-export async function activeAdmins({ store, adminEmails }: Deps): Promise<ReadonlyArray<Member>> {
-  return (await store.membersByEmail(adminEmails)).filter((m) => m.status === 'aprobado');
+/** Qué cargo tiene de verdad: el correo de Google manda y, sin alta aprobada, no hay cargo. */
+export function roleOf({ adminEmails }: Pick<Deps, 'adminEmails'>, member: Member | null, googleEmail: string | null): Role {
+  if (member?.status !== 'aprobado') return 'socio';
+  return googleEmail !== null && adminEmails.includes(googleEmail) ? 'super' : member.role;
+}
+
+/** Todos los que ayudan a llevar la app: primero los de la configuración y después los nombrados. */
+export async function activeStaff({ store, adminEmails }: Deps): Promise<ReadonlyArray<Member>> {
+  const [supers, named] = await Promise.all([store.membersByEmail(adminEmails), store.membersWithRole()]);
+  const active = supers.filter((m) => m.status === 'aprobado');
+  return [...active, ...named.filter((m) => !active.some((s) => s.id === m.id))];
 }

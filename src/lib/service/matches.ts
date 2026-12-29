@@ -10,7 +10,7 @@ import {
 import type { SetScore } from '@/lib/domain/score';
 import { addDays, bookingOpensAt, dayOf, isDay, MAX_DAYS_AHEAD, momentText, type Clock, type Day } from '@/lib/domain/time';
 import type { CommitResult, Member } from '@/lib/store/types';
-import { activeAdmins, NotFoundError, shortName, TEXT_NO_MATCH, type Deps } from './deps';
+import { activeStaff, NotFoundError, shortName, TEXT_NO_MATCH, type Deps } from './deps';
 
 const { RuleError } = cmd;
 const MAX_TRIES = 5;
@@ -19,16 +19,16 @@ export const TEXT_BUSY = 'Alguien ha cambiado el partido a la vez. Inténtalo ot
 export const TEXT_COURTS_FULL = 'Las 4 pistas están ocupadas a esa hora. Elige otra.';
 
 async function contextFor(deps: Deps, m: Match, extra: ReadonlyArray<string> = []): Promise<Ctx> {
-  const [people, admins] = await Promise.all([
+  const [people, staff] = await Promise.all([
     deps.store.getMembers([...m.players.map((p) => p.memberId), ...extra]),
-    activeAdmins(deps),
+    activeStaff(deps),
   ]);
   const byId = new Map(people.map((p) => [p.id, p]));
   const person = (id: string): Person => {
     const p = byId.get(id);
     return { id, name: shortName(p), elo: p?.elo ?? ELO_MIN, rated: p?.rated ?? 0 };
   };
-  return { now: deps.now(), person, admins: admins.map((a) => a.id) };
+  return { now: deps.now(), person, admins: staff.map((a) => a.id) };
 }
 
 const save = (deps: Deps, before: Match, out: Outcome): Promise<CommitResult> =>
@@ -93,8 +93,8 @@ async function playable(deps: Deps, id: string): Promise<Member & { elo: number 
   return member as Member & { elo: number };
 }
 
-export const canSee = (m: Match, viewer: { id: string; isAdmin: boolean }, code?: string | null): boolean =>
-  m.visibility === 'abierto' || viewer.isAdmin || isPlayer(m, viewer.id) || (Boolean(code) && code === m.code);
+export const canSee = (m: Match, viewer: { id: string; seesAll: boolean }, code?: string | null): boolean =>
+  m.visibility === 'abierto' || viewer.seesAll || isPlayer(m, viewer.id) || (Boolean(code) && code === m.code);
 
 export type NewMatch = Readonly<{
   day: Day;
@@ -146,7 +146,7 @@ export async function createMatch(deps: Deps, actor: string, input: NewMatch): P
 export async function joinMatch(deps: Deps, actor: string, matchId: string, seat: Seat, code: string | null) {
   const me = await playable(deps, actor);
   return command(deps, matchId, actor, async (m, ctx) => {
-    if (!canSee(m, { id: actor, isAdmin: false }, code)) throw new NotFoundError(TEXT_NO_MATCH);
+    if (!canSee(m, { id: actor, seesAll: false }, code)) throw new NotFoundError(TEXT_NO_MATCH);
     if (!isPlayer(m, actor)) {
       const block = joinBlock(m, { id: actor, elo: me.elo, level: levelOf(me.elo), gender: me.gender }, {
         now: ctx.now, busyThatDay: await busyOn(deps, actor, m.day, m.id), hasLink: code === m.code,

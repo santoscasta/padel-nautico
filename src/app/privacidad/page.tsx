@@ -26,7 +26,7 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-2 pl-5">
           <li>Los socios aprobados ven tu nombre y la inicial de tu apellido, tu foto, tu nivel y cuántos partidos has jugado.</li>
           <li>Quienes juegan contigo ven además tus apellidos en ese partido.</li>
-          <li>Los administradores ven tu número de socio y tu correo para comprobar tu alta.</li>
+          <li>Los administradores y gestores ven tu número de socio y tu correo para comprobar tu alta.</li>
           <li>Quien no es socio aprobado no ve nada.</li>
         </ul>
       </Part>

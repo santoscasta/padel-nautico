@@ -6,7 +6,9 @@ import { SESSION_COOKIE } from '@/lib/auth/cookies';
 import { identityOf } from '@/lib/auth/sessions';
 import { DEMO_LOGINS } from '@/lib/demo/seed';
 import { canSignIn, isDemo } from '@/lib/env';
-import { isAdminIdentity, type Identity } from '@/lib/service/members';
+import type { Role } from '@/lib/domain/roles';
+import { roleOf } from '@/lib/service/deps';
+import type { Identity } from '@/lib/service/members';
 import { getDeps } from '@/lib/store';
 import { getDb } from '@/lib/store/db';
 import type { Member } from '@/lib/store/types';
@@ -28,7 +30,7 @@ export const getIdentity = cache(async (): Promise<Identity | null> => {
   return token ? identityOf(getDb(), token) : null;
 });
 
-export type Viewer = Readonly<{ identity: Identity; member: Member | null; isAdmin: boolean }>;
+export type Viewer = Readonly<{ identity: Identity; member: Member | null; role: Role }>;
 export type ActiveViewer = Viewer & Readonly<{ member: Member }>;
 
 export const getViewer = cache(async (): Promise<Viewer | null> => {
@@ -36,8 +38,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   if (!identity) return null;
   const deps = await getDeps();
   const member = await deps.store.getMember(identity.id);
-  const isAdmin = member?.status === 'aprobado' && isAdminIdentity(deps, identity);
-  return { identity, member, isAdmin };
+  return { identity, member, role: roleOf(deps, member, identity.googleEmail) };
 });
 
 export const isActive = (v: Viewer | null): v is ActiveViewer => v?.member?.status === 'aprobado';

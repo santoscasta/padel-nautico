@@ -13,6 +13,10 @@ export async function openSession(db: Db, { googleId, email, name }: GoogleProfi
   const { rows } = await db.query(
     `insert into club_accounts (google_id, email, name) values ($1, $2, $3)
      on conflict (google_id) do update set email = excluded.email, name = excluded.name returning id`, [googleId, email, name]);
+  // La ficha lleva el mismo correo que la cuenta: con él se reconoce a los superadministradores y se mandan los avisos.
+  await db.query(
+    `update club_members set email = $2 where id = $1 and status <> 'borrado' and $2::text is not null and email is distinct from $2`,
+    [rows[0].id, email]);
   const token = randomBytes(32).toString('base64url');
   await db.query(
     'insert into club_sessions (token_hash, account_id, expires_at) values ($1, $2, now() + make_interval(days => $3::int))',

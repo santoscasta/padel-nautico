@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { nextAt } from '@/lib/domain/advance';
 import type { Match } from '@/lib/domain/match';
+import type { MemberRole } from '@/lib/domain/roles';
 import { DAY_MS } from '@/lib/domain/time';
 import {
   DEFAULT_HOURS,
@@ -36,6 +37,10 @@ export class MemoryStore implements Store {
   async membersByStatus(status: MemberStatus) {
     return [...this.members.values()].filter((m) => m.status === status).sort((a, b) => a.requestedAt - b.requestedAt);
   }
+  async membersWithRole() {
+    return [...this.members.values()].filter((m) => m.role !== 'socio' && m.status === 'aprobado')
+      .sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'es'));
+  }
   async searchMembers(text: string) {
     const words = searchWords(text);
     return [...this.members.values()]
@@ -53,9 +58,9 @@ export class MemoryStore implements Store {
     this.members.set(member.id, member);
     return true;
   }
-  async updateMember(id: string, from: ReadonlyArray<MemberStatus>, patch: Partial<Member>) {
+  async updateMember(id: string, from: ReadonlyArray<MemberStatus>, patch: Partial<Member>, role?: MemberRole) {
     const m = this.members.get(id);
-    if (!m || !from.includes(m.status)) return false;
+    if (!m || !from.includes(m.status) || (role && m.role !== role)) return false;
     this.members.set(id, { ...m, ...patch });
     return true;
   }
@@ -72,7 +77,7 @@ export class MemoryStore implements Store {
     this.photos.delete(id);
     if (!m) return;
     this.members.set(id, {
-      ...m, status: 'borrado', firstName: null, lastName: null, memberNumber: null, gender: 'nd', email: null,
+      ...m, status: 'borrado', role: 'socio', firstName: null, lastName: null, memberNumber: null, gender: 'nd', email: null,
       elo: null, rated: 0, played: 0, won: 0, mail: false, photo: null, reason: null,
     });
   }
