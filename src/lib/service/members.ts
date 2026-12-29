@@ -22,7 +22,7 @@ const FIELD_TEXT: Readonly<Record<string, string>> = {
   lastName: 'Escribe tus apellidos.',
   memberNumber: 'Escribe tu número de socio, solo letras, cifras y guiones.',
   gender: 'Elige una opción.',
-  adult: 'Pala es solo para mayores de 18 años.',
+  adult: 'Pádel Náutico es solo para mayores de 18 años.',
   privacy: 'Tienes que leer y aceptar la política de privacidad.',
 };
 const AltaSchema = z.object({

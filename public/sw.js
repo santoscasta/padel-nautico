@@ -1,5 +1,5 @@
 // Guarda solo archivos de la app. Nunca páginas, respuestas ni fotos: ahí hay datos de socios.
-const CACHE = 'pala-v1';
+const CACHE = 'padel-nautico-v2';
 const OFFLINE = '/offline';
 
 self.addEventListener('install', (event) => {
@@ -45,7 +45,7 @@ const readPush = (event) => {
 
 self.addEventListener('push', (event) => {
   const { body, tag, href } = readPush(event);
-  event.waitUntil(self.registration.showNotification('Pala', {
+  event.waitUntil(self.registration.showNotification('Pádel Náutico', {
     body: body ?? 'Tienes un aviso nuevo.', tag, renotify: Boolean(tag), lang: 'es',
     icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', data: { href: href ?? '/app/avisos' },
   }));

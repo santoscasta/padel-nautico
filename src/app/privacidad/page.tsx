@@ -16,7 +16,7 @@ export default function PrivacyPage() {
     <Plain>
       <Back href="/" />
       <h1 className="text-pagina">Privacidad</h1>
-      <p>Pala es una iniciativa de socios para organizar partidos de pádel. Esto es lo que guarda y quién lo ve.</p>
+      <p>Pádel Náutico es una iniciativa de socios para organizar partidos de pádel. Esto es lo que guarda y quién lo ve.</p>
       {!contact && <Banner tone="aviso">Texto provisional. Falta indicar quién es el responsable de los datos antes de abrir la app a los socios.</Banner>}
       <Part title="Qué guardamos">
         <p>Tu nombre y apellidos, tu número de socio, el correo con el que entras, tu nivel, si juegas como mujer o como hombre, tus partidos y resultados, y tu foto si la subes.</p>

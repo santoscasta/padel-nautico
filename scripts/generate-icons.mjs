@@ -19,8 +19,9 @@ const social = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630
 <path d="M0 574${zigzag}V630H0Z" fill="#78A8DC"/>
 <svg x="120" y="115" width="380" height="380" viewBox="6 0 52 60">${PADDLE}</svg>
 <g font-family="Jost, Futura, 'Century Gothic', sans-serif" fill="#FFFFFF">
-<text x="560" y="330" font-size="170" font-weight="600">Pala</text>
-<text x="566" y="405" font-size="50" font-weight="500">Pádel entre socios</text></g></svg>`;
+<text x="560" y="265" font-size="140" font-weight="600">Pádel</text>
+<text x="560" y="395" font-size="140" font-weight="600">Náutico</text>
+<text x="566" y="475" font-size="50" font-weight="500">Pádel entre socios</text></g></svg>`;
 
 const png = (svg, size, path) => sharp(Buffer.from(svg)).resize(size).png({ compressionLevel: 9 }).toBuffer().then((b) => writeFile(path, b));
 

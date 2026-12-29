@@ -16,14 +16,14 @@ export function subjectOf(body: string): string {
 
 export function mailContent(mail: OutgoingMail, origin: string) {
   const url = `${origin}${mail.href}`;
-  const foot = 'Puedes dejar de recibir estos correos en tu perfil. Pala no reserva pistas ni es una app oficial del club.';
+  const foot = 'Puedes dejar de recibir estos correos en tu perfil. Pádel Náutico no reserva pistas ni es una app oficial del club.';
   return {
     subject: subjectOf(mail.body),
-    text: `${mail.body}\n\nAbrir en Pala: ${url}\n\n${foot}`,
+    text: `${mail.body}\n\nAbrir en Pádel Náutico: ${url}\n\n${foot}`,
     html: `<div style="font-family:Arial,sans-serif;font-size:17px;line-height:26px;color:#0F2F3D;max-width:480px;margin:0 auto;padding:24px">
-<p style="font-size:22px;font-weight:bold;color:#1F6B2E;margin:0 0 16px">Pala</p>
+<p style="font-size:22px;font-weight:bold;color:#1F6B2E;margin:0 0 16px">Pádel Náutico</p>
 <p style="margin:0 0 24px">${escape(mail.body)}</p>
-<p style="margin:0 0 32px"><a href="${escape(url)}" style="background:#1F6B2E;color:#fff;padding:14px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Abrir en Pala</a></p>
+<p style="margin:0 0 32px"><a href="${escape(url)}" style="background:#1F6B2E;color:#fff;padding:14px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Abrir en Pádel Náutico</a></p>
 <p style="font-size:14px;line-height:20px;color:#45606B;margin:0">${foot}</p></div>`,
   };
 }

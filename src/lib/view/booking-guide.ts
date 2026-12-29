@@ -1,4 +1,4 @@
-/** Qué marcar en el Área de Socios. No admite enlaces directos a un día, así que Pala lo dice paso a paso. */
+/** Qué marcar en el Área de Socios. No admite enlaces directos a un día, así que Pádel Náutico lo dice paso a paso. */
 import { dayShort, MATCH_MINUTES, plusMinutes, type Clock, type Day } from '@/lib/domain/time';
 
 export const bookingSteps = ({ day, time }: Readonly<{ day: Day; time: Clock }>): ReadonlyArray<string> => [

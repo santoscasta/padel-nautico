@@ -43,7 +43,7 @@ export default async function CompetitionPage({ params }: PageProps<'/app/compet
     <div className={cn('mx-auto flex flex-col gap-6', wide ? 'max-w-[1136px]' : 'max-w-[720px]')}>
       <Back href="/app/competiciones">Torneos y liga</Back>
       <header className="-mt-2 flex flex-col gap-1">
-        <p className="text-menor text-tinta-suave">{FORMAT_TEXT[c.format]} de Pala</p>
+        <p className="text-menor text-tinta-suave">{FORMAT_TEXT[c.format]} de Pádel Náutico</p>
         <h1 className="text-pagina">{c.name}</h1>
       </header>
       {c.status === 'cancelada' && <Banner tone="aviso">Cancelada. {c.reason}</Banner>}

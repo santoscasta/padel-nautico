@@ -17,7 +17,7 @@ export const PUBLISH = ctx(at('2027-01-09'));
 export const member = (id: string, elo = 1200): Joiner => ({ id, elo, level: 30, gender: 'mujer' });
 
 export const input = (format: Format, patch: Partial<CompetitionInput> = {}): CompetitionInput => ({
-  id: 'c1', format, name: 'Liga de Pala', kind: 'todos', maxPairs: format === 'liga' ? 24 : 16,
+  id: 'c1', format, name: 'Liga de Pádel Náutico', kind: 'todos', maxPairs: format === 'liga' ? 24 : 16,
   closesOn: CLOSES, startsOn: MONDAY, roundWeeks: 1, ...patch,
 });
 

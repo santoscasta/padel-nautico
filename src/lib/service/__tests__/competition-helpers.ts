@@ -29,7 +29,7 @@ export class Club {
   async create(format: Format, patch: Partial<Parameters<typeof admin.createCompetition>[2]> = {}): Promise<string> {
     for (const id of ['admin', 'jefa']) await this.member(id);
     const s = await admin.createCompetition(this.deps, 'admin', {
-      format, name: 'Copa de Pala', kind: 'todos', closesOn: CLOSES, startsOn: MONDAY, roundWeeks: 1, ...patch,
+      format, name: 'Copa de Pádel Náutico', kind: 'todos', closesOn: CLOSES, startsOn: MONDAY, roundWeeks: 1, ...patch,
     });
     return s.competition.id;
   }

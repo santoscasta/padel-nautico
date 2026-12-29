@@ -56,7 +56,7 @@ it('cuenta cómo se ha decidido un cruce', () => {
   expect(bell('mas_dias')).toBe('Tenéis 7 días más para vuestro cruce de Copa: hasta el domingo 10 de enero.');
   expect(bell('gana', 'p1')).toBe('Un administrador ha decidido vuestro cruce de Copa. Ganan Ana P. y Bea V., sin jugar.');
   expect(bell('sin_jugar')).toBe('Un administrador ha dejado sin jugar vuestro cruce de Copa.');
-  expect(bell('plazo')).toBe('Vuestro cruce de Copa se ha cerrado sin jugarse. Míralo en Pala.');
+  expect(bell('plazo')).toBe('Vuestro cruce de Copa se ha cerrado sin jugarse. Míralo en Pádel Náutico.');
 });
 
 it('con varios grupos dice quién gana cada uno', () => {

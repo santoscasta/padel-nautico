@@ -17,7 +17,7 @@ export function Brand({ size = 36, tagline = false }: { size?: number; tagline?:
     <span className="inline-flex items-center gap-2 text-blanco">
       <Mark size={size} />
       <span className="flex flex-col">
-        <span className="font-jost text-hora font-semibold leading-none">Pala</span>
+        <span className="font-jost text-hora font-semibold leading-none">Pádel Náutico</span>
         {tagline && <span className="mt-1 text-etiqueta">Pádel entre socios</span>}
       </span>
     </span>

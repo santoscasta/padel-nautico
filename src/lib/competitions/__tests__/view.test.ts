@@ -77,7 +77,7 @@ describe('en juego', () => {
     const m = await dates.proposeDate(club.deps, player, id, f.id, { day: '2027-01-06', time: '19:30' });
     const dated = await club.state(id);
     const rival = four.find((x) => x !== player) ?? '';
-    expect(tasksOf([dated], [m], rival)[0]).toMatchObject({ text: 'Contesta a la fecha propuesta', href: `/app/partidos/${m.id}`, title: 'Copa de Pala · miércoles 6, 19:30' });
+    expect(tasksOf([dated], [m], rival)[0]).toMatchObject({ text: 'Contesta a la fecha propuesta', href: `/app/partidos/${m.id}`, title: 'Copa de Pádel Náutico · miércoles 6, 19:30' });
     expect(tasksOf([dated], [m], player)).toEqual([]);
 
     const sources = await look(dated, { id: player, isAdmin: false });
@@ -106,7 +106,7 @@ describe('en juego', () => {
 it('la fila de Partidos sale siempre y destaca si hay algo abierto o en juego', async () => {
   const id = await club.create('liga');
   const s = await club.state(id);
-  expect(entryOf([s], club.now)).toEqual({ href: `/app/competiciones/${id}`, text: 'Copa de Pala · Inscripción hasta el 28 de diciembre', live: true });
+  expect(entryOf([s], club.now)).toEqual({ href: `/app/competiciones/${id}`, text: 'Copa de Pádel Náutico · Inscripción hasta el 28 de diciembre', live: true });
   expect(entryOf([s, s], club.now)).toMatchObject({ href: '/app/competiciones', text: expect.stringMatching(/ · y 1 más$/) });
   club.at('2026-12-29');
   expect(sectionOf(s, club.now)).toBe('en_juego');
@@ -122,7 +122,7 @@ it('una propuesta de pareja sale en «Te toca a ti» mientras se pueda aceptar',
   await club.store.social.addCompanions('x', ['y']);
   const s = await pairs.proposePair(club.deps, 'x', id, 'y');
   expect(proposalTasks([s], club.now, 'y', [])).toEqual([
-    { id: s.pairs[0].id, href: `/app/competiciones/${id}`, text: 'Te proponen jugar en pareja', title: 'Copa de Pala' },
+    { id: s.pairs[0].id, href: `/app/competiciones/${id}`, text: 'Te proponen jugar en pareja', title: 'Copa de Pádel Náutico' },
   ]);
   expect(proposalTasks([s], club.now, 'x', [])).toEqual([]);
   expect(proposalTasks([s], club.now, 'y', ['x'])).toEqual([]);

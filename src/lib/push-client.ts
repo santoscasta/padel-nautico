@@ -1,6 +1,6 @@
 /** Avisos en este dispositivo, desde el navegador. */
 export type DeviceInput = Readonly<{ endpoint: string; p256dh: string; auth: string }>;
-/** `instalar`: iPhone o iPad con Pala abierta en el navegador; allí los avisos solo funcionan con la app instalada. */
+/** `instalar`: iPhone o iPad con Pádel Náutico abierta en el navegador; allí los avisos solo funcionan con la app instalada. */
 export type PushState = 'activos' | 'apagados' | 'bloqueados' | 'instalar' | 'no-disponible';
 
 /** Quién activó los avisos aquí. Si entra otra persona, tiene que activarlos ella. */

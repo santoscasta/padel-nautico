@@ -53,7 +53,7 @@ function decidedText(s: CompetitionState, d: Extract<Notice, { kind: 'cruce_deci
     };
     case 'gana': return { bell: `Un administrador ha decidido vuestro cruce de ${name}. Ganan ${pairName(s, d.winner, nameOf)}, sin jugar.`, push };
     case 'sin_jugar': return { bell: `Un administrador ha dejado sin jugar vuestro cruce de ${name}.`, push };
-    case 'plazo': return { bell: `Vuestro cruce de ${name} se ha cerrado sin jugarse. Míralo en Pala.`, push };
+    case 'plazo': return { bell: `Vuestro cruce de ${name} se ha cerrado sin jugarse. Míralo en Pádel Náutico.`, push };
   }
 }
 

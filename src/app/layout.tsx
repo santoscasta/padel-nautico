@@ -11,12 +11,12 @@ const atkinson = Atkinson_Hyperlegible_Next({ subsets: ['latin'], variable: '--f
 const description = 'Pádel entre socios';
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl()),
-  title: { default: 'Pala', template: '%s · Pala' },
+  title: { default: 'Pádel Náutico', template: '%s · Pádel Náutico' },
   description,
-  applicationName: 'Pala',
+  applicationName: 'Pádel Náutico',
   robots: { index: false, follow: false },
-  appleWebApp: { title: 'Pala', capable: true, statusBarStyle: 'default' },
-  openGraph: { title: 'Pala', description, siteName: 'Pala', locale: 'es_ES', type: 'website' },
+  appleWebApp: { title: 'Pádel Náutico', capable: true, statusBarStyle: 'default' },
+  openGraph: { title: 'Pádel Náutico', description, siteName: 'Pádel Náutico', locale: 'es_ES', type: 'website' },
   icons: {
     icon: [
       { url: '/favicon-32.png', sizes: '32x32', type: 'image/png' },

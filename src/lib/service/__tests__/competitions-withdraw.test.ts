@@ -18,7 +18,7 @@ describe('retiradas', () => {
     expect(await club.status(match.id)).toBe('cancelado');
     expect(await club.fixture(id, f.id)).toMatchObject({ status: 'decidido', result: { winner: f.away } });
     const mate = await club.store.listNotices(four[1], 99);
-    expect(mate.find((n) => n.kind === 'pareja_retirada')?.text).toBe('Vuestra pareja ya no está en Copa de Pala.');
+    expect(mate.find((n) => n.kind === 'pareja_retirada')?.text).toBe('Vuestra pareja ya no está en Copa de Pádel Náutico.');
     expect(await club.kinds(four[2])).toContain('cancelado');
   });
 

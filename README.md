@@ -1,4 +1,4 @@
-# Pala
+# Pádel Náutico
 
 App web para que los socios de un club náutico organicen partidos de pádel acordes a su nivel. Es una iniciativa de
 socios: no es una app oficial del club y **no reserva pistas**, que se siguen reservando en el Área de Socios.

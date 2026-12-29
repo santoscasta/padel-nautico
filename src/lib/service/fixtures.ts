@@ -1,4 +1,4 @@
-/** Poner fecha a un cruce, contestarla y decir que no se jugó. El partido es uno normal de Pala. */
+/** Poner fecha a un cruce, contestarla y decir que no se jugó. El partido es uno normal de Pádel Náutico. */
 import { fixtureById } from '@/lib/domain/competition/base';
 import { dateError, notPlayed, scheduleFixture } from '@/lib/domain/competition/fixtures';
 import { fixtureRef, linkOf } from '@/lib/domain/competition/match-link';

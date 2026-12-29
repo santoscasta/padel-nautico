@@ -47,7 +47,7 @@ export async function Registration({ deps, state, people, me }: Props) {
       {closed && <Banner>La inscripción se ha cerrado. Los cruces saldrán aquí cuando se publiquen.</Banner>}
       {!closed && !sealed && proposalsFor(state, people, me.id, muted).map((p) => <Proposal key={p.pairId} id={id} {...p} />)}
       {mine && (sealed || !closed) && (
-        <MyPairCard id={id} pair={mine} share={url ? { url, text: `¿Jugamos juntos ${name}, de Pala? Acéptalo aquí: ${url}` } : null} />
+        <MyPairCard id={id} pair={mine} share={url ? { url, text: `¿Jugamos juntos ${name}, de Pádel Náutico? Acéptalo aquí: ${url}` } : null} />
       )}
       {enrolling && (
         <Enroll id={id} hasSaved={saved.length > 0} needsLevel={me.elo === null} partners={partners.map((p) => ({ id: p.id, name: shortName(p), hint: p.elo === null ? undefined : `Nivel ${formatLevel(p.elo)}` }))} />

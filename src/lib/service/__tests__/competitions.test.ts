@@ -22,7 +22,7 @@ describe('inscripción', () => {
     expect(await club.kinds('b1')).toEqual(['pareja_propuesta']);
     expect(await club.kinds('a1')).toEqual(['pareja_aceptada']);
     const [notice] = await club.store.listNotices('b1', 1);
-    expect(notice).toMatchObject({ text: 'A1 E. te propone jugar en pareja: Copa de Pala.', href: `/app/competiciones/${id}` });
+    expect(notice).toMatchObject({ text: 'A1 E. te propone jugar en pareja: Copa de Pádel Náutico.', href: `/app/competiciones/${id}` });
   });
 
   it('el enlace vale para una sola persona y hasta el cierre', async () => {

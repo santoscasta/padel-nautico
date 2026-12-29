@@ -25,7 +25,7 @@ export function InstallApp({ className }: { className: string }) {
         Instalar la app<Download aria-hidden="true" />
       </button>
       <Sheet open={help} onClose={() => setHelp(false)} title="Instalar la app">
-        <p><strong>En iPhone:</strong> abre Pala en Safari, pulsa Compartir y elige «Añadir a pantalla de inicio».</p>
+        <p><strong>En iPhone:</strong> abre Pádel Náutico en Safari, pulsa Compartir y elige «Añadir a pantalla de inicio».</p>
         <p><strong>En Android:</strong> abre el menú de Chrome y elige «Instalar aplicación» o «Añadir a pantalla de inicio».</p>
         <button className="boton boton-principal" onClick={() => setHelp(false)}>Entendido</button>
       </Sheet>

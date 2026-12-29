@@ -158,7 +158,7 @@ function steps(m: Match): ReadonlyArray<Step> {
           : []),
         ...(m.court.state === 'sin_reservar'
           ? [reminder(instant(addDays(m.day, -1), '08:00'), () => notify(m, [m.bookerId], 'reserva_abierta',
-              `La reserva para el ${when(m)} ya está abierta. Resérvala y apúntala en Pala.`, false), m)]
+              `La reserva para el ${when(m)} ya está abierta. Resérvala y apúntala en Pádel Náutico.`, false), m)]
           : []),
         reminder(instant(addDays(m.day, -1), '20:00'), () => dayBeforeNotice(m), m),
         ...plazaSteps(m),

@@ -27,7 +27,7 @@ export default async function SharedLinkPage({ params }: PageProps<'/p/[codigo]'
   return (
     <Plain>
       <h1 className="text-pagina">Te han invitado a un partido de pádel</h1>
-      <p>Para verlo hay que ser socio o aspirante del Náutico y tener cuenta en Pala.</p>
+      <p>Para verlo hay que ser socio o aspirante del Náutico y tener cuenta en Pádel Náutico.</p>
       <Link href={`/login?next=${encodeURIComponent(`/p/${codigo}`)}`} className="boton boton-principal self-start">Entrar para verlo</Link>
     </Plain>
   );

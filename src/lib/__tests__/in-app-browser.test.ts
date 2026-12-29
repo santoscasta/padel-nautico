@@ -15,7 +15,7 @@ describe('navegador dentro de otra app', () => {
 
   it.each([
     ['Safari', `${IPHONE} Version/18.4 Mobile/15E148 Safari/604.1`],
-    ['Pala instalada en iPhone', `${IPHONE} Mobile/15E148`],
+    ['Pádel Náutico instalada en iPhone', `${IPHONE} Mobile/15E148`],
     ['Chrome en iPhone', `${IPHONE} CriOS/140.0 Mobile/15E148 Safari/604.1`],
     ['Chrome en Android', `${ANDROID}) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36`],
     ['nada', ''],

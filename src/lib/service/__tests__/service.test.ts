@@ -170,7 +170,7 @@ describe('alta y cuenta', () => {
 
   it('exige los campos y las casillas', async () => {
     const send = members.requestAccess(deps, who('n', 'n@example.com'), { ...form, memberNumber: 'x_1', adult: false });
-    await expect(send).rejects.toMatchObject({ fields: { adult: 'Pala es solo para mayores de 18 años.', memberNumber: expect.any(String) } });
+    await expect(send).rejects.toMatchObject({ fields: { adult: 'Pádel Náutico es solo para mayores de 18 años.', memberNumber: expect.any(String) } });
   });
 
   it('deja corregir y reenviar tras un rechazo con motivo', async () => {
@@ -228,7 +228,7 @@ describe('correo', () => {
   it('si el proveedor está saturado, lo deja en la cola y lo reintenta', async () => {
     await four();
     const config = (status: number) => ({
-      key: 'k', from: 'Pala <pala@example.com>', origin: 'https://pala.example.com', pause: async () => undefined,
+      key: 'k', from: 'Pádel Náutico <pala@example.com>', origin: 'https://pala.example.com', pause: async () => undefined,
       send: vi.fn(async () => new Response('{}', { status })),
     });
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -241,7 +241,7 @@ describe('correo', () => {
     await store.updateMember('c', ['aprobado'], { mail: false });
     await four();
     const send = vi.fn(async () => new Response('{}', { status: 200 }));
-    const config = { key: 'k', from: 'Pala <pala@example.com>', origin: 'https://pala.example.com', send, pause: async () => undefined };
+    const config = { key: 'k', from: 'Pádel Náutico <pala@example.com>', origin: 'https://pala.example.com', send, pause: async () => undefined };
     expect(await deliverMail(deps, config)).toBe(2);
     expect(await deliverMail(deps, config)).toBe(0);
     const bodies = send.mock.calls.map((c) => JSON.parse(String((c as unknown as [string, RequestInit])[1].body)));

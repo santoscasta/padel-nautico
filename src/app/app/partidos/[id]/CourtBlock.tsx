@@ -36,7 +36,7 @@ export function CourtBlock(props: Props) {
       <h2 id="titulo-pista" className="text-seccion">Pista</h2>
       {d.court.state === 'reservada' ? <Reserved {...props} /> : (
         <>
-          <p className="rounded-campo bg-oro-suave px-4 py-3">Pala no reserva. Resérvala en el Área de Socios y apúntala aquí.</p>
+          <p className="rounded-campo bg-oro-suave px-4 py-3">Pádel Náutico no reserva. Resérvala en el Área de Socios y apúntala aquí.</p>
           {failed ? (
             <p>
               <strong>No había pista a las {d.view.time}.</strong>{' '}

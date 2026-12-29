@@ -7,8 +7,8 @@ import { usePush } from './usePush';
 const HELP = {
   apagados: 'Te avisamos si falta gente, te toca reservar o hay un resultado por confirmar.',
   activos: null,
-  instalar: 'En el iPhone hay que instalar Pala primero.',
-  bloqueados: 'Los avisos están bloqueados. Actívalos en los ajustes del navegador o del móvil, en Pala.',
+  instalar: 'En el iPhone hay que instalar Pádel Náutico primero.',
+  bloqueados: 'Los avisos están bloqueados. Actívalos en los ajustes del navegador o del móvil, en Pádel Náutico.',
   'no-disponible': 'Este navegador no admite avisos. Los verás aquí, en la campana.',
 } as const;
 

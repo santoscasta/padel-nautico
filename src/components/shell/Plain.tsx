@@ -8,7 +8,7 @@ export function Plain({ children, session = false }: { children: ReactNode; sess
   return (
     <>
       <header className="sobre-cesped bg-cesped">
-        <div className="mx-auto flex min-h-16 max-w-xl items-center px-4"><Link href="/" aria-label="Pala, inicio"><Brand /></Link></div>
+        <div className="mx-auto flex min-h-16 max-w-xl items-center px-4"><Link href="/" aria-label="Pádel Náutico, inicio"><Brand /></Link></div>
       </header>
       <River />
       <main className="mx-auto flex max-w-xl flex-col gap-6 px-4 py-8">{children}</main>

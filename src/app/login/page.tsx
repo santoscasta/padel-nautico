@@ -70,7 +70,7 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
         <div className="hidden lg:block" aria-hidden="true"><Pista seats={SEATS} big /></div>
       </main>
       <footer className="mx-auto w-full max-w-[1200px] px-4 pb-8 text-menor text-tinta-suave lg:px-8">
-        <p className="max-w-2xl">Pala es una iniciativa de socios. No es una app oficial del Club Náutico Sevilla ni reserva pistas.</p>
+        <p className="max-w-2xl">Pádel Náutico es una iniciativa de socios. No es una app oficial del Club Náutico Sevilla ni reserva pistas.</p>
         <Link href="/privacidad" className="enlace inline-flex min-h-12 items-center">Privacidad</Link>
       </footer>
     </div>
