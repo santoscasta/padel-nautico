@@ -1,33 +1,42 @@
 /* La pista vista desde arriba, con la red en medio. */
 .pista {
-  --alto: 136px; --cara: 36px; --hueco: 8px;
+  /* La línea de saque está a 6,95 m de la red en medios campos de 10 m: al 30,5 % desde el fondo. */
+  --alto: 136px; --cara: 36px; --saque: 30.5%;
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: var(--alto);
   isolation: isolate; color: var(--color-blanco); background-color: var(--color-cesped);
   background-image: repeating-linear-gradient(90deg, rgb(76 163 71 / 0.14) 0 28px, transparent 28px 56px);
   border: 2px solid var(--color-blanco); border-radius: var(--radius-pista); box-shadow: 0 0 0 4px var(--color-cesped);
   margin: 4px;
 }
-.pista-grande { --alto: 216px; --cara: 56px; --hueco: 10px; }
+.pista-grande { --alto: 216px; --cara: 56px; }
+/* Con sitio, la pista grande guarda la proporción real: 20 × 10 m. */
+@media (min-width: 64rem) { .pista-grande { aspect-ratio: 2 / 1; } }
 /* Red */
 .pista::before {
   content: ""; position: absolute; z-index: -1; top: -4px; bottom: -4px; left: 50%; width: 3px; margin-left: -1.5px;
   background: var(--color-blanco); box-shadow: 3px 0 3px rgb(15 47 61 / 0.35);
 }
 .pista-lado { position: relative; display: grid; grid-template-rows: 1fr 1fr; min-width: 0; }
-/* Línea de saque y línea central; pasan por detrás de los avatares. */
+/* Línea de saque, cerca del fondo, y línea central, de ahí a la red; pasan por detrás de los avatares.
+   El lado derecho es el espejo del izquierdo. */
 .pista-lado::before, .pista-lado::after { content: ""; position: absolute; z-index: -1; background: rgb(255 255 255 / 0.85); }
-.pista-lado::before { top: 0; bottom: 0; left: calc(var(--hueco) + var(--cara) / 2); width: 2px; margin-left: -1px; }
-.pista-lado::after { top: 50%; right: 0; left: calc(var(--hueco) + var(--cara) / 2); height: 2px; margin-top: -1px; }
+.pista-lado::before { top: 0; bottom: 0; left: var(--saque); width: 2px; margin-inline: -1px; }
+.pista-lado::after { top: 50%; right: 0; left: var(--saque); height: 2px; margin-top: -1px; }
+.pista-lado:last-child::before { right: var(--saque); left: auto; }
+.pista-lado:last-child::after { right: var(--saque); left: 0; }
 
 .plaza {
-  display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 4px 8px; min-width: 0; min-height: 48px; padding: 6px 8px 6px var(--hueco);
+  display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 4px 8px; min-width: 0; min-height: 48px; padding: 6px 8px 6px calc(var(--saque) - var(--cara) / 2);
   text-align: left; font-size: var(--text-menor); line-height: 1.2;
 }
+/* En el lado derecho el avatar también queda al fondo y el nombre, hacia la red. */
+.pista-lado:last-child .plaza { flex-direction: row-reverse; padding: 6px calc(var(--saque) - var(--cara) / 2) 6px 8px; text-align: right; }
+.pista-lado:last-child .plaza-texto > span { margin-left: auto; }
 /* Si la palabra más larga no cabe al lado del avatar, el nombre baja debajo y la pista crece: no se parte. */
 .plaza-texto { width: min-content; min-width: 0; max-width: 100%; flex: 1 1 auto; }
 .plaza-nombre { display: block; overflow-wrap: break-word; font-weight: 600; }
 /* Tapa la línea de la pista cuando el texto cae encima. */
-.plaza-texto > span { display: block; width: fit-content; max-width: 100%; background: var(--color-cesped); }
+.plaza-texto > span { display: block; width: fit-content; min-width: min(var(--cara), 100%); max-width: 100%; background: var(--color-cesped); }
 .plaza-elegida .plaza-texto > span { background: none; }
 .plaza-cara {
   display: grid; place-items: center; flex: none; width: var(--cara); height: var(--cara); overflow: hidden; border-radius: 50%;
