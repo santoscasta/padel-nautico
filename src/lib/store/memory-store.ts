@@ -207,8 +207,8 @@ export class MemoryStore implements Store {
     const ids = picked.map((n) => n.id);
     this.notices = this.notices.map((n) => (ids.includes(n.id) ? { ...n, mailState: 'enviando' } : n));
     return picked.flatMap((n) => {
-      const email = this.members.get(n.memberId)?.email;
-      return email ? [{ id: n.id, email, body: n.text, href: n.href }] : [];
+      const { email, firstName = null } = this.members.get(n.memberId) ?? {};
+      return email ? [{ id: n.id, email, body: n.text, href: n.href, kind: n.kind, firstName }] : [];
     });
   }
   async mailDone(id: string, state: MailState) {

@@ -9,6 +9,7 @@ import { waiterOf } from '@/lib/domain/waitlist';
 import type { Member } from '@/lib/store/types';
 import { activeStaff, NotFoundError, roleOf, staffFor, type Deps } from './deps';
 import { leaveAll } from './matches';
+import { WELCOME_KIND } from './welcome';
 
 const tidy = (s: string): string => s.trim().replace(/\s+/g, ' ');
 const NAME = /^[\p{L}][\p{L}\p{M}'’·. -]*$/u;
@@ -97,7 +98,8 @@ const alreadyDone = () => new RuleError('Otro administrador ya lo ha resuelto.')
 export async function approve(deps: Deps, id: string): Promise<void> {
   const ok = await deps.store.updateMember(id, ['pendiente'], { status: 'aprobado', reason: null, decidedAt: deps.now() });
   if (!ok) throw alreadyDone();
-  await deps.store.addNotice(account(id, 'Ya puedes jugar. Busca un partido de tu nivel o crea el tuyo.', '/app'), true);
+  const text = 'Ya puedes jugar. Busca un partido de tu nivel o crea el tuyo.';
+  await deps.store.addNotice({ ...account(id, text, '/app'), kind: WELCOME_KIND }, true);
 }
 
 export async function reject(deps: Deps, id: string, why: string): Promise<void> {
