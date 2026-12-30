@@ -6,8 +6,9 @@ import type { Member } from '@/lib/store/types';
 import type { Deps } from '../deps';
 import { deliverMail, mailContent } from '../mail';
 import { approve, readmit, suspend } from '../members';
-import { WELCOME_KIND, WELCOME_STEPS } from '../welcome';
+import { WELCOME_EXTRAS, WELCOME_KIND, WELCOME_STEPS } from '../welcome';
 
+const ALL = [...WELCOME_STEPS, ...WELCOME_EXTRAS];
 const NOW = Date.parse('2026-12-30T10:00:00Z');
 const ORIGIN = 'https://pala.example.com';
 let store: MemoryStore;
@@ -39,8 +40,9 @@ describe('correo de bienvenida', () => {
     const [first, ...rest] = await sentMails();
     expect(rest).toEqual([]);
     expect(first.to).toEqual(['nora@example.com']);
-    expect(first.subject).toBe('Te damos la bienvenida a Pádel Náutico');
-    expect(first.text).toContain('Hola, Nora:');
+    expect(first.subject).toBe('Ya puedes jugar, Nora. Faltabas tú');
+    expect(first.text).toContain('Faltabas tú, Nora');
+    expect(first.html).toContain('Faltabas tú, Nora');
     expect(await sentMails()).toEqual([]);
   });
 
@@ -54,12 +56,12 @@ describe('correo de bienvenida', () => {
     await sentMails();
     await suspend(deps, 'nora', 'Motivo de prueba');
     await readmit(deps, 'nora');
-    expect((await sentMails()).map((m) => m.subject)).not.toContain('Te damos la bienvenida a Pádel Náutico');
+    expect((await sentMails()).map((m) => m.subject).join()).not.toContain('Faltabas tú');
   });
 
   it('cuenta lo mismo en texto y en HTML, con la dirección de cada pantalla', () => {
     const { text, html } = mailContent(mail(), ORIGIN);
-    for (const step of WELCOME_STEPS) {
+    for (const step of ALL) {
       for (const part of [text, html]) {
         expect(part).toContain(step.title);
         expect(part).toContain(step.text);
@@ -69,7 +71,16 @@ describe('correo de bienvenida', () => {
   });
 
   it('solo enlaza pantallas que existen', () => {
-    for (const { href } of WELCOME_STEPS) expect(existsSync(path.join('src/app', href, 'page.tsx')), href).toBe(true);
+    for (const { href } of ALL) expect(existsSync(path.join('src/app', href, 'page.tsx')), href).toBe(true);
+  });
+
+  it('todas sus imágenes existen y se piden a la dirección de la app', () => {
+    const images = [...mailContent(mail(), ORIGIN).html.matchAll(/<img src="([^"]+)"/g)].map((m) => m[1]);
+    expect(images).toHaveLength(WELCOME_EXTRAS.length + 2);
+    for (const src of images) {
+      expect(src.startsWith(`${ORIGIN}/`), src).toBe(true);
+      expect(existsSync(path.join('public', src.slice(ORIGIN.length))), src).toBe(true);
+    }
   });
 
   it('aclara que no reserva pistas y no deja pasar HTML en el nombre', () => {
@@ -79,7 +90,7 @@ describe('correo de bienvenida', () => {
   });
 
   it('sin nombre, saluda igual', () => {
-    expect(mailContent(mail({ firstName: null }), ORIGIN).text).toContain('Hola:');
+    expect(mailContent(mail({ firstName: null }), ORIGIN)).toMatchObject({ subject: 'Ya puedes jugar. Faltabas tú', text: expect.stringMatching(/^Faltabas tú\n/) });
   });
 
   it('los demás avisos conservan su formato', () => {
