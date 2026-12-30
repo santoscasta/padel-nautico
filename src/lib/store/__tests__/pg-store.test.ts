@@ -57,6 +57,14 @@ describe('socios', () => {
     expect(await store.membersWithRole()).toEqual([]);
   });
 
+  it('guarda a quien no da su número de socio y lo encuentra por el nombre', async () => {
+    const sol = member('Sol', { memberNumber: null });
+    await store.insertMember(sol);
+    expect(await store.getMember(sol.id)).toMatchObject({ memberNumber: null });
+    expect((await store.searchMembers('sol')).map((m) => m.id)).toEqual([sol.id]);
+    await store.forget(sol.id);
+  });
+
   it('solo cambia a quien sigue en el estado esperado', async () => {
     expect(await store.updateMember(bea.id, ['pendiente'], { gender: 'mujer' })).toBe(false);
     expect(await store.updateMember(bea.id, ['aprobado'], {})).toBe(false);

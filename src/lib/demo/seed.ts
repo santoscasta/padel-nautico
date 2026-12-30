@@ -60,10 +60,10 @@ async function seed(): Promise<MemoryStore> {
   const goTo = (ms: number) => { shift = ms - Date.now(); };
 
   for (const [i, p] of PEOPLE.entries()) await store.insertMember(member(p, i, real));
-  for (const [i, name] of [['Nuria', 'Santos'], ['Óscar', 'Medina']].entries()) {
+  for (const [i, [first, last, memberNumber, at]] of ([['Nuria', 'Santos', 'D-140', 40], ['Óscar', 'Medina', 'D-140', 41], ['Marcos', 'Ibáñez', null, 44]] as const).entries()) {
     await store.insertMember({
-      ...member([name[0], name[1], 'nd', 30, 0], 40 + i, real), status: 'pendiente', elo: null, played: 0, won: 0,
-      memberNumber: 'D-140', requestedAt: real - (i + 2) * HOUR, decidedAt: null,
+      ...member([first, last, 'nd', 30, 0], at, real), status: 'pendiente', elo: null, played: 0, won: 0,
+      memberNumber, requestedAt: real - (i + 2) * HOUR, decidedAt: null,
     });
   }
 

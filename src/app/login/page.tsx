@@ -34,7 +34,7 @@ function GoogleG() {
   );
 }
 
-const NEEDS = ['Ser socio o aspirante del Náutico', 'Tener 18 años o más', 'Tu número de socio', 'Una cuenta de Google'] as const;
+const NEEDS = ['Ser socio o aspirante del Náutico', 'Tener 18 años o más', 'Una cuenta de Google'] as const;
 
 function Requirements() {
   return (
