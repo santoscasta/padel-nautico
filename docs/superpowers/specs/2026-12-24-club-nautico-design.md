@@ -46,7 +46,7 @@ Se entra con Google. La cuenta tiene un estado:
 | `rechazado` | Un administrador rechaza, con motivo | Corregir y reenviar (vuelve a `pendiente`) |
 | `suspendido` | Un administrador suspende, con motivo | Ver el aviso, la privacidad y borrar su cuenta |
 
-- **Campos del alta:** nombre (2–40 caracteres), apellidos (2–60), número de socio (1–12 letras, cifras o guiones), «Para partidos masculinos y femeninos» (Mujer, Hombre, Prefiero no decirlo) y dos casillas obligatorias: mayoría de edad y política de privacidad.
+- **Campos del alta:** nombre (2–40 caracteres), apellidos (2–60), número de socio (opcional; 1–12 letras, cifras o guiones), «Para partidos masculinos y femeninos» (Mujer, Hombre, Prefiero no decirlo) y dos casillas obligatorias: mayoría de edad y política de privacidad.
 - Los **aspirantes** también pueden: usan su número igual que los socios.
 - **El número puede repetirse,** porque no sabemos si las familias lo comparten. Al solicitante no se le dice nada; el administrador ve la etiqueta «Número repetido».
 - **Cómo se comprueba:** la app no consulta el censo. El administrador reconoce a la persona o le pide el carnet en el club.

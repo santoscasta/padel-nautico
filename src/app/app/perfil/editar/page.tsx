@@ -17,11 +17,11 @@ export default async function EditProfilePage() {
       <section className="tarjeta flex flex-col gap-3 p-5" aria-labelledby="datos">
         <h2 id="datos" className="text-seccion">Tus datos de socio</h2>
         <dl className="grid gap-3 [overflow-wrap:anywhere]">
-          {[['Nombre', me.firstName], ['Apellidos', me.lastName], ['Número de socio', me.memberNumber], ['Correo', me.email]].map(([k, v]) => (
+          {[['Nombre', me.firstName], ['Apellidos', me.lastName], ['Número de socio', me.memberNumber ?? 'Sin indicar'], ['Correo', me.email]].map(([k, v]) => (
             <div key={k} className="min-w-0"><dt className="text-menor text-tinta-suave">{k}</dt><dd className="font-semibold">{v}</dd></div>
           ))}
         </dl>
-        <p>Para corregirlos, habla con un administrador.</p>
+        <p>Para corregirlos o completarlos, habla con un administrador.</p>
       </section>
     </div>
   );

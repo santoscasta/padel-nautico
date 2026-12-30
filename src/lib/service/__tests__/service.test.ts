@@ -173,6 +173,18 @@ describe('alta y cuenta', () => {
     await expect(send).rejects.toMatchObject({ fields: { adult: 'Pádel Náutico es solo para mayores de 18 años.', memberNumber: expect.any(String) } });
   });
 
+  it('el número de socio es opcional: en blanco se guarda sin número, pero mal escrito se avisa', async () => {
+    await members.requestAccess(deps, who('n', 'n@example.com'), { ...form, memberNumber: '  ' });
+    expect(await store.getMember('n')).toMatchObject({ status: 'pendiente', memberNumber: null });
+    await members.correctMember(deps, 'n', { firstName: 'Nora', lastName: 'Prueba', memberNumber: 'ab-2' });
+    expect((await store.getMember('n'))?.memberNumber).toBe('AB-2');
+    await members.correctMember(deps, 'n', { firstName: 'Nora', lastName: 'Prueba', memberNumber: '' });
+    expect((await store.getMember('n'))?.memberNumber).toBeNull();
+    expect((await store.searchMembers('null')).map((m) => m.id)).toEqual([]);
+    await expect(members.correctMember(deps, 'n', { firstName: 'Nora', lastName: 'Prueba', memberNumber: 'x_1' }))
+      .rejects.toMatchObject({ fields: { memberNumber: 'Usa solo letras, cifras y guiones, o déjalo en blanco.' } });
+  });
+
   it('deja corregir y reenviar tras un rechazo con motivo', async () => {
     await members.requestAccess(deps, who('n', 'n@example.com'), form);
     await expect(members.reject(deps, 'n', 'no')).rejects.toThrow('entre 5 y 200');

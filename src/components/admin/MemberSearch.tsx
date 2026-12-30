@@ -54,7 +54,7 @@ function CorrectSheet({ member: m, onClose }: { member: MemberView; onClose: () 
       <form noValidate className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); run(() => correctMember(m.id, values), onClose); }}>
         <TextField {...field('firstName')} label="Nombre" maxLength={40} />
         <TextField {...field('lastName')} label="Apellidos" maxLength={60} />
-        <TextField {...field('memberNumber')} label="Número de socio" maxLength={14} />
+        <TextField {...field('memberNumber')} label="Número de socio (opcional)" maxLength={14} />
         <ErrorText>{error}</ErrorText>
         <button className="boton boton-principal" disabled={pending}>{pending ? 'Guardando…' : 'Guardar datos'}</button>
         <button type="button" className="boton boton-secundario" onClick={onClose}>Volver</button>
@@ -85,7 +85,7 @@ function MemberRow({ member: m, canName, isMe }: { member: MemberView; canName: 
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="break-words font-sans text-base font-semibold">{name}</h3>
-          <p className="break-all text-menor text-tinta-suave">Socio {m.memberNumber} · {m.email}</p>
+          <p className="break-all text-menor text-tinta-suave">{m.memberNumber ? `Socio ${m.memberNumber}` : 'Sin número de socio'} · {m.email}</p>
           {m.level && <p className="cifras text-menor">Nivel {m.level}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
