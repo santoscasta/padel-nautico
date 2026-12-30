@@ -25,12 +25,12 @@ function Pending({ member }: { member: Member }) {
       <h1 className="text-pagina">Solicitud enviada</h1>
       {member.elo === null ? (
         <>
-          <p>Un administrador comprobará tu número. Mientras tanto, averigua tu nivel.</p>
+          <p>Un administrador comprobará tus datos. Mientras tanto, averigua tu nivel.</p>
           <Link href="/nivel" className="boton boton-principal">Contestar cinco preguntas</Link>
         </>
       ) : (
         <>
-          <p>Un administrador comprobará tu número. {news}</p>
+          <p>Un administrador comprobará tus datos. {news}</p>
           <p>Tu nivel de partida es <strong className="cifras">≈{formatLevel(member.elo)}</strong>. <Link href="/nivel" className="enlace">Repetir cuestionario</Link></p>
         </>
       )}

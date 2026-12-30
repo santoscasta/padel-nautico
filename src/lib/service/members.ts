@@ -17,12 +17,13 @@ const NAME = /^[\p{L}][\p{L}\p{M}'’·. -]*$/u;
 const person = {
   firstName: z.string().transform(tidy).pipe(z.string().min(2).max(40).regex(NAME, 'Escribe tu nombre.')),
   lastName: z.string().transform(tidy).pipe(z.string().min(2).max(60).regex(NAME, 'Escribe tus apellidos.')),
-  memberNumber: z.string().transform((s) => s.replace(/\s/g, '').toUpperCase()).pipe(z.string().regex(/^[A-Z0-9-]{1,12}$/)),
+  // Es opcional: no todo el mundo se lo sabe. En blanco se guarda como `null`.
+  memberNumber: z.string().transform((s) => s.replace(/\s/g, '').toUpperCase() || null).pipe(z.string().regex(/^[A-Z0-9-]{1,12}$/).nullable()),
 };
 const FIELD_TEXT: Readonly<Record<string, string>> = {
   firstName: 'Escribe tu nombre.',
   lastName: 'Escribe tus apellidos.',
-  memberNumber: 'Escribe tu número de socio, solo letras, cifras y guiones.',
+  memberNumber: 'Usa solo letras, cifras y guiones, o déjalo en blanco.',
   gender: 'Elige una opción.',
   adult: 'Pádel Náutico es solo para mayores de 18 años.',
   privacy: 'Tienes que leer y aceptar la política de privacidad.',

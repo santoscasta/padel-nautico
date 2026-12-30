@@ -61,7 +61,7 @@ export class MemoryStore implements Store {
     const words = searchWords(text);
     return [...this.members.values()]
       .filter((m) => m.status !== 'borrado')
-      .filter((m) => matchesWords(`${m.firstName} ${m.lastName} ${m.memberNumber}`, words))
+      .filter((m) => matchesWords(`${m.firstName} ${m.lastName} ${m.memberNumber ?? ''}`, words))
       .sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'es'))
       .slice(0, 50);
   }

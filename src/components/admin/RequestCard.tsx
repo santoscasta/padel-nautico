@@ -14,7 +14,9 @@ export function RequestCard({ request: r }: { request: RequestView }) {
     <article className="tarjeta flex flex-col gap-4 p-5">
       <div>
         <h3 className="break-words text-seccion">{r.name}</h3>
-        <p>Socio <strong className="cifras">{r.number}</strong> {r.repeated && <span className="ml-2 inline-block bg-oro px-2 text-etiqueta font-semibold">Número repetido</span>}</p>
+        {r.number
+          ? <p>Socio <strong className="cifras">{r.number}</strong> {r.repeated && <span className="ml-2 inline-block bg-oro px-2 text-etiqueta font-semibold">Número repetido</span>}</p>
+          : <p><strong>Sin número de socio.</strong> Comprueba el nombre antes de aprobar.</p>}
         <p className="break-all text-menor text-tinta-suave">{r.email}</p>
         <p className="text-menor text-tinta-suave">Enviada el {r.date}</p>
       </div>
