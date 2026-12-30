@@ -5,7 +5,7 @@ import { IphoneHelp } from './IphoneHelp';
 import { usePush } from './usePush';
 
 const HELP = {
-  apagados: 'Te avisamos si falta gente, te toca reservar o hay un resultado por confirmar.',
+  apagados: 'Vale para todos los avisos.',
   activos: null,
   instalar: 'En el iPhone hay que instalar Pádel Náutico primero.',
   bloqueados: 'Los avisos están bloqueados. Actívalos en los ajustes del navegador o del móvil, en Pádel Náutico.',

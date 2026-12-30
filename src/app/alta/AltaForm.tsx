@@ -7,11 +7,9 @@ import { ErrorText } from '@/components/ui/Notice';
 import { TextField } from '@/components/ui/TextField';
 import { useAct } from '@/components/ui/useAct';
 import type { Gender } from '@/lib/domain/match';
+import { GENDER_LIMITS, GENDERS } from './genders';
 
 export type AltaValues = Readonly<{ firstName: string; lastName: string; memberNumber: string; gender: Gender | null }>;
-export const GENDERS = [
-  { value: 'mujer', label: 'Mujer' }, { value: 'hombre', label: 'Hombre' }, { value: 'nd', label: 'Prefiero no decirlo' },
-] as const;
 
 export function AltaForm({ initial }: { initial: AltaValues }) {
   const [values, setValues] = useState(initial);
@@ -48,7 +46,8 @@ export function AltaForm({ initial }: { initial: AltaValues }) {
           name="gender" legend="Género" options={GENDERS} value={values.gender}
           onChange={(gender) => setValues((v) => ({ ...v, gender }))} error={fields.gender}
         />
-        <p className="mt-2 text-menor text-tinta-suave">Decide en qué partidos puedes entrar. No se muestra en tu perfil, pero en un mixto se ve por la plaza que ocupas.</p>
+        <p className="mt-2 text-menor text-tinta-suave">Decide en qué partidos puedes entrar. No sale en tu perfil, pero en un mixto se nota por la plaza que ocupas.</p>
+        <p className="mt-2 text-menor text-tinta-suave">{GENDER_LIMITS}</p>
       </div>
       <div className="flex flex-col gap-2">
         <label className="opcion">

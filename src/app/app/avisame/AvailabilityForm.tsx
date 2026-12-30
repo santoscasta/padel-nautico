@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { saveAvailability } from '@/app/actions/social';
 import { ErrorText } from '@/components/ui/Notice';
@@ -15,16 +15,25 @@ export function AvailabilityForm({ initial }: { initial: Availability }) {
   const [saved, setSaved] = useState(initial);
   const { run, pending, error } = useAct();
   const dirty = on !== saved.on || [...slots].sort().join() !== [...saved.slots].sort().join();
-  const toggle = (slot: SlotKey) => {
+  const touched = useRef<HTMLInputElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  // Al aparecer, la barra de guardar no puede tapar la casilla que se acaba de tocar.
+  useEffect(() => {
+    if (!dirty || !touched.current || !bar.current) return;
+    const covered = touched.current.getBoundingClientRect().bottom > bar.current.getBoundingClientRect().top;
+    if (covered) touched.current.scrollIntoView({ block: 'nearest' });
+  }, [dirty]);
+  const toggle = (slot: SlotKey, box: HTMLInputElement) => {
+    touched.current = box;
     const marked = slots.includes(slot);
     setSlots(marked ? slots.filter((s) => s !== slot) : [...slots, slot]);
-    // Marcar una franja solo tiene sentido con los avisos encendidos.
+    // Marcar una franja solo tiene sentido con las propuestas encendidas.
     if (!marked) setOn(true);
   };
   return (
     <form className="disponibilidad flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); run(() => saveAvailability(on, slots), () => setSaved({ on, slots })); }}>
       <button type="button" role="switch" aria-checked={on} onClick={() => setOn(!on)} className="tarjeta flex min-h-14 items-center justify-between gap-3 px-4 py-3 text-left font-semibold">
-        Avisos de partidos de mi nivel<span className="interruptor" aria-hidden="true" />
+        Proponerme partidos de mi nivel<span className="interruptor" aria-hidden="true" />
       </button>
       <div className="semana">
         <div className="semana-cabecera" aria-hidden="true">
@@ -37,7 +46,7 @@ export function AvailabilityForm({ initial }: { initial: Availability }) {
               const slot: SlotKey = `${d}-${b.id}`;
               return (
                 <label key={b.id} className="casilla">
-                  <input type="checkbox" checked={slots.includes(slot)} onChange={() => toggle(slot)} aria-label={`${capital(name)}, ${b.name}, ${b.hint}`} />
+                  <input type="checkbox" checked={slots.includes(slot)} onChange={(e) => toggle(slot, e.currentTarget)} aria-label={`${capital(name)}, ${b.name}, ${b.hint}`} />
                   <Check aria-hidden="true" size={24} strokeWidth={3} className="casilla-marca" />
                 </label>
               );
@@ -45,10 +54,10 @@ export function AvailabilityForm({ initial }: { initial: Availability }) {
           </div>
         ))}
       </div>
-      <p role="status"><strong className="block">{!on ? 'Avisos apagados' : slots.length > 0 ? 'Te avisaremos' : 'Elige cuándo puedes jugar'}</strong>{slotsSummary(slots)}</p>
-      <div className={cn('flex flex-col gap-3', dirty && 'guardar-fijo')}>
+      <p role="status"><strong className="block">{!on ? 'No te proponemos partidos' : slots.length > 0 ? 'Te propondremos partidos' : 'Elige cuándo puedes jugar'}</strong>{slotsSummary(slots)}</p>
+      <div ref={bar} className={cn('flex flex-col gap-3', dirty && 'guardar-fijo')}>
         <ErrorText>{error}</ErrorText>
-        <button className="boton boton-principal" disabled={pending}>{pending ? 'Guardando…' : 'Guardar disponibilidad'}</button>
+        <button className="boton boton-principal" disabled={pending}>{pending ? 'Guardando…' : dirty ? 'Guardar cambios' : 'Guardar disponibilidad'}</button>
       </div>
     </form>
   );

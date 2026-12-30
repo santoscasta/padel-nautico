@@ -1,5 +1,6 @@
 /** Lo que el perfil cuenta del nivel: qué viene después, la evolución y el balance. */
 import { formatLevelFine, formatTenths, LEVEL_BANDS, levelExact, levelOf, PROVISIONAL_MATCHES } from '@/lib/domain/level';
+import { dayCompact, dayOf, type Day } from '@/lib/domain/time';
 
 type Move = Readonly<{ before: number; after: number }>;
 
@@ -29,6 +30,16 @@ export function trendOf(moves: ReadonlyArray<Move>): Trend | null {
     points: values.map((v, i) => ({ x: (i / (values.length - 1)) * 100, y: 100 - ((v - low) / span) * 100 })),
     text: `De ${formatLevelFine(old[0].before)} a ${formatLevelFine(moves[0].after)} en los últimos ${moves.length} cambios`,
   };
+}
+
+const yearOf = (day: Day): string => day.slice(0, 4);
+/** «del 12 oct al 28 dic de 2026». `moves`: del más reciente al más antiguo, con uno al menos. */
+export function periodOf(moves: ReadonlyArray<Readonly<{ createdAt: number }>>): string {
+  const from = dayOf(moves[moves.length - 1].createdAt);
+  const to = dayOf(moves[0].createdAt);
+  const end = `${dayCompact(to)} de ${yearOf(to)}`;
+  if (from === to) return `el ${end}`;
+  return `del ${dayCompact(from)}${yearOf(from) === yearOf(to) ? '' : ` de ${yearOf(from)}`} al ${end}`;
 }
 
 const ENOUGH = 3;

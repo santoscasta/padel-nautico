@@ -12,6 +12,8 @@ import { faceOf } from '@/lib/view/match-view';
 
 export const metadata: Metadata = { title: 'Compañeros' };
 
+const HISTORY = '/app/mis-partidos#jugados';
+
 export default async function CompanionsPage() {
   const { member: me } = await requireActive();
   const { store } = await getDeps();
@@ -22,23 +24,26 @@ export default async function CompanionsPage() {
 
   return (
     <div className="mx-auto flex max-w-[640px] flex-col gap-6">
-      <Back href="/app/perfil" />
+      <Back href="/app/perfil">Perfil</Back>
       <h1 className="text-pagina">Compañeros</h1>
       {companions.length === 0
-        ? <Empty>Aún no has guardado a nadie. Cuando juegues con alguien, podrás guardarlo desde su perfil.</Empty>
+        ? <Empty actions={<Link href={HISTORY} className="boton boton-secundario">Ver mis partidos jugados</Link>}>Aún no has guardado a nadie. Puedes guardar compañeros después de un partido, desde su ficha o desde el perfil de cada persona.</Empty>
         : (
-          <ul className="tarjeta px-4">
-            {companions.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-3 border-t border-linea py-3 first:border-t-0">
-                <span className="cara [--cara:48px]"><Face face={faceOf(p)} /></span>
-                <span className="min-w-0 flex-[1_1_4rem]">
-                  <Link href={`/app/socios/${p.id}`} className="block break-words font-semibold hover:underline">{shortName(p)}</Link>
-                  {p.elo !== null && <span className="cifras block text-menor text-tinta-suave">{levelHint(p)}</span>}
-                </span>
-                <RemoveCompanion id={p.id} name={shortName(p)} />
-              </li>
-            ))}
-          </ul>
+          <>
+            <div className="-mt-3"><p>Puedes guardar compañeros después de un partido.</p><Link href={HISTORY} className="enlace inline-flex min-h-12 items-center">Ver mis partidos jugados</Link></div>
+            <ul className="tarjeta px-4">
+              {companions.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center gap-3 border-t border-linea py-3 first:border-t-0">
+                  <span className="cara [--cara:48px]"><Face face={faceOf(p)} /></span>
+                  <span className="min-w-0 flex-[1_1_4rem]">
+                    <Link href={`/app/socios/${p.id}`} className="flex min-h-12 items-center break-words font-semibold hover:underline">{shortName(p)}</Link>
+                    {p.elo !== null && <span className="cifras block text-menor text-tinta-suave">{levelHint(p)}</span>}
+                  </span>
+                  <RemoveCompanion id={p.id} name={shortName(p)} />
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       {silenced.length > 0 && (
         <section aria-labelledby="silenciadas" className="flex flex-col gap-3">

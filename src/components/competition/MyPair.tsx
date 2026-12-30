@@ -28,7 +28,7 @@ export function MyPairCard({ id, pair, share, playing = false }: MineProps) {
       <ErrorText>{error}</ErrorText>
       {sealed
         ? <button className="boton boton-baja self-start" onClick={() => setLeaving(true)}>Retirarnos</button>
-        : <button className="boton boton-baja self-start" disabled={pending} onClick={() => run(() => withdrawPair(id, pair.id))}>Cancelar la propuesta</button>}
+        : <button className="boton boton-baja self-start" disabled={pending} onClick={() => run(() => withdrawPair(id, pair.id, true))}>Cancelar la propuesta</button>}
       <Confirm open={leaving} onClose={() => setLeaving(false)} title="¿Os retiráis?" yes="Retirarnos" no="Seguir" danger action={() => withdrawPair(id, pair.id)}>
         <p>Se retira la pareja entera y no se puede deshacer.</p>
       </Confirm>
@@ -36,16 +36,16 @@ export function MyPairCard({ id, pair, share, playing = false }: MineProps) {
   );
 }
 
-/** Quien recibe la propuesta. */
-export function Proposal({ id, pairId, by }: { id: string; pairId: string; by: string }) {
+/** Quien recibe la propuesta. `blocked`: por qué ahora no la puede aceptar. */
+export function Proposal({ id, pairId, by, blocked }: { id: string; pairId: string; by: string; blocked: string | null }) {
   const { run, pending, error } = useAct();
   return (
     <section className="flex flex-col gap-3 rounded-tarjeta bg-oro-suave p-4" aria-label={`Propuesta de ${by}`}>
       <p className="font-semibold">{by} te propone jugar en pareja.</p>
-      <p>Los socios verán vuestros nombres y resultados en esta competición.</p>
+      {blocked && <p>{blocked}</p>}
       <ErrorText>{error}</ErrorText>
       <div className="flex flex-wrap gap-3">
-        <button className="boton boton-principal" disabled={pending} onClick={() => run(() => acceptPair(id, pairId))}>Aceptar</button>
+        {!blocked && <button className="boton boton-principal" disabled={pending} onClick={() => run(() => acceptPair(id, pairId))}>Aceptar</button>}
         <button className="boton boton-secundario" disabled={pending} onClick={() => run(() => declinePair(id, pairId))}>No, gracias</button>
       </div>
     </section>

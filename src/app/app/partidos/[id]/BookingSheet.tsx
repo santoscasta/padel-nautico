@@ -4,9 +4,21 @@ import { Sheet } from '@/components/ui/Sheet';
 import { MEMBERS_AREA_URL } from '@/lib/club';
 import type { MatchDetail } from './detail';
 
+/** Haber abierto la web del club no es haber reservado. */
+export function BackFromClub({ open, onClose, onOpen }: { open: boolean; onClose: () => void; onOpen: (sheet: 'pista' | 'sin-pista') => void }) {
+  return (
+    <Sheet open={open} onClose={onClose} title="¿Has podido reservar?">
+      <p>Aquí no nos enteramos de la reserva hasta que la apuntas.</p>
+      <button type="button" className="boton boton-principal" onClick={() => onOpen('pista')}>Sí, apuntar la pista</button>
+      <button type="button" className="boton boton-secundario" onClick={() => onOpen('sin-pista')}>No había pista</button>
+      <button type="button" className="boton boton-secundario" onClick={onClose}>Todavía no</button>
+    </Sheet>
+  );
+}
+
 type Props = { detail: MatchDetail; open: boolean; onClose: () => void; onLeave: () => void };
 
-/** Lleva al Área de Socios con los pasos dichos; al volver espera la hoja de apuntar la pista. */
+/** Lleva al Área de Socios con los pasos dichos; al volver se pregunta cómo ha ido. */
 export function BookingSheet({ detail: d, open, onClose, onLeave }: Props) {
   // Con el enlace ya fuera de la página el navegador no lo abriría: el cambio de hoja espera a que termine el clic.
   const leave = () => { setTimeout(onLeave, 0); };

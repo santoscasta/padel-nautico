@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import { removePhoto, savePhoto, setGender } from '@/app/actions/members';
-import { GENDERS } from '@/app/alta/AltaForm';
+import { GENDER_LIMITS, GENDERS } from '@/app/alta/genders';
 import { Face } from '@/components/match/Pista';
 import { Choice } from '@/components/ui/Choice';
 import { ErrorText } from '@/components/ui/Notice';
@@ -73,6 +73,7 @@ export function GenderForm({ gender }: { gender: Gender }) {
     <form className="tarjeta flex flex-col gap-4 p-5" onSubmit={(e) => { e.preventDefault(); run(() => setGender(value)); }}>
       <Choice<Gender> name="gender" legend="Género" options={GENDERS} value={value} onChange={setValue} />
       <p className="text-menor text-tinta-suave">No se muestra en tu perfil, pero en un mixto se ve por la plaza que ocupas.</p>
+      <p className="text-menor text-tinta-suave">{GENDER_LIMITS}</p>
       <ErrorText>{error}</ErrorText>
       <button className="boton boton-principal self-start" disabled={pending || value === gender}>{pending ? 'Guardando…' : 'Guardar'}</button>
     </form>

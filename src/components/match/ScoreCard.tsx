@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react';
 import { formatLevelFine } from '@/lib/domain/level';
 import type { Proposal } from '@/lib/domain/match';
 import type { LevelChange } from '@/lib/domain/rating';
@@ -5,14 +6,18 @@ import { isFinishedSet, winnerOf } from '@/lib/domain/score';
 import { fullName, shortName } from '@/lib/service/deps';
 import { cn } from '@/lib/utils/cn';
 import type { People } from '@/lib/view/match-view';
+import type { Mismatch } from '@/lib/view/review';
 
 type Props = {
   title: string; proposal: Proposal; people: People; viewerId: string; full: boolean; friendly?: boolean; levels?: ReadonlyArray<LevelChange>;
+  /** En qué no coincide con la otra versión. Solo al decidir un resultado sin acuerdo. */
+  mismatch?: Mismatch | null;
 };
 
-export function ScoreCard({ title, proposal: p, people, viewerId, full, friendly = false, levels = [] }: Props) {
+export function ScoreCard({ title, proposal: p, people, viewerId, full, friendly = false, levels = [], mismatch = null }: Props) {
   const name = (id: string) => (id === viewerId ? 'Tú' : (full ? fullName : shortName)(people.get(id)));
   const winner = winnerOf(p.sets);
+  const differs = (i: number): boolean => mismatch?.sets.includes(i) ?? false;
   const unfinished = p.sets.some((s) => !isFinishedSet(s));
   return (
     <section className="tarjeta flex flex-col gap-4 p-4">
@@ -26,14 +31,16 @@ export function ScoreCard({ title, proposal: p, people, viewerId, full, friendly
             </p>
             <p className="flex flex-none">
               {p.sets.map((s, i) => (
-                <span key={i} className={cn('cifras w-[1.4em] text-center text-hora', s[side] < s[side === 'a' ? 'b' : 'a'] && 'text-tinta-suave')}>
-                  <span className="sr-only">Set {i + 1}: </span>{s[side]}<span className="sr-only">. </span>
+                <span key={i} className={cn('cifras w-[1.4em] text-center text-hora', differs(i)
+                  ? 'bg-oro underline decoration-2 underline-offset-4' : s[side] < s[side === 'a' ? 'b' : 'a'] && 'text-tinta-suave')}>
+                  <span className="sr-only">Set {i + 1}{differs(i) && ', no coincide'}: </span>{s[side]}<span className="sr-only">. </span>
                 </span>
               ))}
             </p>
           </li>
         ))}
       </ul>
+      {mismatch && <p className="flex items-start gap-2 font-semibold"><CircleAlert aria-hidden="true" size={20} className="mt-0.5 flex-none" />{mismatch.text}</p>}
       {unfinished && <p className="text-menor text-tinta-suave">El último set se quedó sin terminar.</p>}
       {!winner && <p>{friendly ? 'Empate.' : 'Empate: no mueve el nivel.'}</p>}
       {winner && levels.length > 0 && (

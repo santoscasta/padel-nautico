@@ -1,61 +1,68 @@
-import Link from 'next/link';
 import { Bracket } from '@/components/competition/Bracket';
+import { MyFixture } from '@/components/competition/MyFixture';
 import { MyPairCard } from '@/components/competition/MyPair';
-import { Rounds } from '@/components/competition/Rounds';
+import { RoundsInUrl } from '@/components/competition/Rounds';
 import { HowItIsSorted, Standings } from '@/components/competition/Standings';
 import type { CompetitionState } from '@/lib/domain/competition/types';
-import { pairText } from '@/lib/domain/competition/names';
-import { currentFixture, currentRound, fixtureView, myPair, roundsOf, tablesOf, type FixtureView } from '@/lib/competitions/view';
+import {
+  currentFixture, currentRound, currentRoundText, fixtureView, myPair, ownTablesFirst, roundHref, roundsOf, seeRoundText, tablesOf, type TableView,
+} from '@/lib/competitions/view';
 import type { sourcesFor } from '@/lib/competitions/load';
+import { withOrigin } from '@/lib/view/origin';
 
-type Props = { state: CompetitionState; sources: Awaited<ReturnType<typeof sourcesFor>> };
+type Sources = Awaited<ReturnType<typeof sourcesFor>>;
+/** `from`: de dónde se viene (`de`), para no perderlo al cambiar de ronda. */
+type Props = { state: CompetitionState; sources: Sources; from: string | null };
 
-function MyFixture({ id, fixture: f }: { id: string; fixture: FixtureView }) {
-  const rival = f.sides.find((s) => s.pair && !s.pair.mine)?.pair;
+function Mine({ state, sources, from }: Props) {
+  const { id } = state.competition;
+  const current = currentFixture(state, sources.viewer.id);
+  if (!current) return null;
+  const fixture = fixtureView(state, current, sources);
+  const href = roundHref(id, fixture.round);
+  return <MyFixture competitionId={id} fixture={fixture} round={{ href: from ? withOrigin(href, from) : href, text: seeRoundText(fixture.roundName) }} />;
+}
+
+const Tables = ({ tables }: { tables: ReadonlyArray<TableView> }) => tables.map((t, i) => <Standings key={t.name ?? i} table={t} />);
+
+/** La tabla propia, los cruces y, al final, los otros grupos: así no hay que pasar por ellos para llegar a los cruces. */
+function League({ tables, picker }: { tables: ReadonlyArray<TableView>; picker: React.ReactNode }) {
+  const { first, rest } = ownTablesFirst(tables);
   return (
-    <section aria-labelledby="tu-cruce" className="flex max-w-[720px] flex-col gap-3 rounded-tarjeta bg-oro-suave p-4 sm:p-6">
-      <h2 id="tu-cruce" className="text-seccion">Tu cruce</h2>
-      <p>
-        <span className="block text-menor">{f.roundName}, contra</span>
-        <span className="block text-seccion font-semibold [overflow-wrap:anywhere]">{rival ? pairText(rival.names) : 'Por decidir'}</span>
-      </p>
-      {f.date
-        ? <p className="cifras">{f.date.when}</p>
-        : <p>{f.due ? `Tenéis hasta el ${f.due} para jugarlo.` : `${f.state}.`}</p>}
-      {f.canPropose && <Link href={`/app/competiciones/${id}/cruces/${f.id}`} className="boton boton-principal sm:self-start">Proponer fecha</Link>}
-      {f.date && (
-        <Link href={`/app/partidos/${f.date.matchId}`} className="boton boton-principal sm:self-start">
-          {f.date.todo === 'contestar' ? 'Contestar a la fecha propuesta' : 'Ver el partido'}
-        </Link>
+    <>
+      <section aria-labelledby="tabla" className="flex flex-col gap-4">
+        <h2 id="tabla" className="text-seccion">Clasificación</h2>
+        <Tables tables={first} />
+        <HowItIsSorted />
+      </section>
+      <section aria-labelledby="cruces" className="flex flex-col gap-4"><h2 id="cruces" className="text-seccion">Todos los cruces</h2>{picker}</section>
+      {rest.length > 0 && (
+        <section aria-labelledby="otros-grupos" className="flex flex-col gap-4">
+          <h2 id="otros-grupos" className="text-seccion">{rest.length === 1 ? 'Clasificación del otro grupo' : 'Clasificación de los otros grupos'}</h2>
+          <Tables tables={rest} />
+        </section>
       )}
-    </section>
+    </>
   );
 }
 
 /** Ficha en juego o terminada: tu cruce, la tabla o el cuadro, y todos los cruces. */
-export function Playing({ state, sources }: Props) {
+export function Playing({ state, sources, from }: Props) {
   const { id, format, status } = state.competition;
   const me = sources.viewer.id;
-  const current = currentFixture(state, me);
-  const mine = status === 'en_juego' ? myPair(state, sources.people, me) : null;
+  const isLive = status === 'en_juego';
+  const mine = isLive ? myPair(state, sources.people, me) : null;
   const rounds = roundsOf(state, sources);
   if (rounds.length === 0) return null;
-  const picker = <Rounds competitionId={id} rounds={rounds} initial={currentRound(state)} bracket={format === 'torneo'} />;
+  const now = currentRound(state);
+  const picker = <RoundsInUrl competitionId={id} rounds={rounds} initial={now} current={isLive ? now : null} bracket={format === 'torneo'} />;
   return (
     <>
-      {current && <MyFixture id={id} fixture={fixtureView(state, current, sources)} />}
-      {format === 'liga' ? (
-        <>
-          <section aria-labelledby="tabla" className="flex flex-col gap-4">
-            <h2 id="tabla" className="text-seccion">Clasificación</h2>
-            {tablesOf(state, sources.people, me).map((t, i) => <Standings key={t.name ?? i} table={t} />)}
-            <HowItIsSorted />
-          </section>
-          <section aria-labelledby="cruces" className="flex flex-col gap-4"><h2 id="cruces" className="text-seccion">Todos los cruces</h2>{picker}</section>
-        </>
-      ) : (
-        <section aria-labelledby="cuadro" className="flex flex-col gap-4">
-          <h2 id="cuadro" className="text-seccion">Cuadro</h2>
+      {isLive && <p className="font-semibold">{currentRoundText(state)}</p>}
+      <Mine state={state} sources={sources} from={from} />
+      {format === 'liga' ? <League tables={tablesOf(state, sources.people, me)} picker={picker} /> : (
+        <section aria-labelledby="cruces" className="flex flex-col gap-4">
+          <h2 id="cruces" className="text-seccion">Cuadro</h2>
           <div className="lg:hidden">{picker}</div>
           <div className="max-lg:hidden"><Bracket competitionId={id} rounds={rounds} /></div>
         </section>

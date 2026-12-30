@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Plain } from '@/components/shell/Plain';
 import { Back } from '@/components/ui/Back';
 import { Banner } from '@/components/ui/Notice';
+import { privacyInfo } from './info';
 
 export const metadata: Metadata = { title: 'Privacidad' };
 
@@ -11,15 +12,16 @@ const Part = ({ title, children }: { title: string; children: ReactNode }) => (
 );
 
 export default function PrivacyPage() {
-  const contact = process.env.PRIVACY_CONTACT;
+  const { title, owner, contact, notice } = privacyInfo();
   return (
     <Plain>
       <Back href="/" />
       <h1 className="text-pagina">Privacidad</h1>
+      {notice && <Banner tone="aviso">{notice}</Banner>}
       <p>Pádel Náutico es una iniciativa de socios para organizar partidos de pádel. Esto es lo que guarda y quién lo ve.</p>
-      {!contact && <Banner tone="aviso">Texto provisional. Falta indicar quién es el responsable de los datos antes de abrir la app a los socios.</Banner>}
       <Part title="Qué guardamos">
         <p>Tu nombre y apellidos, tu número de socio si lo das, el correo con el que entras, tu nivel, si juegas como mujer o como hombre, tus partidos y resultados, y tu foto si la subes.</p>
+        <p>Si un administrador ajusta tu nivel, guardamos también el motivo. Lo lees en tu perfil, y los demás socios no lo ven.</p>
         <p>Si activas los avisos, guardamos un identificador de tu dispositivo para enviártelos.</p>
         <p>También guardamos los días y horas que marcas en «Avísame» y las listas de espera en las que estás.</p>
         <p>Guardamos tus compañeros, las invitaciones y si alguien indica que una persona no se presentó a un partido.</p>
@@ -32,7 +34,7 @@ export default function PrivacyPage() {
           <li>Quienes juegan contigo ven además tus apellidos en ese partido.</li>
           <li>Los administradores y gestores ven tu número de socio, si lo has dado, y tu correo para comprobar tu alta.</li>
           <li>Tu disponibilidad y tus compañeros solo los ves tú. A quien guardas no se lo decimos.</li>
-          <li>Las ausencias solo las ven los administradores. No cambian tu nivel ni suspenden tu cuenta de forma automática. Puedes pedir las tuyas, o que se corrijan, en el contacto de esta página.</li>
+          <li>Las ausencias solo las ven los administradores. No cambian tu nivel ni suspenden tu cuenta de forma automática. Puedes pedir las tuyas, o que se corrijan, en el contacto {contact ? 'de esta página' : 'que se publicará en esta página'}.</li>
           <li>Los socios ven las parejas y los resultados de los torneos y la liga.</li>
           <li>Quien no es socio aprobado no ve nada.</li>
         </ul>
@@ -50,7 +52,12 @@ export default function PrivacyPage() {
         <p>La app y sus datos están en Railway, en servidores de Europa. Se entra con Google, y los correos se envían con Resend. Usamos solo las cookies necesarias para mantener tu sesión.</p>
         <p>Los avisos en el móvil pasan, cifrados, por el servicio de Apple, Google o Mozilla, según tu dispositivo.</p>
       </Part>
-      {contact && <Part title="Responsable y contacto"><p>{contact}</p></Part>}
+      {title && (
+        <Part title={title}>
+          {owner && <p>{contact && 'Responsable: '}{owner}</p>}
+          {contact && <p>{owner && 'Contacto: '}{contact}</p>}
+        </Part>
+      )}
     </Plain>
   );
 }

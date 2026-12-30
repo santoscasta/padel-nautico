@@ -6,44 +6,19 @@ import { Choice } from '@/components/ui/Choice';
 import { Confirm } from '@/components/ui/Confirm';
 import type { RangeKind } from '@/lib/domain/level';
 import type { SameKind } from '@/lib/domain/commands';
-import { COURTS, seatFits, type Seat } from '@/lib/domain/match';
+import { COURTS, type Seat } from '@/lib/domain/match';
 import { rangeOptions, sameKindOptions } from '../nuevo/options';
-import { BookingSheet } from './BookingSheet';
+import { BackFromClub, BookingSheet } from './BookingSheet';
+import { JoinSheet } from './JoinSheet';
 import { holderText } from './CourtBlock';
 import type { MatchDetail } from './detail';
 
 export type SheetName = SocialSheet
-  | 'unirse' | 'baja' | 'cancelar' | 'hora' | 'abrir' | 'reservar' | 'pista' | 'sin-pista' | 'quitar-pista' | 'admin-quitar' | 'admin-cancelar';
+  | 'unirse' | 'baja' | 'cancelar' | 'hora' | 'abrir' | 'reservar' | 'vuelta' | 'pista' | 'sin-pista' | 'quitar-pista' | 'admin-quitar' | 'admin-cancelar';
 type Props = { detail: MatchDetail; sheet: SheetName | null; seat: Seat; onSeat: (s: Seat) => void; onOpen: (s: SheetName) => void; onClose: () => void };
 
-const PARTNER = [2, 1, 4, 3] as const;
-const bare = (s: string) => s.replace(/\.$/, '');
 const holderNote = (d: MatchDetail) =>
   d.court.state === 'reservada' && <p>La reserva sigue {holderText(d)} Se anula por teléfono hasta 8 horas antes.</p>;
-
-function JoinSheet({ detail: d, seat, onSeat, ...sheet }: Omit<Props, 'sheet' | 'onOpen'> & { open: boolean }) {
-  const { seats } = d.view;
-  const partner = seats[PARTNER[seat - 1] - 1];
-  const free = ([1, 2, 3, 4] as const).filter((n) => !seats[n - 1] && (!d.view.mixed || seatFits('mixto', n, d.gender)));
-  return (
-    <Confirm {...sheet} title="¿Te apuntas?" yes="Unirme" no="Ahora no" action={() => act.joinMatch(d.view.id, seat, d.code)}>
-      <p>
-        <span className="capitalize">{d.dayText}</span> a las {d.view.time}
-        {partner ? `, con ${partner.name} de pareja.` : '. Aún no tienes pareja.'} Si luego no puedes, date de baja cuanto antes.
-      </p>
-      {d.leavesList && <p className="font-semibold">{d.leavesList}</p>}
-      {free.length > 1 && (
-        <Choice
-          name="plaza" legend="Plaza" value={String(seat)} onChange={(v) => onSeat(Number(v) as Seat)}
-          options={free.map((n) => {
-            const mate = seats[PARTNER[n - 1] - 1];
-            return { value: String(n), label: `Pareja ${n < 3 ? 1 : 2}, plaza ${n}`, hint: mate ? `Con ${bare(mate.name)}` : 'Todavía sin pareja' };
-          })}
-        />
-      )}
-    </Confirm>
-  );
-}
 
 type SheetProps = { detail: MatchDetail; open: boolean; onClose: () => void };
 
@@ -119,7 +94,8 @@ export function MatchSheets({ detail: d, sheet, seat, onSeat, onOpen, onClose }:
     <>
       <JoinSheet detail={d} seat={seat} onSeat={onSeat} {...on('unirse')} />
       <SocialSheets detail={d} sheet={sheet} onClose={onClose} />
-      <BookingSheet detail={d} {...on('reservar')} onLeave={() => onOpen('pista')} />
+      <BookingSheet detail={d} {...on('reservar')} onLeave={() => onOpen('vuelta')} />
+      <BackFromClub {...on('vuelta')} onOpen={onOpen} />
       <CourtSheet detail={d} {...on('pista')} />
       <TimeSheet detail={d} {...on('hora')} />
       {d.elo !== null && <OpenSheet detail={d} elo={d.elo} {...on('abrir')} />}

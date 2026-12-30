@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import { Atkinson_Hyperlegible_Next, Jost } from 'next/font/google';
 import { connection } from 'next/server';
+import { Suspense } from 'react';
 import { ServiceWorker } from '@/components/ServiceWorker';
+import { Trail } from '@/components/ui/Trail';
 import { appUrl, isDemo } from '@/lib/env';
 import '../styles/global.css';
 
@@ -38,6 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         {isDemo() && <p className="bg-tinta px-4 py-1 text-center text-menor text-blanco">Muestra con datos inventados</p>}
         {children}<ServiceWorker />
+        <Suspense><Trail /></Suspense>
       </body>
     </html>
   );

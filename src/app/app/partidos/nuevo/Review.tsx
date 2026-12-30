@@ -4,6 +4,7 @@ import { Pista } from '@/components/match/Pista';
 import { Banner, ErrorText } from '@/components/ui/Notice';
 import { capital, dayLong } from '@/lib/domain/time';
 import { courtView, type SeatView } from '@/lib/view/match-view';
+import { jumpTo } from './jump';
 
 type Props = {
   day: string;
@@ -11,20 +12,32 @@ type Props = {
   hours: string | null;
   /** Ha intentado publicar sin elegirla. */
   missing: boolean;
-  /** Con quién se juega: quién lo ve, nivel y tipo. */
+  /** Con quién se juega: quién lo ve y nivel. */
   who: ReadonlyArray<string>;
+  /** Al repetir, con quién se juega no se elige. */
+  fixed: boolean;
   /** Cuándo se abre la reserva, si aún no se puede. */
   opens: string | null;
-  counts: string; court: number | null;
+  /** Tipo y si cuenta para el nivel. */
+  features: string; court: number | null;
   seats: ReadonlyArray<SeatView | null>; mixed: boolean;
-  invited: string | null; leaves: string | null; error: string | null;
+  invited: string | null; leftOut: string | null; leaves: string | null; error: string | null;
   disabled: boolean; button: string;
 };
 
-const Row = ({ to, name, children }: { to: string; name: string; children: ReactNode }) => (
+type RowProps = {
+  to: string; name: string; children: ReactNode;
+  /** Controles a los que lleva «Cambiar», por orden. Sin ninguno, no hay nada que cambiar. */
+  controls: ReadonlyArray<string>;
+};
+const Row = ({ to, name, controls, children }: RowProps) => (
   <div className="flex items-start justify-between gap-3 border-t border-linea py-2">
     <div className="min-w-0 py-1.5">{children}</div>
-    <a href={to} className="enlace inline-flex min-h-11 flex-none items-center lg:hidden">Cambiar<span className="sr-only"> {name}</span></a>
+    {controls.length > 0 && (
+      <a href={to} onClick={(e) => { if (jumpTo(controls)) e.preventDefault(); }} className="enlace inline-flex min-h-12 flex-none items-center lg:hidden">
+        Cambiar<span className="sr-only"> {name}</span>
+      </a>
+    )}
   </div>
 );
 
@@ -35,17 +48,18 @@ export function Review(p: Props) {
       <h2 id="resumen" className="text-hora">Así quedará</h2>
       <Pista seats={p.seats} mixed={p.mixed} />
       <div>
-        <Row to="#cuando" name="el día y la hora">
+        <Row to="#cuando" name="el día y la hora" controls={p.hours ? ['dia'] : ['hora', 'dia']}>
           <p className="font-semibold">{capital(dayLong(p.day))}</p>
           <p className={p.hours ? 'cifras text-hora' : p.missing ? 'font-semibold text-casco' : 'text-tinta-suave'}>{p.hours ?? (p.missing ? 'Falta la hora' : 'Elige la hora')}</p>
         </Row>
-        <Row to="#con-quien" name="con quién juegas">
+        <Row to="#con-quien" name="con quién juegas" controls={p.fixed ? [] : ['visibilidad']}>
           {p.who.map((text) => <p key={text}>{text}</p>)}
           <p className="font-semibold">Faltan 3 jugadores</p>
           {p.invited && <p>{p.invited}</p>}
+          {p.leftOut && <p className="font-semibold">{p.leftOut}</p>}
         </Row>
-        <Row to="#caracteristicas" name="las características">
-          <p>{p.counts}</p>
+        <Row to="#caracteristicas" name="las características" controls={['tipo', 'cuenta']}>
+          <p>{p.features}</p>
           <CourtLine court={courtView(p.court ? 'reservada' : 'sin_reservar', p.court)} />
         </Row>
       </div>

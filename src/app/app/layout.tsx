@@ -4,13 +4,14 @@ import { PushSync } from '@/components/push/PushSync';
 import { BottomNav, NoticesLink, TopNav } from '@/components/shell/Nav';
 import { ToastProvider } from '@/components/ui/Toast';
 import { isStaff } from '@/lib/domain/roles';
+import { unreadOf } from '@/lib/my-tasks';
 import { freshDeps, pendingFor } from '@/lib/queries';
 import { requireActive } from '@/lib/session';
 
 export default async function AppLayout({ children }: LayoutProps<'/app'>) {
   const { member, role } = await requireActive();
-  const { store } = await freshDeps();
-  const [unread, pending] = await Promise.all([store.countUnread(member.id), isStaff(role) ? pendingFor(role) : null]);
+  const deps = await freshDeps();
+  const [unread, pending] = await Promise.all([unreadOf(deps, member), isStaff(role) ? pendingFor(role) : null]);
   const admin = pending && { pending: pending.total };
 
   return (

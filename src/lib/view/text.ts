@@ -1,14 +1,9 @@
 /** Frases compartidas por varias pantallas. */
 import { formatLevel, isProvisional } from '@/lib/domain/level';
-import { addDays, clockOf, dayOf } from '@/lib/domain/time';
 
 const LIST = new Intl.ListFormat('es', { type: 'conjunction' });
 /** «Ana P., Luis V. e Inés C.» */
 export const joinNames = (names: ReadonlyArray<string>): string => LIST.format(names);
-
-/** «las 18:30», «mañana a las 09:30». */
-export const limitFrom = (ms: number, now: number): string =>
-  (dayOf(ms) === addDays(dayOf(now), 1) ? `mañana a las ${clockOf(ms)}` : `las ${clockOf(ms)}`);
 
 /** Aviso de que unirse o crear ese día saca de las listas de espera. */
 export function leavesText(times: ReadonlyArray<string>): string | null {

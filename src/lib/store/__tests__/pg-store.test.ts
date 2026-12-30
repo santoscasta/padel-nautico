@@ -42,6 +42,8 @@ describe('socios', () => {
     expect(await store.membersByEmail(['cloe@example.com'])).toEqual([cloe]);
     expect(await store.membersByStatus('pendiente')).toEqual([]);
     expect(await store.numbersInUse(['A-1', 'Z'])).toEqual({ 'A-1': 3 });
+    expect((await store.membersWithNumber('A-1')).length).toBe(3);
+    expect(await store.membersWithNumber('A')).toEqual([]);
     expect([await store.getMembers([]), await store.membersByEmail([]), await store.levelsIn([])]).toEqual([[], [], []]);
   });
 
@@ -78,14 +80,24 @@ describe('ajuste de nivel', () => {
   it('lo anota una sola vez, cierra el cuestionario y se borra con la cuenta', async () => {
     const eva = member('Eva');
     await store.insertMember(eva);
-    const change = { memberId: eva.id, adminId: ana.id, before: 1200.5, after: 1400 };
+    const change = { memberId: eva.id, adminId: ana.id, before: 1200.5, after: 1400, reason: 'Juega mejor que su nivel.' };
     expect(await store.adjustElo(change)).toBe(true);
     expect(await store.adjustElo(change)).toBe(false);
     expect((await store.getMember(eva.id))?.elo).toBe(1400);
-    expect(await store.levelsOf(eva.id, 5)).toMatchObject([{ outcome: 'ajuste', matchId: null, before: 1200.5, after: 1400 }]);
+    expect(await store.levelsOf(eva.id, 5)).toMatchObject([
+      { outcome: 'ajuste', matchId: null, before: 1200.5, after: 1400, reason: 'Juega mejor que su nivel.' },
+    ]);
     expect(await store.setInitialElo(eva.id, 1000)).toBe(false);
     await store.forget(eva.id);
     expect(await store.levelsOf(eva.id, 5)).toEqual([]);
+  });
+
+  it('un ajuste anterior a que se guardara el motivo se lee sin él', async () => {
+    const eva = member('Eva');
+    await store.insertMember(eva);
+    await db.query('insert into club_level_adjustments (member_id, admin_id, before, after) values ($1, $2, 1200, 1300)', [eva.id, ana.id]);
+    expect(await store.levelsOf(eva.id, 5)).toMatchObject([{ outcome: 'ajuste', reason: null }]);
+    await store.forget(eva.id);
   });
 });
 

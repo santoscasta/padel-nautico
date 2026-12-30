@@ -11,6 +11,8 @@ const eslintConfig = defineConfig([
         "warn",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
+      // Son funciones del navegador: si falta una propiedad con ese nombre, TypeScript no avisa y se llama a la equivocada.
+      "no-restricted-globals": ["error", "open", "close", "stop", "print", "name", "status"],
     },
   },
   // Override default ignores of eslint-config-next.

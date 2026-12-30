@@ -7,7 +7,7 @@ export function Bracket({ competitionId, rounds }: { competitionId: string; roun
     <div className="cuadro" tabIndex={0} role="group" aria-label="Cuadro del torneo">
       {rounds.map((r) => (
         <section key={r.round} className="cuadro-ronda" aria-labelledby={`cuadro-${r.round}`}>
-          <h3 id={`cuadro-${r.round}`} className="font-semibold">{r.name}</h3>
+          <h3 id={`cuadro-${r.round}`} data-ronda={r.round} tabIndex={-1} className="font-semibold">{r.name}</h3>
           <ol className="cuadro-cruces">
             {r.fixtures.map((f) => (
               <li key={f.id} className="cuadro-cruce"><FixtureCard competitionId={competitionId} fixture={f} bracket compact /></li>

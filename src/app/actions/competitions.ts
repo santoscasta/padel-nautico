@@ -4,6 +4,7 @@ import { isDay } from '@/lib/domain/time';
 import * as admin from '@/lib/service/competition-admin';
 import * as dates from '@/lib/service/fixtures';
 import * as pairs from '@/lib/service/pairs';
+import { withOrigin } from '@/lib/view/origin';
 import { asMember, asStaff, type Result } from './run';
 
 const Id = z.uuid();
@@ -64,10 +65,11 @@ export async function declinePair(id: string, pairId: string): Promise<Result> {
     return { message: 'Hecho. Se lo decimos.' };
   });
 }
-export async function withdrawPair(id: string, pairId: string): Promise<Result> {
+/** `proposal`: aún no la había aceptado nadie. Solo cambia lo que se dice. */
+export async function withdrawPair(id: string, pairId: string, proposal = false): Promise<Result> {
   return asMember(async ({ member }, deps) => {
     await pairs.withdraw(deps, member.id, Id.parse(id), Id.parse(pairId));
-    return { message: 'Pareja retirada.' };
+    return { message: proposal ? 'Propuesta cancelada.' : 'Pareja retirada.' };
   });
 }
 
@@ -76,7 +78,7 @@ export async function withdrawPair(id: string, pairId: string): Promise<Result> 
 export async function proposeDate(id: string, fixtureId: string, input: unknown): Promise<Result> {
   return asMember(async ({ member }, deps) => {
     const m = await dates.proposeDate(deps, member.id, Id.parse(id), FixtureId.parse(fixtureId), DateInput.parse(input));
-    return { message: 'Fecha propuesta. Faltan los demás.', href: `/app/partidos/${m.id}` };
+    return { message: 'Fecha propuesta. Faltan los demás.', href: withOrigin(`/app/partidos/${m.id}`, id) };
   });
 }
 export async function acceptDate(matchId: string): Promise<Result> {

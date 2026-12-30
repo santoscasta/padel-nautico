@@ -3,7 +3,8 @@ import { inviteFor, joinBlock, waitBlock } from '@/lib/domain/access';
 import { notFound } from 'next/navigation';
 import { PushPrompt } from '@/components/push/PushPrompt';
 import { ScoreCard } from '@/components/match/ScoreCard';
-import { BackLink } from '@/components/ui/BackLink';
+import { Back } from '@/components/ui/Back';
+import { Expiry } from '@/components/ui/Expiry';
 import { Banner } from '@/components/ui/Notice';
 import { levelOf } from '@/lib/domain/level';
 import { isPlayer, SEATS } from '@/lib/domain/match';
@@ -13,6 +14,8 @@ import { canSee } from '@/lib/service/matches';
 import { pushKeys } from '@/lib/service/push';
 import { can } from '@/lib/domain/roles';
 import { requireActive } from '@/lib/session';
+import type { Store } from '@/lib/store/types';
+import { competitionIn, originOf, type Origin } from '@/lib/view/origin';
 import { detailOf } from './detail';
 import { MatchPanel } from './MatchPanel';
 
@@ -20,6 +23,14 @@ export const metadata: Metadata = { title: 'Partido' };
 
 const one = (v: string | string[] | undefined): string | null => (typeof v === 'string' ? v : null);
 const UUID = /^[0-9a-f-]{36}$/i;
+
+/** Vuelve a donde se estaba; quien llega por un enlace de fuera, al día del partido. */
+async function backTo(store: Store, de: string | null, day: string): Promise<Origin> {
+  const id = competitionIn(de);
+  const competition = id && (await store.competitions.get(id))?.competition;
+  if (competition) return { href: `/app/competiciones/${id}`, name: competition.name };
+  return originOf(de) ?? { href: `/app?dia=${day}`, name: 'Partidos' };
+}
 
 export default async function MatchPage({ params, searchParams }: PageProps<'/app/partidos/[id]'>) {
   const { member: me, role } = await requireActive();
@@ -50,23 +61,25 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
   const block = inside ? null : joinBlock(match, who, opts);
   const detail = detailOf({
     match, people, me, isAdmin, now, block, waitBlock: inside ? null : waitBlock(match, who, opts), code, hours, taken,
-    companions: companions.filter((p) => p.status === 'aprobado'), hopeful, reported, repeated, mutes,
+    companions: companions.filter((p) => p.status === 'aprobado'), hopeful, reported, repeated, mutes, from: one(query.de),
   });
+  const back = await backTo(store, one(query.de), match.day);
+  const task = one(query.tarea);
   const wanted = SEATS.find((s) => String(s) === one(query.plaza) && !detail.view.seats[s - 1]) ?? null;
   const publicKey = inside && detail.editable ? (await pushKeys(deps)).publicKey : null;
   const showScores = inside || reviews;
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-5 lg:max-w-none">
-      <BackLink href={`/app?dia=${match.day}`}>Partidos</BackLink>
+      <Back href={back.href}>{back.name}</Back>
+      <Expiry inMs={detail.expiresIn} text="Ha terminado el plazo para responder." />
       {query.creado && inside && <Banner tone="bien" role="status">{match.repeatOf ? 'Partido creado. Hemos invitado a los demás.' : 'Partido creado. Compártelo para completar los cuatro.'}</Banner>}
-      <MatchPanel detail={detail} title={capital(dayLong(match.day))} initialSeat={['unirse', 'turno', 'invitado'].includes(detail.step.do) ? wanted : null}>
+      <MatchPanel key={task} task={task === 'pista' || task === 'responder' ? task : null} detail={detail} title={capital(dayLong(match.day))} alerts={publicKey && <PushPrompt memberId={me.id} publicKey={publicKey} />} initialSeat={['unirse', 'turno', 'invitado'].includes(detail.step.do) ? wanted : null}>
         {match.final && <ScoreCard friendly={match.friendly} title="Resultado" proposal={match.final} people={people} viewerId={me.id} full={showScores} levels={levels} />}
         {!match.final && showScores && match.proposal && (
           <ScoreCard friendly={match.friendly} title={match.counter ? 'Primera versión' : 'Resultado apuntado'} proposal={match.proposal} people={people} viewerId={me.id} full />
         )}
         {!match.final && showScores && match.counter && <ScoreCard friendly={match.friendly} title="La otra versión" proposal={match.counter} people={people} viewerId={me.id} full />}
-        {publicKey && <PushPrompt memberId={me.id} publicKey={publicKey} />}
       </MatchPanel>
     </div>
   );

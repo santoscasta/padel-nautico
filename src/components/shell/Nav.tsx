@@ -65,7 +65,7 @@ export function TopNav({ admin }: { admin: { pending: number } | null }) {
         {admin && (
           <li>
             <Link href="/app/admin" aria-current={current === 'admin' ? 'page' : undefined} className={topLink(current === 'admin')}>
-              Administración{admin.pending > 0 && <Count n={admin.pending} label="pendientes" />}
+              Administración{admin.pending > 0 && <Count n={admin.pending} label={admin.pending === 1 ? 'pendiente' : 'pendientes'} />}
             </Link>
           </li>
         )}
@@ -79,13 +79,13 @@ export function TopNav({ admin }: { admin: { pending: number } | null }) {
 
 export function NoticesLink({ unread }: { unread: number }) {
   const active = sectionOf(usePathname()) === 'avisos';
+  const label = unread > 0 ? `Avisos sin leer: ${unread}` : 'Avisos';
   return (
     <Link
-      href="/app/avisos" aria-current={active ? 'page' : undefined}
+      href="/app/avisos" aria-current={active ? 'page' : undefined} title={label} aria-label={label}
       className={cn('relative ml-auto grid size-12 place-items-center border-y-3 border-transparent text-blanco lg:ml-0', active ? 'border-b-oro' : 'rounded-campo hover:bg-cesped')}
     >
       <Bell aria-hidden="true" size={26} />
-      <span className="sr-only">Avisos</span>
       {unread > 0 && <span className="absolute right-0 top-0"><Count n={unread} label="sin leer" /></span>}
     </Link>
   );

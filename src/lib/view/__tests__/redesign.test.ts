@@ -4,7 +4,7 @@ import { ALL_SLOTS, slotsSummary } from '@/lib/domain/availability';
 import { eloOf } from '@/lib/domain/level';
 import { monthSpans, nearName } from '../calendar';
 import { createHref, dayToCreate, rememberDay } from '../create-day';
-import { countText, dayState, spokenCount } from '../day-state';
+import { countText, dayState, firstMark, spokenCount } from '../day-state';
 import { matchView } from '../match-view';
 import { lostOf, nextBand, provisionalLeft, trendOf } from '../progress';
 
@@ -42,17 +42,19 @@ describe('crear conserva el día elegido', () => {
 describe('estado de un día', () => {
   it.each([
     [[], 0, 'vacio'],
-    [[{ full: false, wait: null }], 1, 'lista'],
-    [[{ full: false, wait: null }, { full: true, wait: 'puede' }], 0, 'no-encajan'],
-    [[{ full: true, wait: null }], 0, 'no-encajan'],
-    [[{ full: true, wait: null }, { full: true, wait: 'puede' }], 0, 'completos'],
-    [[{ full: true, wait: 'puede' }, { full: true, wait: 'esta' }], 0, 'en-espera'],
+    [[{ full: false, canWait: false }], 1, 'lista'],
+    [[{ full: false, canWait: false }, { full: true, canWait: true }], 0, 'no-encajan'],
+    [[{ full: true, canWait: false }], 0, 'no-encajan'],
+    [[{ full: true, canWait: false }, { full: true, canWait: true }], 0, 'completos'],
   ] as const)('%j con %i a la vista: %s', (all, shown, state) => {
     expect(dayState(all, shown)).toBe(state);
   });
   it('cuenta en palabras', () => {
     expect([0, 1, 4].map(countText)).toEqual(['Sin partidos', '1 partido', '4 partidos']);
-    expect([spokenCount(0, 0), spokenCount(0, 1), spokenCount(2, 5)]).toEqual(['sin partidos', '1 partido, ninguno para ti', '2 partidos']);
+    expect([spokenCount(0, 0), spokenCount(0, 1), spokenCount(1, 2), spokenCount(2, 2)]).toEqual(['sin partidos', 'ninguno para ti de 1', 'un partido para ti de 2', '2 partidos']);
+  });
+  it('si el día tiene varias cosas, avisa de la que pide respuesta', () => {
+    expect([firstMark(['espera', 'plaza']), firstMark(['juegas', 'espera']), firstMark([])]).toEqual(['plaza', 'juegas', null]);
   });
 });
 
@@ -108,5 +110,17 @@ describe('la tarjeta separa plazas y pista', () => {
   });
   it('una vez jugado, la pista ya no importa', () => {
     expect(view(match([...FOUR], { status: 'cancelado' }))).toEqual(['Cancelado', undefined]);
+  });
+});
+
+describe('una fecha propuesta no es un partido con plazas libres', () => {
+  const fixture = { competitionId: 'c', fixtureId: 'f', title: 'Liga', decisive: false, teams: { a: ['a', 'b'] as const, b: ['c', 'd'] as const } };
+  it('cada hueco es de quien falta por contestar', () => {
+    const v = matchView(match(['a'], { fixture, visibility: 'privado', players: [{ memberId: 'b', seat: 1, joinedAt: 0 }, { memberId: 'c', seat: 4, joinedAt: 0 }] }), new Map(), 'b');
+    expect(v.tag.text).toBe('Faltan 2 respuestas');
+    expect(v.expected.map(Boolean)).toEqual([false, true, true, false]);
+  });
+  it('un partido normal no espera a nadie en concreto', () => {
+    expect(matchView(match(['a']), new Map(), 'a').expected).toEqual([null, null, null, null]);
   });
 });

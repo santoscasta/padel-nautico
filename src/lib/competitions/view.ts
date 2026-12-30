@@ -3,20 +3,28 @@
  * de un cruce pendiente solo salen del servidor para los cuatro que lo juegan y para los administradores.
  */
 import { endOf, isOpen, pairById, playersOf } from '@/lib/domain/competition/base';
-import { groupName, roundCount, roundName, whenText } from '@/lib/domain/competition/names';
+import { groupName, pairText, roundCount, roundName, whenText } from '@/lib/domain/competition/names';
 import { standings } from '@/lib/domain/competition/standings';
 import type { CompetitionState, Fixture, Pair } from '@/lib/domain/competition/types';
 import { TEXT_PLAYS } from '@/lib/domain/competition/fixtures';
-import type { Match } from '@/lib/domain/match';
-import { isPlayer } from '@/lib/domain/match';
+import { fixtureIds } from '@/lib/domain/fixture-match';
+import { isPlayer, type Match } from '@/lib/domain/match';
 import { scoreText } from '@/lib/domain/score';
-import { dayLong } from '@/lib/domain/time';
+import { capital, dayLong } from '@/lib/domain/time';
 import { shortName } from '@/lib/service/deps';
 import type { People } from '@/lib/view/match-view';
 
 export type Viewer = Readonly<{ id: string; isAdmin: boolean }>;
 export type PairLine = Readonly<{ id: string; names: readonly [string, string]; mine: boolean; retired: boolean }>;
 export type SideView = Readonly<{ pair: PairLine | null; text: string; won: boolean }>;
+/** A quién se espera para dar la fecha por buena: a quien mira, a otros o a nadie. */
+export type DateView = Readonly<{
+  matchId: string; when: string; answer: 'tuya' | 'otros' | 'completa';
+  /** En qué punto está la fecha. */
+  text: string;
+  /** Quién más falta por contestar. */
+  missing: string | null;
+}>;
 export type FixtureView = Readonly<{
   id: string;
   round: number;
@@ -35,7 +43,9 @@ export type FixtureView = Readonly<{
   /** Quien mira puede proponer fecha. */
   canPropose: boolean;
   /** Solo para los cuatro y los administradores. */
-  date: Readonly<{ matchId: string; when: string; todo: 'contestar' | 'ver' }> | null;
+  date: DateView | null;
+  /** Cómo se llama a quien gana este cruce si es la final de un torneo. */
+  champions: string | null;
 }>;
 export type RowView = Readonly<{
   pair: PairLine; position: number; played: number; won: number; drawn: number; lost: number;
@@ -76,21 +86,48 @@ function dueOf(s: CompetitionState, f: Fixture, now: number): string | null {
   return toPlay && s.competition.status === 'en_juego' && now < endOf(f.deadline) ? dayLong(f.deadline) : null;
 }
 
+const sentence = (text: string): string => (text.endsWith('.') ? text : `${text}.`);
+
+function missingText(ids: ReadonlyArray<string>, people: People, alsoMe: boolean): string | null {
+  if (ids.length === 0) return null;
+  const verb = ids.length === 1 ? 'falta' : 'faltan';
+  return sentence(`${alsoMe ? `También ${verb}` : capital(verb)} por contestar ${pairText(ids.map((id) => shortName(people.get(id))))}`);
+}
+
+function dateText({ reported }: Fixture, match: Match | undefined, answer: DateView['answer'], mine: boolean): string {
+  if (reported) return 'Resultado por confirmar';
+  if (answer === 'tuya') return 'Pendiente de tu respuesta';
+  if (answer === 'otros') return mine ? 'Pendiente de respuesta de los demás' : 'Pendiente de respuesta';
+  return match?.status === 'por_resultado' ? 'Falta el resultado' : 'Fecha confirmada';
+}
+
+/** Está confirmada cuando han entrado los cuatro. Quien no lo juega ni administra no recibe nada de esto. */
+function dateOf(f: Fixture, mine: boolean, { people, viewer, matches }: Sources): DateView | null {
+  if (!(mine || viewer.isAdmin) || f.status !== 'con_fecha' || f.matchId === null || f.matchAt === null) return null;
+  const match = matches.get(f.matchId);
+  const waiting = match ? fixtureIds(match).filter((id) => !isPlayer(match, id)) : [];
+  const isMyTurn = match?.status === 'programado' && waiting.includes(viewer.id);
+  const answer = isMyTurn ? 'tuya' : match && waiting.length === 0 ? 'completa' : 'otros';
+  return {
+    matchId: f.matchId, when: whenText(f.matchAt), answer, text: dateText(f, match, answer, mine),
+    missing: missingText(waiting.filter((id) => id !== viewer.id), people, isMyTurn),
+  };
+}
+
+const isFinal = (s: CompetitionState, f: Fixture): boolean => s.competition.format === 'torneo' && f.round === roundCount(s);
+
 type Sources = Readonly<{ people: People; viewer: Viewer; matches: ReadonlyMap<string, Match>; now: number }>;
 
-export function fixtureView(s: CompetitionState, f: Fixture, { people, viewer, matches, now }: Sources): FixtureView {
+export function fixtureView(s: CompetitionState, f: Fixture, sources: Sources): FixtureView {
+  const { people, viewer, now } = sources;
   const mine = playersOf(s, f).includes(viewer.id);
-  const match = f.matchId ? matches.get(f.matchId) : undefined;
-  const shows = (mine || viewer.isAdmin) && f.status === 'con_fecha' && f.matchId !== null && f.matchAt !== null;
   return {
     id: f.id, round: f.round, roundName: roundName(s, f.round), group: groupLabel(s, f.group),
     sides: [sideOf(s, f, f.home, people, viewer.id), sideOf(s, f, f.away, people, viewer.id)],
     state: stateOf(f), done: !isOpen(f), bye: f.bye, future: f.status === 'futuro', due: dueOf(s, f, now), mine,
     canPropose: mine && s.competition.status === 'en_juego' && f.status === 'sin_fecha',
-    date: shows ? {
-      matchId: f.matchId as string, when: whenText(f.matchAt as number),
-      todo: mine && match?.status === 'programado' && !isPlayer(match, viewer.id) ? 'contestar' : 'ver',
-    } : null,
+    date: dateOf(f, mine, sources),
+    champions: isFinal(s, f) ? (s.competition.kind === 'femenino' ? 'Campeonas' : 'Campeones') : null,
   };
 }
 
@@ -112,6 +149,12 @@ export function tablesOf(s: CompetitionState, people: People, me: string): Reado
   }));
 }
 
+/** En la liga, quien juega ve primero la tabla de su grupo; las demás, detrás de los cruces. */
+export function ownTablesFirst(tables: ReadonlyArray<TableView>): Readonly<{ first: ReadonlyArray<TableView>; rest: ReadonlyArray<TableView> }> {
+  const own = tables.filter((t) => t.rows.some((r) => r.pair.mine));
+  return own.length > 0 ? { first: own, rest: tables.filter((t) => !own.includes(t)) } : { first: tables, rest: [] };
+}
+
 export function roundsOf(s: CompetitionState, sources: Sources): ReadonlyArray<RoundView> {
   return Array.from({ length: roundCount(s) }, (_, i) => ({
     round: i + 1, name: roundName(s, i + 1),
@@ -131,6 +174,16 @@ export function currentFixture(s: CompetitionState, me: string): Fixture | null 
 /** La primera ronda con algo pendiente; si no queda nada, la última. */
 export const currentRound = (s: CompetitionState): number =>
   Math.min(roundCount(s), ...s.fixtures.filter(isOpen).map((f) => f.round));
+
+/** «Ronda en curso · 3» o «Ronda en curso · Semifinales» */
+export const currentRoundText = (s: CompetitionState): string =>
+  `Ronda en curso · ${roundName(s, currentRound(s)).replace(/^Ronda /, '')}`;
+
+const SEE_ROUND: Readonly<Record<string, string>> = {
+  Final: 'Ver la final', Semifinales: 'Ver las semifinales', Cuartos: 'Ver los cuartos', Octavos: 'Ver los octavos',
+};
+export const seeRoundText = (name: string): string => SEE_ROUND[name] ?? `Ver la ${name.toLowerCase()}`;
+export const roundHref = (id: string, round: number): string => `/app/competiciones/${id}?ronda=${round}#cruces`;
 
 const byAcceptance = (a: Pair, b: Pair): number => (a.acceptedAt ?? 0) - (b.acceptedAt ?? 0);
 export const pairsWith = (s: CompetitionState, status: Pair['status']): ReadonlyArray<Pair> =>
@@ -158,6 +211,14 @@ export function proposalsFor(
   if (s.competition.status !== 'inscripcion') return [];
   return s.pairs.filter((p) => p.status === 'propuesta' && p.players[1] === me && !muted.includes(p.proposedBy))
     .map((p) => ({ pairId: p.id, by: shortName(people.get(p.proposedBy)) }));
+}
+
+/** Qué pasa con lo que has recibido si buscas otra pareja (`proposePair` y `seal`, en register.ts). */
+export function otherPairText(by: ReadonlyArray<string>): string {
+  const start = 'Mirar no envía ni descarta nada. Si propones a otra persona o envías un enlace,';
+  return by.length === 1
+    ? `${start} la propuesta de ${by[0]} se mantiene, pero para aceptarla tendrás que cancelar antes la tuya. Si alguien acepta la tuya, la que has recibido se descarta.`
+    : `${start} las propuestas que has recibido se mantienen, pero para aceptar una tendrás que cancelar antes la tuya. Si alguien acepta la tuya, las que has recibido se descartan.`;
 }
 
 export type DecisionView = Readonly<{ fixture: FixtureView; blocked: string | null; options: ReadonlyArray<PairLine>; decideBy: number | null }>;

@@ -6,14 +6,14 @@ import { DayEmpty } from '../DayEmpty';
 import { MatchCard, type CardAction } from '../MatchCard';
 
 const SATURDAY = '2027-01-02';
-const empty = (state: 'vacio' | 'no-encajan' | 'completos' | 'en-espera', total: number, isToday = false) => renderToStaticMarkup(
+const empty = (state: 'vacio' | 'no-encajan' | 'completos', total: number, isToday = false) => renderToStaticMarkup(
   <DayEmpty state={state} day={SATURDAY} isToday={isToday} total={total} allHref="/app?todos=1" alerts="Avísame" later={{ text: 'Ver los 3 partidos del martes 5', href: '/app?dia=2027-01-05' }} />,
 );
 
 describe('días sin partidos que enseñar', () => {
   it('sin partidos: crear ese mismo día, avisar y saltar al próximo', () => {
     const html = empty('vacio', 0);
-    expect(html).toContain('¿Montamos un partido?');
+    expect(html).toContain('No hay partidos abiertos');
     expect(html).toContain('href="/app/partidos/nuevo?dia=2027-01-02"');
     expect(html).toContain('Crear partido para el sábado');
     expect(html).toContain('href="/app/avisame"');
@@ -25,11 +25,6 @@ describe('días sin partidos que enseñar', () => {
     expect(empty('no-encajan', 3)).toContain('Hay 3 partidos, pero no encajan contigo');
     expect(empty('no-encajan', 1)).toContain('Hay un partido, pero no encaja contigo');
     expect(empty('no-encajan', 3)).toContain('href="/app?todos=1"');
-  });
-  it('quien ya espera no recibe otra invitación a apuntarse', () => {
-    const html = empty('en-espera', 1);
-    expect(html).toContain('Estás en la lista de espera');
-    expect(html).not.toContain('Apúntate');
   });
   it('si están completos, lo primero es la lista de espera', () => {
     const html = empty('completos', 2);
@@ -46,6 +41,21 @@ describe('tarjeta de partido', () => {
   it('sin acción no ofrece unirse', () => {
     expect(card(null)).not.toContain('Unirme');
     expect(card('esperar', FOUR)).toContain('Lista de espera');
-    expect(card('en-espera', FOUR)).toContain('Estás en espera');
+  });
+  it('una plaza ofrecida dice hasta cuándo y se responde de un toque, sin hablar de espera', () => {
+    const html = renderToStaticMarkup(
+      <MatchCard match={matchView(match(['a', 'b', 'c']), new Map(), 'z')} action="responder" note={{ text: 'Tienes plaza', detail: 'Responde hoy antes de las 14:08' }} />,
+    );
+    expect(html).toContain('Falta 1');
+    expect(html).toContain('Tienes plaza');
+    expect(html).toContain('Responde hoy antes de las 14:08');
+    expect(html).toMatch(/href="[^"]*\?tarea=responder"[^>]*>Responder</);
+    expect(html).not.toContain('espera');
+  });
+  it('quien espera lo lee una sola vez', () => {
+    const html = renderToStaticMarkup(
+      <MatchCard match={matchView(match([...FOUR]), new Map(), 'z')} action={null} note={{ text: 'Posición 1 en la lista de espera', detail: null }} />,
+    );
+    expect(html.match(/espera/g)).toHaveLength(1);
   });
 });

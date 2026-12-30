@@ -10,7 +10,6 @@ import { LevelTrend } from '@/components/profile/LevelTrend';
 import { MailSwitch } from '@/components/profile/MailSwitch';
 import { PlayerCard } from '@/components/profile/PlayerCard';
 import { PushSwitch } from '@/components/push/PushSwitch';
-import { Count } from '@/components/shell/Nav';
 import { Empty } from '@/components/ui/Notice';
 import type { Match } from '@/lib/domain/match';
 import { isStaff } from '@/lib/domain/roles';
@@ -20,6 +19,7 @@ import { freshDeps, pendingFor } from '@/lib/queries';
 import { pushKeys } from '@/lib/service/push';
 import { requireActive } from '@/lib/session';
 import { faceOf, matchView } from '@/lib/view/match-view';
+import { withOrigin } from '@/lib/view/origin';
 
 export const metadata: Metadata = { title: 'Mi perfil' };
 
@@ -34,10 +34,21 @@ const Group = ({ id, title, children }: { id: string; title: string; children: R
   </section>
 );
 
+/** Quien tiene un cargo entra casi siempre a esto: va lo primero, también en escritorio. */
+const Management = ({ work }: { work: number }) => (
+  <div className="tarjeta overflow-hidden lg:col-span-2">
+    <Go href="/app/admin">
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">Administración
+        {work > 0 && <span className="banderola tono-oro cifras">{work} {work === 1 ? 'pendiente' : 'pendientes'}</span>}
+      </span>
+    </Go>
+  </div>
+);
+
 function Upcoming({ matches, me }: { matches: ReadonlyArray<Match>; me: string }) {
   if (matches.length === 0) return <Go href="/app">Buscar partido</Go>;
   return matches.map((m, i) => (
-    <Go key={m.id} href={`/app/partidos/${m.id}`}>
+    <Go key={m.id} href={withOrigin(`/app/partidos/${m.id}`, 'perfil')}>
       {i === 0 && <span className="block text-menor font-normal text-tinta-suave">{matches.length > 1 ? 'Próximos partidos' : 'Próximo partido'}</span>}
       <span className="cifras block">{capital(dayShort(m.day))}, {m.time}</span>
       <span className="block text-menor font-normal text-tinta-suave">{matchView(m, new Map(), me).tag.text}</span>
@@ -59,11 +70,11 @@ export default async function ProfilePage() {
   ]);
   const companions = (await store.getMembers(companionIds.slice(0, FACES))).filter((p) => p.status === 'aprobado');
   const next = all.filter((m) => m.status === 'programado').slice(0, NEXT_SHOWN);
-  const work = pending?.total ?? 0;
   const canRetake = me.rated === 0 && me.elo !== null && !entries.some((l) => l.outcome === 'ajuste');
 
   return (
     <div className="mx-auto grid max-w-xl items-start gap-6 lg:max-w-none lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
+      {isStaff(role) && <Management work={pending?.total ?? 0} />}
       <div className="flex min-w-0 flex-col gap-6">
         <PlayerCard me={me} />
         {me.elo === null && <Empty actions={<Link href="/nivel" className="boton boton-principal">Contestar cinco preguntas</Link>}>Te falta el nivel para poder jugar.</Empty>}
@@ -71,7 +82,6 @@ export default async function ProfilePage() {
       </div>
 
       <div className="flex min-w-0 flex-col gap-6">
-        {isStaff(role) && <div className="tarjeta overflow-hidden"><Go href="/app/admin">Administración {work > 0 && <Count n={work} label="pendientes" />}</Go></div>}
         <Group id="mi-juego" title="Mi juego">
           <Upcoming me={me.id} matches={next} />
           <Go href="/app/companeros">
@@ -88,7 +98,7 @@ export default async function ProfilePage() {
         </Group>
         <Group id="ajustes" title="Ajustes">
           <Go href="/app/perfil/editar">Editar perfil</Go>
-          <Go href="/app/avisame">Avísame si sale un partido</Go>
+          <Go href={withOrigin('/app/avisame', 'perfil')}>Avísame si sale un partido</Go>
           <PushSwitch memberId={me.id} publicKey={publicKey} className="fila" />
           {(canSendMail() || isDemo()) && <MailSwitch on={me.mail} className="fila" />}
           <InstallApp className="fila" />

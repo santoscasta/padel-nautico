@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { safePath } from '@/lib/safe-path';
+import { fromNotices } from '@/lib/view/origin';
 import { requireActive } from '@/lib/session';
 import { getDeps } from '@/lib/store';
 
@@ -12,5 +13,5 @@ export async function GET(_: Request, { params }: RouteContext<'/app/avisos/[id]
   const { store } = await getDeps();
   const notice = (await store.listNotices(member.id, RECENT)).find((n) => n.id === id);
   if (notice) await store.markRead(member.id, notice.id);
-  redirect(notice ? safePath(notice.href) : '/app/avisos');
+  redirect(notice ? safePath(fromNotices(notice.href)) : '/app/avisos');
 }

@@ -65,12 +65,16 @@ export class MemoryStore implements Store {
       .sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`, 'es'))
       .slice(0, 50);
   }
+  async membersWithNumber(number: string) {
+    return [...this.members.values()].filter((m) => m.memberNumber === number).sort((a, b) => a.requestedAt - b.requestedAt || a.id.localeCompare(b.id));
+  }
   async numbersInUse(numbers: ReadonlyArray<string>) {
     const all = [...this.members.values()].map((m) => m.memberNumber);
     return Object.fromEntries(numbers.map((n) => [n, all.filter((x) => x === n).length]));
   }
   async insertMember(member: Member) {
-    if (this.members.has(member.id)) return false;
+    // En la muestra se vuelve con el mismo identificador tras borrar la cuenta; en la real, Google da uno nuevo.
+    if ((this.members.get(member.id)?.status ?? 'borrado') !== 'borrado') return false;
     this.members.set(member.id, member);
     return true;
   }
@@ -87,11 +91,11 @@ export class MemoryStore implements Store {
     this.members.set(id, { ...m, elo });
     return true;
   }
-  async adjustElo({ memberId, before, after }: LevelAdjustment) {
+  async adjustElo({ memberId, before, after, reason }: LevelAdjustment) {
     const m = this.members.get(memberId);
     if (m?.status !== 'aprobado' || m.elo !== before) return false;
     this.members.set(memberId, { ...m, elo: after });
-    this.levels = [...this.levels, { memberId, before, after, outcome: 'ajuste', matchId: null, createdAt: this.clock() }];
+    this.levels = [...this.levels, { memberId, before, after, outcome: 'ajuste', matchId: null, createdAt: this.clock(), reason }];
     return true;
   }
   async forget(id: string) {

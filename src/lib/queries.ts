@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { after } from 'next/server';
 import { can, type Role } from '@/lib/domain/roles';
+import { fixtureIds } from '@/lib/domain/fixture-match';
 import type { Match } from '@/lib/domain/match';
 import { pendingWork } from '@/lib/competitions/summary';
 import { sendQueued } from '@/lib/outbox';
@@ -22,7 +23,7 @@ export const freshDeps = cache(async () => {
 });
 
 export async function peopleIn(store: Store, matches: ReadonlyArray<Match>, extra: ReadonlyArray<string> = []): Promise<People> {
-  const ids = [...extra, ...matches.flatMap((m) => m.players.map((p) => p.memberId))];
+  const ids = [...extra, ...matches.flatMap((m) => [...m.players.map((p) => p.memberId), ...fixtureIds(m)])];
   return new Map((await store.getMembers([...new Set(ids)])).map((m) => [m.id, m]));
 }
 

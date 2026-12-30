@@ -5,18 +5,18 @@ import { useShowCurrent } from '@/components/ui/useShowCurrent';
 import { capital, dateNumber, dayLong, weekdayOf, type Day } from '@/lib/domain/time';
 import { cn } from '@/lib/utils/cn';
 import { monthSpans } from '@/lib/view/calendar';
-import { spokenCount } from '@/lib/view/day-state';
+import { MARKS, spokenCount, type DayMark } from '@/lib/view/day-state';
 
-export type DayTile = Readonly<{ day: string; count: number; total: number; href: string }>;
+export type DayTile = Readonly<{ day: string; count: number; total: number; mark: DayMark | null; href: string }>;
 
-/** `count`: los que encajan. Si no encaja ninguno pero los hay, se dice `total` con otro aspecto. */
-export function DayFace({ day, today, count = 0, total = count }: { day: string; today: boolean; count?: number; total?: number }) {
-  const shown = count || total;
+/** `count`: los que se ven con el filtro puesto. Un 0 dice que los hay, pero ninguno encaja. `mark`: qué tiene ese día quien mira. */
+export function DayFace({ day, today, count = 0, total = count, mark = null }: { day: string; today: boolean; count?: number; total?: number; mark?: DayMark | null }) {
   return (
     <>
       <span className="dia-semana">{today ? 'Hoy' : capital(weekdayOf(day).slice(0, 3))}</span>
       <span className="dia-numero cifras">{dateNumber(day)}</span>
-      {shown > 0 && <span className={cn('dia-cuenta cifras', count === 0 && 'dia-ajena')}>{shown}<span className="dia-palabra"> {shown === 1 ? 'partido' : 'partidos'}</span></span>}
+      {total > 0 && <span className={cn('dia-cuenta cifras', count === 0 && 'dia-ajena')}>{count}<span className="dia-palabra"> {count === 1 ? 'partido' : 'partidos'}</span></span>}
+      {mark && <span className="dia-marca">{MARKS[mark].shown}</span>}
     </>
   );
 }
@@ -54,12 +54,12 @@ export function DayNav({ days, selected }: { days: ReadonlyArray<DayTile>; selec
   return (
     <nav ref={nav} aria-label="Días" onKeyDown={move}>
       <Calendar days={days.map((d) => d.day)} selected={selected}>
-        {days.map(({ day, count, total, href }, i) => (
+        {days.map(({ day, count, total, mark, href }, i) => (
           <Link
             key={day} href={href} scroll={false} aria-current={day === selected ? 'date' : undefined}
-            aria-label={`${i === 0 ? 'Hoy, ' : ''}${dayLong(day)}, ${spokenCount(count, total)}`} className={dayClass(i === 0)}
+            aria-label={[i === 0 && 'Hoy', dayLong(day), spokenCount(count, total), mark && MARKS[mark].spoken].filter(Boolean).join(', ')} className={dayClass(i === 0)}
           >
-            <DayFace day={day} today={i === 0} count={count} total={total} />
+            <DayFace day={day} today={i === 0} count={count} total={total} mark={mark} />
           </Link>
         ))}
       </Calendar>

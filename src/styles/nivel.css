@@ -50,6 +50,6 @@
   .semana-cabecera { position: static; }
 }
 @media (max-height: 480px) { .semana-cabecera, .guardar-fijo { position: static; } }
-/* Con letra muy grande no sobra sitio para nada fijo. */
+/* Con letra muy grande no sobra sitio para nada fijo. 16rem: en el iPhone la letra de serie es de 17 px y en 320 px tiene que seguir fijo. */
 .disponibilidad { container-type: inline-size; }
-@container (max-width: 17rem) { .semana-cabecera, .guardar-fijo { position: static; } }
+@container (max-width: 16rem) { .semana-cabecera, .guardar-fijo { position: static; } }

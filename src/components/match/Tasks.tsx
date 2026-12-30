@@ -1,34 +1,65 @@
 import Link from 'next/link';
 import { ChevronRight, CircleAlert } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import type { MyTask } from '@/lib/view/my-tasks';
+import { withOrigin, type OriginKey } from '@/lib/view/origin';
+import { tasksText, type DayRow, type MyTask } from '@/lib/view/my-tasks';
 
-/** «Te toca a ti», entera: una fila por cosa. */
-export const TaskList = ({ tasks }: { tasks: ReadonlyArray<MyTask> }) => (
+/** Primero hasta cuándo y luego de qué partido: son días distintos y no van en la misma línea. */
+function TaskText({ task: t }: { task: MyTask }) {
+  return (
+    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+      {t.text}
+      {t.deadline && <span className="cifras block text-menor">{t.deadline}</span>}
+      <span className="cifras block text-menor font-normal">{t.detail}</span>
+    </span>
+  );
+}
+
+/** Una fila por cosa. `from`: la pantalla a la que se vuelve. */
+export const TaskList = ({ tasks, from }: { tasks: ReadonlyArray<MyTask>; from: OriginKey }) => (
   <ul className="tarjeta overflow-hidden">
     {tasks.map((t) => (
       <li key={t.id} className="border-t border-linea first:border-t-0">
-        <Link href={t.href} className={cn('fila', t.soon && 'fila-urgente')}>
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t.text}<span className="cifras block text-menor font-normal">{t.detail}</span></span>
-          <ChevronRight aria-hidden="true" className="flex-none" />
+        <Link href={withOrigin(t.href, from)} className={cn('fila', t.soon && 'fila-urgente')}>
+          <TaskText task={t} /><ChevronRight aria-hidden="true" className="flex-none" />
         </Link>
       </li>
     ))}
   </ul>
 );
 
-/** Lo más urgente, en la portada. */
-export function TaskStrip({ tasks }: { tasks: ReadonlyArray<MyTask> }) {
-  if (tasks.length === 0) return null;
-  const [first, ...rest] = tasks;
+/** En la portada, lo más urgente y cuántas cosas hay en total. `shown`: la que ya sale en «Tu próximo partido». */
+export function TaskStrip({ tasks, shown }: { tasks: ReadonlyArray<MyTask>; shown: string | null }) {
+  const first = tasks.find((t) => t.match === null || t.match !== shown);
+  if (!first) return null;
   return (
-    <Link href={rest.length > 0 ? '/app/mis-partidos' : first.href} className="fila fila-urgente rounded-campo">
-      <CircleAlert aria-hidden="true" size={24} className="flex-none" />
-      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        {first.text}
-        <span className="cifras block text-menor font-normal">{first.detail}{rest.length > 0 && ` · y\u00a0${rest.length}\u00a0más`}</span>
-      </span>
-      <ChevronRight aria-hidden="true" className="flex-none" />
-    </Link>
+    <section aria-label="Te toca a ti" className="flex flex-col">
+      <Link href={first.href} className="fila fila-urgente rounded-campo">
+        <CircleAlert aria-hidden="true" size={24} className="flex-none" />
+        <TaskText task={first} /><ChevronRight aria-hidden="true" className="flex-none" />
+      </Link>
+      {tasks.length > 1 && <Link href="/app/mis-partidos" className="enlace inline-flex min-h-12 items-center self-start">{tasksText(tasks.length)}</Link>}
+    </section>
+  );
+}
+
+/** Lo de ese día que solo ve quien mira: no está en la lista abierta ni en ningún número. */
+export function DayTasks({ rows }: { rows: ReadonlyArray<DayRow> }) {
+  if (rows.length === 0) return null;
+  return (
+    <section aria-labelledby="solo-para-ti" className="flex flex-col gap-3">
+      <h2 id="solo-para-ti" className="text-seccion">Solo para ti</h2>
+      <ul className="tarjeta overflow-hidden">
+        {rows.map((t) => { const verb = t.answer ? 'Responder' : 'Ver partido'; return (
+          <li key={t.id} className="fila fila-urgente relative flex-wrap">
+            <span className="min-w-0 flex-[1_1_12rem] [overflow-wrap:anywhere]">
+              {t.day.name} · <span className="cifras">{t.day.time}</span>
+              {(t.deadline ?? t.day.about) && <span className="cifras block text-menor font-normal">{t.deadline ?? t.day.about}</span>}
+            </span>
+            <Link href={t.href} className="boton boton-principal boton-breve after:absolute after:inset-0" aria-label={`${verb}: ${t.day.name.toLowerCase()}, a las ${t.day.time}`}>{verb}</Link>
+          </li>
+        ); })}
+      </ul>
+    </section>
   );
 }

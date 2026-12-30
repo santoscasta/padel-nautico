@@ -8,6 +8,7 @@ import { signOut } from './session';
 import { asMember, asStaff, asViewer, type Result } from './run';
 
 const Id = z.uuid();
+const Compared = z.string().max(20_000);
 const MAX_PHOTO = 5 * 1024 * 1024;
 const PHOTO_SIDE = 256;
 
@@ -79,9 +80,10 @@ export async function openNotice(id: string): Promise<Result> {
   return asMember(async ({ member }, deps) => deps.store.markRead(member.id, z.union([Id, z.literal('todos')]).parse(id)));
 }
 
-export async function approve(id: string): Promise<Result> {
+/** `reviewed`: con cuántas personas del mismo número se ha comparado antes de aprobar. */
+export async function approve(id: string, compared = ''): Promise<Result> {
   return asStaff('altas', async (_, deps) => {
-    await members.approve(deps, Id.parse(id));
+    await members.approve(deps, Id.parse(id), Compared.parse(compared));
     return { message: 'Alta aprobada.' };
   });
 }

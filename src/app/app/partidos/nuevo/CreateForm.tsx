@@ -6,11 +6,15 @@ import { Checks } from '@/components/ui/Checks';
 import { Choice } from '@/components/ui/Choice';
 import { Banner } from '@/components/ui/Notice';
 import { useAct } from '@/components/ui/useAct';
-import { inRange, rangeAround, type RangeKind } from '@/lib/domain/level';
+import { rangeAround, type RangeKind } from '@/lib/domain/level';
 import { COURTS, kindText, rangeText, SEATS, seatFits, type Gender, type MatchKind, type Visibility } from '@/lib/domain/match';
 import { MATCH_MINUTES, plusMinutes } from '@/lib/domain/time';
 import type { SeatView } from '@/lib/view/match-view';
 import { joinNames } from '@/lib/view/text';
+import { choose, splitInvited } from './invited';
+import { jumpTo } from './jump';
+import { KindFold } from './KindFold';
+import { LeftOut } from './LeftOut';
 import { kindOptions, rangeOptions } from './options';
 import { Review } from './Review';
 import type { Companion, DayChoice, Repeat } from './types';
@@ -69,22 +73,23 @@ export function CreateForm({ companions, repeat, days, initialDay, gone, elo, ge
   const hour = choice.hours.find((h) => h.time === time && h.courts.length < COURTS.length) ?? null;
   const open = visibility === 'abierto';
   const span = rangeAround(elo, range);
-  const fitting = companions.filter((c) => !open || (c.elo !== null && inRange(c.elo, span) && c.kinds.includes(kind)));
-  const invited = fitting.filter((c) => picked.includes(c.id));
+  const { fitting, invited, offLevel, offKind } = splitInvited(companions, picked, { open, range: span, kind });
+  const leftOut = [...offLevel, ...offKind];
   const wantsCourt = hasCourt && !choice.opens;
-  const kinds = kindOptions(gender);
+  const all = kindOptions(gender);
+  const kinds = open && all.length > 1 ? all : [];
   const mixed = open && kind === 'mixto';
   const mySeat = mixed ? SEATS.find((s) => seatFits('mixto', s, gender)) ?? 1 : 1;
   const counts = friendly ? 'Amistoso: no cuenta para el nivel' : 'Cuenta para el nivel';
+  const features = (count: string) => [kinds.length > 0 && kindText[kind], count].filter(Boolean).join(' · ');
   const missingCourt = tried && wantsCourt && !court ? 'Elige el número de pista.' : null;
   const button = repeat ? 'Crear e invitar' : open ? 'Publicar partido' : 'Crear partido privado';
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    const focus = (name: string) => document.querySelector<HTMLElement>(`input[name="${name}"]:not(:disabled)`)?.focus();
-    if (!hour) return focus('hora');
-    if (wantsCourt && !court) return focus('pista');
+    if (!hour) { jumpTo(['hora']); return; }
+    if (wantsCourt && !court) { jumpTo(['pista']); return; }
     if (choice.busy) return;
     run(() => createMatch({
       day, time: hour.time, visibility, range, kind, friendly, court: wantsCourt ? court : null,
@@ -110,33 +115,21 @@ export function CreateForm({ companions, repeat, days, initialDay, gone, elo, ge
               ]}
             />
           )}
-          {open && <Choice<RangeKind> name="nivel" legend="Nivel" columns={3} value={range} onChange={setRange} options={rangeOptions(elo)} />}
-          {!repeat && companions.length > 0 && <InviteFold options={fitting} value={invited.map((c) => c.id)} onChange={setPicked} />}
+          {open && (
+            <div>
+              <Choice<RangeKind> name="nivel" legend="Nivel" columns={3} value={range} onChange={setRange} options={rangeOptions(elo)} />
+              <LeftOut people={offLevel} by="este nivel" />
+            </div>
+          )}
+          {!repeat && companions.length > 0 && <InviteFold options={fitting} value={invited.map((c) => c.id)} onChange={(v) => setPicked(choose(picked, fitting, v))} />}
         </section>
 
         <section id="caracteristicas" className="grupo" aria-labelledby="titulo-caracteristicas">
           <h2 id="titulo-caracteristicas" className="text-hora">Características</h2>
-          <details className="plegado">
-            <summary className="flex min-h-12 items-center justify-between gap-3">
-              <span><strong className="block">Tipo de partido</strong><span className="text-tinta-suave">{[open && kinds.length > 1 && kindText[kind], friendly ? 'Amistoso' : 'Cuenta para el nivel'].filter(Boolean).join(' · ')}</span></span>
-              <ChevronDown aria-hidden="true" />
-            </summary>
-            <div className="flex flex-col gap-5 pt-4">
-              {open && kinds.length > 1 && (
-                <div>
-                  <Choice<MatchKind> name="tipo" legend="Quién juega" columns={kinds.length === 3 ? 3 : 2} value={kind} onChange={setKind} options={kinds} />
-                  {mixed && <p className="mt-2 text-menor text-tinta-suave">Cada pareja, una mujer y un hombre.</p>}
-                </div>
-              )}
-              <Choice
-                name="cuenta" legend="¿Cuenta para el nivel?" value={friendly ? 'amistoso' : 'cuenta'} onChange={(v) => setFriendly(v === 'amistoso')}
-                options={[
-                  { value: 'cuenta', label: 'Sí', hint: 'El resultado mueve el nivel de los cuatro.' },
-                  { value: 'amistoso', label: 'No, es amistoso', hint: 'Podéis apuntar el resultado, pero el nivel no cambia.' },
-                ]}
-              />
-            </div>
-          </details>
+          <KindFold
+            summary={features(friendly ? 'Amistoso' : 'Cuenta para el nivel')} kinds={kinds} kind={kind} onKind={setKind}
+            friendly={friendly} onFriendly={setFriendly} leftOut={offKind}
+          />
           {!choice.opens && (
             <Choice
               name="tiene-pista" legend="¿Tienes ya la pista?" columns={2} value={hasCourt ? 'si' : 'no'} onChange={(v) => setHasCourt(v === 'si')}
@@ -153,10 +146,11 @@ export function CreateForm({ companions, repeat, days, initialDay, gone, elo, ge
       </div>
 
       <Review
-        day={day} hours={hour ? `${hour.time} - ${plusMinutes(hour.time, MATCH_MINUTES)}` : null} missing={tried} opens={choice.opens} counts={counts} court={wantsCourt ? court : null} mixed={mixed}
-        who={[open ? 'Partido abierto' : 'Partido privado', ...(open ? [rangeText(span), kind === 'todos' ? '' : kindText[kind]] : [])].filter(Boolean)}
+        day={day} hours={hour ? `${hour.time} - ${plusMinutes(hour.time, MATCH_MINUTES)}` : null} missing={tried} opens={choice.opens} features={features(counts)} court={wantsCourt ? court : null} mixed={mixed}
+        who={[open ? 'Partido abierto' : 'Partido privado', ...(open ? [rangeText(span)] : [])]} fixed={Boolean(repeat)}
         seats={SEATS.map((s) => (s === mySeat ? me : null))}
         invited={repeat?.names.length ? `Invitas a ${joinNames(repeat.names)}` : invited.length > 0 ? `Invitas a ${joinNames(invited.map((c) => c.name))}` : null}
+        leftOut={leftOut.length > 0 ? `Sin invitar, porque no ${leftOut.length > 1 ? 'encajan' : 'encaja'}: ${joinNames(leftOut.map((c) => c.name))}` : null}
         leaves={choice.busy ? null : choice.leaves} error={error} disabled={pending || choice.busy || choice.hours.length === 0} button={pending ? 'Creando…' : button}
       />
     </form>

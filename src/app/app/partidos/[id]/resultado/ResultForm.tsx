@@ -14,7 +14,9 @@ import { isFinishedSet, scoreError, winnerOf, type SetScore, type Side } from '@
 import type { SeatView } from '@/lib/view/match-view';
 
 type Props = {
-  matchId: string; me: string; teams: Teams; sets: ReadonlyArray<SetScore> | null; counter: boolean; players: ReadonlyArray<SeatView>;
+  matchId: string;
+  /** La ficha, con el origen del que se vino. */
+  matchHref: string; me: string; teams: Teams; sets: ReadonlyArray<SetScore> | null; counter: boolean; players: ReadonlyArray<SeatView>;
   friendly: boolean;
   /** Partido de un cruce: las parejas no se cambian y, en torneo, tiene que haber ganador. */
   fixture?: Readonly<{ decisive: boolean }> | null;
@@ -45,7 +47,7 @@ function PartnerSheet({ open, onClose, partner, onChoose, others }: PartnerProps
   );
 }
 
-export function ResultForm({ matchId, me, teams: firstTeams, sets: firstSets, counter, players, friendly, fixture = null }: Props) {
+export function ResultForm({ matchId, matchHref, me, teams: firstTeams, sets: firstSets, counter, players, friendly, fixture = null }: Props) {
   const [teams, setTeams] = useState(firstTeams);
   const [sets, setSets] = useState<ReadonlyArray<SetScore>>(firstSets ?? [EMPTY, EMPTY]);
   const [pairing, setPairing] = useState(false);
@@ -72,7 +74,10 @@ export function ResultForm({ matchId, me, teams: firstTeams, sets: firstSets, co
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (!problem) run(() => sendResult(matchId, { teams, sets: [...real] }, counter));
+    if (!problem) run(async () => {
+      const sent = await sendResult(matchId, { teams, sets: [...real] }, counter);
+      return sent?.ok && sent.href ? { ...sent, href: matchHref } : sent;
+    });
   };
 
   return (
@@ -112,7 +117,7 @@ export function ResultForm({ matchId, me, teams: firstTeams, sets: firstSets, co
         {!problem && (winner ? (winner === mySide ? `Ganáis tú y ${nameOf(partner ?? '')}` : `Ganan ${pair(winner)}`) : friendly ? 'Empate' : 'Empate: no moverá el nivel')}
       </p>
       {tried && <ErrorText>{problem}</ErrorText>}
-      {error && <><ErrorText>{error}</ErrorText><Link href={`/app/partidos/${matchId}`} className="enlace">Ver el partido</Link></>}
+      {error && <><ErrorText>{error}</ErrorText><Link href={matchHref} className="enlace">Ver el partido</Link></>}
       {friendly && <p>Es amistoso: el nivel no cambia.</p>}
       <p>{counter
         ? `La otra pareja tendrá que aceptarla. Si no hay acuerdo, ${friendly ? 'el partido se queda sin resultado' : 'decidirá un administrador'}.`

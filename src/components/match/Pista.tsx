@@ -25,6 +25,8 @@ type Props = {
   justJoined?: boolean;
   /** Las plazas libres dicen para quién son. */
   mixed?: boolean;
+  /** En un cruce, quién falta por contestar en cada plaza. */
+  expected?: ReadonlyArray<string | null>;
 };
 
 function Taken({ seat, linked, fresh }: { seat: SeatView; linked: boolean; fresh: boolean }) {
@@ -46,12 +48,12 @@ function Taken({ seat, linked, fresh }: { seat: SeatView; linked: boolean; fresh
 /** El nombre accesible empieza por lo que se ve, para que «pulsa Libre» funcione por voz. */
 const spokenAs = (shown: string, label: string): string => `${shown}, ${label[0].toLowerCase()}${label.slice(1)}`;
 
-function Free({ action, name }: { action: FreeSeat | null; name: string }) {
+function Free({ action, name, who }: { action: FreeSeat | null; name: string; who: string | null }) {
   const shown = action?.chosen ? 'Elegida' : name;
   const inside = (
     <>
       <span className="plaza-cara" aria-hidden="true">{action && <Plus size={22} strokeWidth={2.5} />}</span>
-      <span className="plaza-texto" aria-hidden="true"><span className="plaza-nombre">{shown}</span></span>
+      <span className="plaza-texto" aria-hidden="true"><span className="plaza-nombre">{who ?? shown}</span>{who && <span className="text-menor">Sin contestar</span>}</span>
     </>
   );
   if (!action) return <div className="plaza plaza-cerrada" aria-hidden="true">{inside}</div>;
@@ -60,10 +62,10 @@ function Free({ action, name }: { action: FreeSeat | null; name: string }) {
   return <button type="button" onClick={action.onPick} className={className} aria-label={spokenAs(shown, action.label)}>{inside}</button>;
 }
 
-export function Pista({ seats, big = false, free, linkPlayers = false, justJoined = false, mixed = false }: Props) {
+export function Pista({ seats, big = false, free, linkPlayers = false, justJoined = false, mixed = false, expected = [] }: Props) {
   return (
     <div className="pista-hueco">
-      <ul className="sr-only">{spokenPairs(seats, mixed).map((text) => <li key={text}>{text}</li>)}</ul>
+      <ul className="sr-only">{spokenPairs(seats, mixed, expected).map((text) => <li key={text}>{text}</li>)}</ul>
       <div className={cn('pista', big && 'pista-grande')}>
         {([[1, 2], [3, 4]] as const).map((side) => (
           <div key={side[0]} className="pista-lado">
@@ -71,7 +73,7 @@ export function Pista({ seats, big = false, free, linkPlayers = false, justJoine
               const seat = seats[n - 1];
               return seat
                 ? <Taken key={n} seat={seat} linked={linkPlayers} fresh={justJoined} />
-                : <Free key={n} action={free?.(n) ?? null} name={mixed ? (seatGender(n) === 'mujer' ? 'Mujer' : 'Hombre') : 'Libre'} />;
+                : <Free key={n} who={expected[n - 1] ?? null} action={free?.(n) ?? null} name={mixed ? (seatGender(n) === 'mujer' ? 'Mujer' : 'Hombre') : 'Libre'} />;
             })}
           </div>
         ))}

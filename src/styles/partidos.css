@@ -1,6 +1,6 @@
 /* Calendario: los ocho días a la vez. Si no caben (letra grande o más días), la tira se desplaza. */
 .calendario {
-  position: relative; display: grid; grid-template-columns: repeat(var(--dias, 8), minmax(max(2.125rem, calc(2.125 * var(--unidad))), 1fr));
+  position: relative; display: grid; grid-template-columns: repeat(var(--dias, 8), minmax(max(2.75rem, calc(2.75 * var(--unidad))), 1fr));
   gap: 2px 0; overflow-x: auto; scrollbar-width: none; padding: 4px; margin: -4px;
 }
 .calendario::-webkit-scrollbar { display: none; }
@@ -17,6 +17,7 @@
   min-width: 22px; padding-inline: 6px; border-radius: 11px; background: var(--color-brote); color: var(--color-cesped-hondo);
   font-size: var(--text-etiqueta); line-height: 22px;
 }
+.dia-marca { font-size: min(calc(0.75 * var(--unidad)), 20px); line-height: 1.3; font-weight: 700; }
 .dia-ajena { background: none; box-shadow: inset 0 0 0 1.5px var(--color-borde); color: var(--color-tinta-suave); }
 .dia:hover { background: var(--color-brote); }
 .dia[aria-current], .dia:has(input:checked) { background: var(--color-cesped-hondo); color: var(--color-blanco); }
@@ -25,11 +26,12 @@
 :is(.dia[aria-current], .dia:has(input:checked)) .dia-cuenta { background: var(--color-blanco); color: var(--color-cesped-hondo); box-shadow: none; }
 .dia:has(input:focus-visible) { outline: 3px solid var(--color-rio); outline-offset: 1px; }
 .dia-breve { min-height: 64px; }
+.dia:not(.dia-breve) { min-height: 102px; }
 .dia-palabra { display: none; }
 @media (min-width: 1024px) {
   .calendario { column-gap: 8px; }
   .calendario-mes { padding-inline-start: 0; }
-  .dia:not(.dia-breve) { min-height: 96px; background: var(--color-blanco); box-shadow: 0 0 0 1px var(--color-linea); }
+  .dia:not(.dia-breve) { min-height: 112px; background: var(--color-blanco); box-shadow: 0 0 0 1px var(--color-linea); }
   .dia:not(.dia-breve):hover { background: var(--color-brote); }
   .dia:not(.dia-breve)[aria-current] { background: var(--color-cesped-hondo); box-shadow: none; }
 }
