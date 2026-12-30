@@ -2,10 +2,18 @@
 @import "./controls.css" layer(components);
 @import "./pista.css" layer(components);
 @import "./competicion.css" layer(components);
+@import "./cabecera.css" layer(components);
 
 @layer base {
-  :root { color-scheme: light; }
+  :root { color-scheme: light; --unidad: 1rem; }
+  /* Solo iOS: la letra crece con el tamaño elegido en Ajustes (17 px de serie, que aquí son 16). Nunca baja: por debajo
+     de 16 px, Safari amplía la página al escribir y los botones quedan pequeños. En el Mac esa misma fuente mide 13 px. */
+  @supports (-webkit-touch-callout: none) {
+    :root { font: -apple-system-body; --unidad: max(calc(1rem * 16 / 17), 16px); }
+  }
   html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }
+  /* Con un panel abierto, la página de detrás no se mueve. */
+  html:has(dialog[open]) { overflow: hidden; }
   body {
     min-height: 100dvh;
     background: var(--color-niebla);

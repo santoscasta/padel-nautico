@@ -12,7 +12,10 @@ function Line({ row: r }: { row: RowView }) {
   return (
     <tr className={cn(r.pair.mine && 'tabla-mia')}>
       <td className="cifras">{r.position}{r.byDraw && <span aria-hidden="true">*</span>}</td>
-      <th scope="row"><PairNames pair={r.pair} className={cn(r.pair.mine && 'font-semibold')} />{r.pair.mine && <span className="sr-only">Tu pareja</span>}</th>
+      <th scope="row">
+        <PairNames pair={r.pair} className={cn(r.pair.mine && 'font-semibold')} />{r.pair.mine && <span className="sr-only">Tu pareja</span>}
+        <span className="block text-etiqueta text-tinta-suave md:hidden"><span className="inline-block">Sets {r.sets}</span>{' · '}<span className="inline-block">Juegos {r.games}</span></span>
+      </th>
       <td>{r.played}</td>
       <td className={WIDE}>{r.won}</td><td className={WIDE}>{r.drawn}</td><td className={WIDE}>{r.lost}</td>
       <td className={cn(WIDE, 'whitespace-nowrap')}>{r.sets}</td><td className={cn(WIDE, 'whitespace-nowrap')}>{r.games}</td>

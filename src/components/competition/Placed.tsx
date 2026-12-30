@@ -12,7 +12,9 @@ export async function CompetitionsRow({ deps }: { deps: Deps }) {
   return (
     <Link href={entry.href} className={cn('flex min-h-14 items-center gap-3 rounded-campo px-4 py-2 font-semibold', entry.live ? 'bg-oro-suave hover:bg-oro' : 'bg-blanco hover:bg-cielo-suave')}>
       <Trophy aria-hidden="true" size={22} className="flex-none" />
-      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{entry.text}</span>
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        <span className="sm:hidden">{entry.short}</span><span className="max-sm:hidden">{entry.text}</span>
+      </span>
       <ChevronRight aria-hidden="true" className="flex-none" />
     </Link>
   );

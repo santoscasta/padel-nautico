@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { ChevronLeft } from 'lucide-react';
+import { BackLink } from '@/components/ui/BackLink';
 import { requireActive } from '@/lib/session';
 import { faceOf } from '@/lib/view/match-view';
 import { GenderForm, PhotoForm } from './EditForms';
@@ -11,7 +10,7 @@ export default async function EditProfilePage() {
   const { member: me } = await requireActive();
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-6">
-      <Link href="/app/perfil" className="enlace inline-flex min-h-12 items-center gap-1 self-start"><ChevronLeft aria-hidden="true" size={20} />Perfil</Link>
+      <BackLink href="/app/perfil">Perfil</BackLink>
       <h1 className="text-pagina">Editar perfil</h1>
       <PhotoForm face={faceOf(me)} />
       <GenderForm gender={me.gender} />

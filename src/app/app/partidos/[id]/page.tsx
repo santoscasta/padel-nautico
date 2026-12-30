@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { inviteFor, joinBlock, waitBlock } from '@/lib/domain/access';
 import { notFound } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
 import { PushPrompt } from '@/components/push/PushPrompt';
 import { ScoreCard } from '@/components/match/ScoreCard';
+import { BackLink } from '@/components/ui/BackLink';
 import { Banner } from '@/components/ui/Notice';
 import { levelOf } from '@/lib/domain/level';
 import { isPlayer, SEATS } from '@/lib/domain/match';
@@ -59,17 +58,15 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-5 lg:max-w-none">
-      <Link href={`/app?dia=${match.day}`} className="enlace inline-flex min-h-12 items-center gap-1 self-start">
-        <ChevronLeft aria-hidden="true" size={20} />Partidos
-      </Link>
+      <BackLink href={`/app?dia=${match.day}`}>Partidos</BackLink>
       {query.creado && inside && <Banner tone="bien" role="status">{match.repeatOf ? 'Partido creado. Hemos invitado a los demás.' : 'Partido creado. Compártelo para completar los cuatro.'}</Banner>}
-      {publicKey && <PushPrompt memberId={me.id} publicKey={publicKey} />}
       <MatchPanel detail={detail} title={capital(dayLong(match.day))} initialSeat={['unirse', 'turno', 'invitado'].includes(detail.step.do) ? wanted : null}>
         {match.final && <ScoreCard friendly={match.friendly} title="Resultado" proposal={match.final} people={people} viewerId={me.id} full={showScores} levels={levels} />}
         {!match.final && showScores && match.proposal && (
           <ScoreCard friendly={match.friendly} title={match.counter ? 'Primera versión' : 'Resultado apuntado'} proposal={match.proposal} people={people} viewerId={me.id} full />
         )}
         {!match.final && showScores && match.counter && <ScoreCard friendly={match.friendly} title="La otra versión" proposal={match.counter} people={people} viewerId={me.id} full />}
+        {publicKey && <PushPrompt memberId={me.id} publicKey={publicKey} />}
       </MatchPanel>
     </div>
   );

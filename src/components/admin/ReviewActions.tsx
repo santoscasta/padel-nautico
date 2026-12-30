@@ -20,7 +20,7 @@ export function ReviewActions({ id, blocked }: { id: string; blocked: boolean })
         <button key={v} className={`boton ${v === 'anular' ? 'boton-baja' : 'boton-secundario'}`} onClick={() => setVerdict(v)}>{OPTIONS[v].button}</button>
       ))}
       <Confirm
-        open={verdict !== null} onClose={() => setVerdict(null)} title={chosen.title} yes={chosen.button} no="Volver" danger={verdict === 'anular'}
+        open={verdict !== null} onClose={() => setVerdict(null)} title={chosen.title} yes={chosen.button} no="Volver" danger={verdict === 'anular'} irreversible
         action={() => adminDecide(id, verdict ?? '')}
       >
         <p>{chosen.text} No se puede deshacer.</p>

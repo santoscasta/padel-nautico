@@ -34,10 +34,8 @@ export default async function CompetitionsPage() {
   const now = deps.now();
   return (
     <div className="mx-auto flex max-w-[640px] flex-col gap-8">
-      <div className="flex flex-col gap-3">
-        <Back href="/app">Partidos</Back>
-        <h1 className="text-pagina">Torneos y liga</h1>
-      </div>
+      <Back href="/app">Partidos</Back>
+      <h1 className="text-pagina lg:-mt-5">Torneos y liga</h1>
       {states.length === 0 && <Empty actions={can(role, 'torneos') && <Link href="/app/admin?seccion=competiciones" className="boton boton-principal">Crear competición</Link>}>Ahora no hay torneos ni liga. Los verás aquí cuando se abra la inscripción.</Empty>}
       {SECTIONS.map(([key, title]) => {
         const list = states.filter((s) => sectionOf(s, now) === key);

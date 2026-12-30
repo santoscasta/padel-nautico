@@ -14,6 +14,8 @@ type Props = {
   yes: string;
   no: string;
   danger?: boolean;
+  /** No se puede deshacer, aunque el botón no sea rojo. */
+  irreversible?: boolean;
   disabled?: boolean;
   /** Pide un motivo de 5 a 200 caracteres. */
   reasonHint?: string;
@@ -21,9 +23,11 @@ type Props = {
 };
 
 /** Hoja de confirmación: siempre dice qué va a pasar y tiene salida. */
-export function Confirm({ open, onClose, title, children, yes, no, danger, disabled, reasonHint, action }: Props) {
+export function Confirm({ open, onClose, title, children, yes, no, danger, irreversible, disabled, reasonHint, action }: Props) {
   const [reason, setReason] = useState('');
   const { run, pending, error, clear } = useAct();
+  // Un Intro sin querer no debe confirmar algo que no se deshace. Si hay motivo, se empieza por escribirlo.
+  const startAtNo = (danger || irreversible) && !reasonHint;
   const close = () => { clear(); setReason(''); onClose(); };
   return (
     <Sheet open={open} onClose={close} title={title}>
@@ -38,7 +42,7 @@ export function Confirm({ open, onClose, title, children, yes, no, danger, disab
         )}
         <ErrorText>{error}</ErrorText>
         <button className={cn('boton', danger ? 'boton-destruir' : 'boton-principal')} disabled={pending || disabled}>{pending ? 'Guardando…' : yes}</button>
-        <button type="button" className="boton boton-secundario" onClick={close}>{no}</button>
+        <button type="button" data-foco={startAtNo || undefined} className="boton boton-secundario" onClick={close}>{no}</button>
       </form>
     </Sheet>
   );

@@ -51,7 +51,7 @@ En Perfil, las filas nuevas van tras «Editar perfil», en este orden: «Avisos 
 | No compatible | «Este navegador no admite avisos. Los verás aquí, en la campana.» |
 
 - **Hoja de iPhone**, «Avisos en el iPhone»: «1. En Safari, pulsa Compartir y “Añadir a pantalla de inicio”.» «2. Abre Pala desde el icono nuevo y entra otra vez con Google.» «3. Ve a Perfil y enciende los avisos.» Botón: «Entendido».
-- **Invitación:** en la ficha, tras crear o unirse, si el dispositivo aún no los tiene: «¿Te avisamos si cambia algo?» «Activar avisos» / «Ahora no». Con «Ahora no» no vuelve a salir en 30 días en ese dispositivo.
+- **Invitación:** en la ficha, debajo de la pista, tras crear o unirse, si el dispositivo aún no los tiene: «¿Te avisamos si cambia algo?» «Activar avisos» / «Ahora no». Con «Ahora no» no vuelve a salir en 30 días en ese dispositivo.
 - **Prueba:** «Los avisos funcionan. Te escribiremos solo cuando haga falta.» Error: «No hemos podido activar los avisos. Inténtalo otra vez.»
 
 **Se acepta si**
@@ -74,7 +74,7 @@ En Perfil, las filas nuevas van tras «Editar perfil», en este orden: «Avisos 
 - Quien crea el partido no sabe a quién ni a cuántos se ha avisado.
 
 **Pantallas**
-- **Partidos:** debajo de «Solo los que puedo jugar», una fila: «Avísame si sale un partido» o, si está encendido, «Te avisamos: martes noche, sábado mañana» (con más de dos franjas, «Te avisamos en 5 franjas»). No se repite cuando el día está vacío.
+- **Partidos:** debajo de los partidos del día, para que la lista se vea al entrar, una fila: «Avísame si sale un partido» o, si está encendido, «Te avisamos: martes noche, sábado mañana» (con más de dos franjas, «Te avisamos en 5 franjas»). No se repite cuando el día está vacío.
 - **`/app/avisame`:** título «Avísame si sale un partido». Texto: «Marca cuándo te viene bien. Te avisaremos si sale un partido de tu nivel.» Interruptor «Avisarme», rejilla y botón «Guardar».
 - **Rejilla:** una fila por día. A 320 px, el nombre del día arriba y debajo tres casillas de 48 px de alto a partes iguales; desde 768 px, tabla de cuatro columnas. Marcada: fondo `brote`, borde `cesped` de 2 px y marca de verificación. Cada casilla se lee «Martes, noche, desde las 18:00».
 - Al guardar: «Guardado. Te avisaremos.» Sin ninguna franja: «Marca al menos una franja o apaga los avisos.» Sin nivel: «Te falta el nivel para poder jugar.» → «Contestar cinco preguntas». Sin avisos en el dispositivo: «Los verás en la campana. Para recibirlos en el móvil, activa los avisos.» → «Activar avisos».
@@ -288,12 +288,12 @@ Ganar, **3 puntos**; empatar, 1; perder, 0. Quien no juega, 0. Con igualdad a pu
 - **Cancelar la competición** exige motivo, cancela las fechas pendientes y conserva lo jugado.
 
 ### 9.6 Pantallas y textos
-- **Entrada en Partidos:** una fila fija bajo el título. Con algo abierto o en juego, destacada: «Liga de primavera · Inscripción hasta el 12 de marzo». Si no, «Torneos y liga», que lleva a la lista.
+- **Entrada en Partidos:** una fila fija bajo el título. Con algo abierto o en juego, destacada: «Liga de primavera · Inscripción hasta el 12 de marzo»; por debajo de 640 px, solo el nombre. Si no, «Torneos y liga», que lleva a la lista.
 - **`/app/competiciones`:** «Torneos y liga», con «Inscripción abierta», «En juego» y «Terminadas». Vacío: «Ahora no hay torneos ni liga. Los verás aquí cuando se abra la inscripción.»
 - **Ficha en inscripción:** fechas, nivel, tipo, «7 de 12 parejas», lista de parejas y botón «Inscribirme con mi pareja». Hoja: compañeros que encajan o «Enviar enlace a mi pareja». Aviso: «Los socios verán vuestros nombres y resultados en esta competición.»
 - Estados propios: «Esperando a que Jaime L. acepte.» · «Estáis inscritos.» · «Sois la 1.ª pareja en reserva.» Quien recibe la propuesta: «Aceptar» / «No, gracias». Retirarse: «¿Os retiráis? Se retira la pareja entera y no se puede deshacer.» «Retirarnos» / «Seguir».
 - **Ficha en juego:** 1) **tu cruce**, con rival, límite y acción; 2) tabla o cuadro; 3) todos los cruces.
-- **Tabla:** a 320 px, puesto, pareja (dos líneas), J y Pts; desde 768 px, además G, E, P, sets y juegos. Tu pareja, sobre `brote`. Desplegable «Cómo se ordena» con §9.4.
+- **Tabla:** a 320 px, puesto, pareja (dos líneas y, debajo, sets y juegos), J y Pts; desde 768 px, además G, E, P, sets y juegos. Tu pareja, sobre `brote`. Desplegable «Cómo se ordena» con §9.4.
 - **Cuadro:** en móvil, una ronda cada vez, con selector y lista; desde 1024 px, columnas unidas por líneas `borde` de 2 px. Ganador en negrita y con «Pasa». Cruce futuro: «Por decidir».
 - **Mis partidos → Te toca a ti:** «Pon fecha a tu cruce» y «Contesta a la fecha propuesta». La ficha del partido lleva el nombre de la competición y la ronda.
 - **Administración → Torneos y liga:** «Crear competición», cruces por decidir, «Publicar cruces», «Dar 7 días más», «Retirar pareja» y «Cancelar competición». Si juega el cruce: «Juegas este cruce. Tiene que decidir otro administrador.»

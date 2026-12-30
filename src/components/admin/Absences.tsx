@@ -31,7 +31,7 @@ export function Absences({ memberId, name, list }: { memberId: string; name: str
         </ul>
       </details>
       <Confirm
-        open={picked !== null} onClose={() => setPicked(null)} title="¿Descartas esta ausencia?" yes="Descartar" no="Volver"
+        open={picked !== null} onClose={() => setPicked(null)} title="¿Descartas esta ausencia?" yes="Descartar" no="Volver" irreversible
         action={() => dismissAbsence(picked?.matchId ?? '', memberId)}
       >
         <p>Dejará de contar para {name}. No se puede deshacer.</p>

@@ -33,7 +33,7 @@ function NextMatch({ match, today }: { match: Match; today: Day }) {
     <Link href={`/app/partidos/${match.id}`} className="flex min-h-14 items-center gap-3 rounded-campo bg-tinta px-4 py-3 text-blanco hover:bg-rio">
       <span className="min-w-0 flex-1">
         <span className="block text-etiqueta">Tu próximo partido</span>
-        <span className="block font-semibold"><span className="cifras">{day}, {match.time}</span> · <span className="whitespace-nowrap">{statusTag(match).text}</span></span>
+        <span className="block font-semibold"><span className="cifras">{day}, {match.time}</span>&nbsp;· <span className="inline-block">{statusTag(match).text}</span></span>
       </span>
       <ChevronRight aria-hidden="true" className="flex-none" />
     </Link>
@@ -76,7 +76,7 @@ export default async function MatchesPage({ searchParams }: PageProps<'/app'>) {
   const createHref = `/app/partidos/nuevo?dia=${day}`;
 
   return (
-    <div className="grid gap-6 lg:grid-rows-[auto_1fr] lg:grid-cols-[208px_minmax(0,640px)_minmax(0,304px)] lg:gap-8">
+    <div className="grid grid-cols-1 gap-6 lg:grid-rows-[auto_1fr] lg:grid-cols-[208px_minmax(0,640px)_minmax(0,304px)] lg:gap-8">
       <div className="flex flex-col gap-4 lg:col-start-2 lg:row-start-1">
         {me.elo === null && (
           <Banner tone="aviso">
@@ -106,9 +106,6 @@ export default async function MatchesPage({ searchParams }: PageProps<'/app'>) {
         >
           <span className="interruptor" aria-hidden="true" />Solo los que puedo jugar
         </Link>
-        <Link href="/app/avisame" className="flex min-h-12 items-center justify-between gap-3 rounded-campo bg-blanco px-4 py-2 font-semibold hover:bg-cielo-suave">
-          <span className="min-w-0">{availabilityText(availability)}</span><ChevronRight aria-hidden="true" className="flex-none" />
-        </Link>
         {busy && <Banner>Ya juegas este día, así que no puedes unirte a otro.</Banner>}
         {list.map((m) => <MatchCard key={m.id} match={matchView(m, people, me.id)} canJoin={canJoin(m)} gender={me.gender} />)}
         {list.length === 0 && hidden === 0 && (
@@ -124,6 +121,9 @@ export default async function MatchesPage({ searchParams }: PageProps<'/app'>) {
             {hidden === 1 ? 'Hay 1 partido más, completo o que no encaja contigo.' : `Hay ${hidden} partidos más, completos o que no encajan contigo.`}
           </Empty>
         )}
+        <Link href="/app/avisame" className="flex min-h-12 items-center justify-between gap-3 rounded-campo bg-blanco px-4 py-2 font-semibold hover:bg-cielo-suave">
+          <span className="min-w-0">{availabilityText(availability)}</span><ChevronRight aria-hidden="true" className="flex-none" />
+        </Link>
       </div>
 
       <aside className="hidden flex-col gap-4 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:flex" aria-label="Lo tuyo">

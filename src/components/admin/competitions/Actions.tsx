@@ -90,7 +90,7 @@ export function Decide({ id, fixtureId, options, canSkip }: DecideProps) {
       <MoreDays id={id} fixtureId={fixtureId} />
       {canSkip && <button className="boton boton-baja" onClick={() => setVerdict(SKIP)}>Dejar sin jugar</button>}
       <Confirm
-        open={verdict !== null} onClose={() => setVerdict(null)} title={verdict?.title ?? ''} yes={verdict?.yes ?? ''} no="Volver"
+        open={verdict !== null} onClose={() => setVerdict(null)} title={verdict?.title ?? ''} yes={verdict?.yes ?? ''} no="Volver" irreversible
         action={() => decideFixture(id, fixtureId, verdict?.decision)}
       >
         <p>{verdict?.text}</p>

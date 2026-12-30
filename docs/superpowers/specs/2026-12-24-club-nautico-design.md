@@ -220,7 +220,7 @@ En un privado se omite la frase del nivel; si está completo, la de plazas. El e
 
 `/` lleva a `/app` con sesión y a `/login` sin ella. Redirecciones: `/app/me` → `/app/perfil`, `/app/notifications` → `/app/avisos`, `/app/players/[id]`, `/app/leaderboard`, `/app/tournaments/*` e `/invite/*` → `/app`.
 
-**Navegación móvil:** barra inferior con cuatro destinos con texto: **Partidos · Crear · Mis partidos · Perfil**. Arriba, la marca y la campana de avisos con contador. **Escritorio (desde 1024 px):** los mismos destinos en la cabecera, con «Crear partido» como botón a la derecha; sin barra inferior. «Administración» aparece en Perfil y en la cabecera de escritorio, con el número de asuntos pendientes.
+**Navegación móvil:** barra inferior con cuatro destinos con texto: **Partidos · Crear · Mis partidos · Perfil**. Arriba, la marca y la campana de avisos con contador, en una cabecera que se queda fija al bajar (en horizontal, no). Si la pantalla tiene «Volver», ocupa el sitio de la marca. **Escritorio (desde 1024 px):** los mismos destinos en la cabecera, con «Crear partido» como botón a la derecha; sin barra inferior. «Administración» aparece en Perfil y en la cabecera de escritorio, con el número de asuntos pendientes. Siempre se marca dónde estás: torneos y «Avísame» cuentan como Partidos; compañeros, como Perfil; Administración, en el móvil, también como Perfil.
 ### 4.2 Reglas comunes de estados
 - **Carga:** siluetas con la forma del contenido, sin girador. Los botones en curso dicen «Guardando…» y no se repiten.
 - **Error al cargar:** «No hemos podido cargar esto. Comprueba tu conexión.» y botón «Reintentar».
@@ -443,7 +443,7 @@ Tamaños en `rem`. Cifras tabulares en horas, niveles y tanteos. Mayúsculas sol
 
 **Borde de río:** zigzag de 8 px de alto y 16 de paso, `cielo`, bajo la cabecera césped. Sale en la cabecera, la entrada y la página sin conexión. En ningún otro sitio.
 
-**Botones:** principal `cesped` con texto blanco; secundario blanco con borde `borde`; destructivo, texto `casco`, y fondo `casco` solo dentro de la hoja de confirmación. Desactivado: fondo `niebla`, texto `tinta-suave` y el motivo al lado. **Hoja:** desde abajo en móvil, diálogo centrado de 480 px desde 768. Atrapa el foco, se cierra con Escape y lo devuelve.
+**Botones:** principal `cesped` con texto blanco; secundario blanco con borde `borde`; destructivo, texto `casco`, y fondo `casco` solo dentro de la hoja de confirmación. Desactivado: fondo `niebla`, texto `tinta-suave` y el motivo al lado. **Hoja:** desde abajo en móvil, diálogo centrado de 480 px desde 768. Atrapa el foco, se cierra con Escape y lo devuelve. Si la acción es destructiva o no se puede deshacer, y no pide motivo, el foco empieza en la salida. Mientras está abierta, la página de detrás no se mueve.
 ### 5.6 Movimiento e iconos
 - 150 ms para pulsaciones, 240 ms para hojas, curva `cubic-bezier(0.16, 1, 0.3, 1)`. Solo `transform` y `opacity`.
 - Dos momentos propios. Al unirte, tu avatar baja a la plaza en 320 ms; si eres el cuarto, la etiqueta pasa a «Completo · Falta pista» o «Listo». Al mostrar el nivel en el cuestionario, el agua sube en 600 ms.
@@ -545,7 +545,7 @@ Un recordatorio cuya hora ya había pasado al crear el partido no se envía. Nin
 19. Con la tarea programada parada, los estados que se ven siguen siendo correctos.
 20. A 320, 375, 768, 1024 y 1440 px no hay desplazamiento horizontal de página ni nombres sobre la red.
 21. Todo el recorrido se hace con teclado, y el análisis automático de accesibilidad no da fallos graves.
-22. Con el texto al 200 % no se pierde contenido. Con movimiento reducido no hay animaciones.
+22. Con el texto al 200 % no se pierde contenido. En el iPhone la letra crece con el tamaño elegido en Ajustes y nunca baja del normal; la cabecera y la barra de abajo apenas crecen. Con movimiento reducido no hay animaciones.
 23. No queda rastro visible de la app anterior, torneos, ranking, tema oscuro ni verde neón; las rutas antiguas redirigen.
 24. En el repositorio no hay correos, nombres ni números de socio reales.
 
