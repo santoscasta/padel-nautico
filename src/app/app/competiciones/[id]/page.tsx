@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils/cn';
 import { freshDeps } from '@/lib/queries';
 import { can } from '@/lib/domain/roles';
 import { requireActive } from '@/lib/session';
+import { originOf } from '@/lib/view/origin';
 import { Playing } from './Playing';
 import { Registration } from './Registration';
 
@@ -39,18 +40,19 @@ function Facts({ competition: c }: { competition: Competition }) {
   );
 }
 
-export default async function CompetitionPage({ params }: PageProps<'/app/competiciones/[id]'>) {
-  const { id } = await params;
+export default async function CompetitionPage({ params, searchParams }: PageProps<'/app/competiciones/[id]'>) {
+  const [{ id }, { de }] = await Promise.all([params, searchParams]);
   const { member: me, role } = await viewerOf(id);
   const deps = await freshDeps();
   const state = await stateOf(id);
   if (!state) notFound();
   const { competition: c } = state;
   const sources = await sourcesFor(deps, state, { id: me.id, isAdmin: can(role, 'torneos') });
+  const origin = originOf(de);
   const wide = c.status !== 'inscripcion' && c.format === 'torneo';
   return (
     <div className={cn('mx-auto flex flex-col gap-6', wide ? 'max-w-[1136px]' : 'max-w-[720px]')}>
-      <Back href="/app/competiciones">Torneos y liga</Back>
+      <Back href={origin?.href ?? '/app/competiciones'}>{origin?.name ?? 'Torneos y liga'}</Back>
       <header className="-mt-2 flex flex-col gap-1">
         <p className="text-menor text-tinta-suave">{FORMAT_TEXT[c.format]} de Pádel Náutico</p>
         <h1 className="text-pagina">{c.name}</h1>
@@ -60,7 +62,7 @@ export default async function CompetitionPage({ params }: PageProps<'/app/compet
       {c.status === 'inscripcion' && <Facts competition={c} />}
       {c.status === 'inscripcion'
         ? <Registration deps={deps} state={state} people={sources.people} me={me} />
-        : <Playing state={state} sources={sources} />}
+        : <Playing state={state} sources={sources} from={origin ? String(de) : null} />}
     </div>
   );
 }

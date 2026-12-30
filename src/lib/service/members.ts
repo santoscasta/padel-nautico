@@ -12,13 +12,14 @@ import { leaveAll } from './matches';
 import { WELCOME_KIND } from './welcome';
 
 const tidy = (s: string): string => s.trim().replace(/\s+/g, ' ');
+const plainNumber = (s: string): string => s.replace(/\s/g, '').toUpperCase();
 const NAME = /^[\p{L}][\p{L}\p{M}'’·. -]*$/u;
 
 const person = {
   firstName: z.string().transform(tidy).pipe(z.string().min(2).max(40).regex(NAME, 'Escribe tu nombre.')),
   lastName: z.string().transform(tidy).pipe(z.string().min(2).max(60).regex(NAME, 'Escribe tus apellidos.')),
   // Es opcional: no todo el mundo se lo sabe. En blanco se guarda como `null`.
-  memberNumber: z.string().transform((s) => s.replace(/\s/g, '').toUpperCase() || null).pipe(z.string().regex(/^[A-Z0-9-]{1,12}$/).nullable()),
+  memberNumber: z.string().transform((s) => plainNumber(s) || null).pipe(z.string().regex(/^[A-Z0-9-]{1,12}$/).nullable()),
 };
 const FIELD_TEXT: Readonly<Record<string, string>> = {
   firstName: 'Escribe tu nombre.',
@@ -96,7 +97,25 @@ const account = (to: string, text: string, href: string) => ({
 });
 const alreadyDone = () => new RuleError('Otro administrador ya lo ha resuelto.');
 
-export async function approve(deps: Deps, id: string): Promise<void> {
+/** Quién más tiene ese número de socio. */
+export async function sharingNumber({ store }: Pick<Deps, 'store'>, who: Pick<Member, 'id' | 'memberNumber'>): Promise<ReadonlyArray<Member>> {
+  if (who.memberNumber === null) return [];
+  return (await store.membersWithNumber(plainNumber(who.memberNumber))).filter((m) => m.id !== who.id);
+}
+
+/** Lo que se ha comparado: el número y en qué situación está cada persona. Vacío si no coincide con nadie. */
+export const comparisonOf = (number: string | null, sharing: ReadonlyArray<Pick<Member, 'id' | 'status'>>): string =>
+  (sharing.length === 0 ? '' : [number, ...sharing.map((m) => `${m.id}:${m.status}`).toSorted()].join('|'));
+
+/** `compared`: lo que tenía delante quien aprueba. Si ha cambiado, hay que volver a mirarlo. */
+export async function approve(deps: Deps, id: string, compared = ''): Promise<void> {
+  const member = await deps.store.getMember(id);
+  if (member?.status !== 'pendiente') throw alreadyDone();
+  if (comparisonOf(member.memberNumber, await sharingNumber(deps, member)) !== compared) {
+    throw new RuleError(compared === ''
+      ? `El número ${member.memberNumber} también lo tiene otra persona. Revisa la coincidencia antes de aprobar.`
+      : 'La coincidencia ha cambiado mientras la mirabas. Vuelve a revisarla antes de aprobar.');
+  }
   const ok = await deps.store.updateMember(id, ['pendiente'], { status: 'aprobado', reason: null, decidedAt: deps.now() });
   if (!ok) throw alreadyDone();
   const text = 'Ya puedes jugar. Busca un partido de tu nivel o crea el tuyo.';
@@ -169,7 +188,7 @@ export async function adjustLevel(deps: Deps, admin: string, id: string, level: 
   if (before === null) throw new RuleError('Esa persona aún no tiene nivel.');
   if (levelOf(before) === parsed.data) throw new RuleError('Ese ya es su nivel.');
   const after = eloOf(parsed.data);
-  if (!(await deps.store.adjustElo({ memberId: id, adminId: admin, before, after }))) {
+  if (!(await deps.store.adjustElo({ memberId: id, adminId: admin, before, after, reason }))) {
     throw new RuleError('Su nivel o su cuenta acaban de cambiar. Míralo otra vez.');
   }
   await deps.store.addNotice(account(id,

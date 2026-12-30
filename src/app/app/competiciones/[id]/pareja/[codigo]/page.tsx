@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AcceptLink } from '@/components/competition/MyPair';
+import { VisibleToMembers } from '@/components/competition/Visible';
 import { isId } from '@/lib/competitions/load';
 import { isClosed } from '@/lib/competitions/view';
 import { dateText } from '@/lib/domain/competition/names';
@@ -39,7 +40,7 @@ export default async function PairLinkPage({ params }: PageProps<'/app/competici
       {reason ? <p>{reason}</p> : (
         <>
           <p><strong>{name}</strong>. Inscripción hasta el {dateText(closesOn)}.</p>
-          <p>Los socios verán vuestros nombres y resultados en esta competición.</p>
+          <VisibleToMembers />
           {me.elo === null
             ? <><p className="font-semibold">Antes te falta el nivel. Contesta y vuelve a abrir el enlace.</p><Link href="/nivel" className="boton boton-principal">Contestar cinco preguntas</Link></>
             : <AcceptLink id={id} code={codigo} />}

@@ -1,10 +1,11 @@
 /** Resúmenes de una línea: la lista, la fila de Partidos y lo pendiente de cada persona. */
 import { winnersLine } from '@/lib/domain/competition/notice-text';
 import { dateText, roundName, whenText } from '@/lib/domain/competition/names';
-import type { CompetitionState } from '@/lib/domain/competition/types';
+import type { CompetitionState, FixtureStatus } from '@/lib/domain/competition/types';
 import { isPlayer, type Match } from '@/lib/domain/match';
 import { isInFixture } from '@/lib/domain/fixture-match';
-import { dayLong } from '@/lib/domain/time';
+import { dayLong, startOf, type Clock, type Day } from '@/lib/domain/time';
+import { endOf } from '@/lib/domain/competition/base';
 import { shortName } from '@/lib/service/deps';
 import type { People } from '@/lib/view/match-view';
 import { currentFixture, currentRound, isClosed, pairsWith, proposalsFor } from './view';
@@ -44,8 +45,8 @@ export function cardOf(s: CompetitionState, now: number, people: People, me: str
   };
 }
 
-/** `live`: hay algo abierto o en juego. `short`: sin el estado, para que en el móvil ocupe una línea. */
-export type Entry = Readonly<{ href: string; text: string; short: string; live: boolean }>;
+/** `live`: hay algo abierto o en juego. */
+export type Entry = Readonly<{ href: string; text: string; live: boolean }>;
 
 /** La fila de Partidos: una sola, aunque haya varias. Sin ninguna, lleva igualmente a la lista. */
 export function entryOf(states: ReadonlyArray<CompetitionState>, now: number): Entry {
@@ -53,17 +54,20 @@ export function entryOf(states: ReadonlyArray<CompetitionState>, now: number): E
     .toSorted((a, b) => a.competition.closesOn.localeCompare(b.competition.closesOn));
   const live = [...open, ...states.filter((s) => sectionOf(s, now) === 'en_juego')];
   const [first] = live;
-  if (!first) return { href: '/app/competiciones', text: 'Torneos y liga', short: 'Torneos y liga', live: false };
+  if (!first) return { href: '/app/competiciones', text: 'Torneos y liga', live: false };
   const more = live.length > 1 ? ` · y ${live.length - 1} más` : '';
   return {
     href: live.length > 1 ? '/app/competiciones' : `/app/competiciones/${first.competition.id}`,
     text: `${first.competition.name} · ${statusLine(first, now)}${more}`,
-    short: `${first.competition.name}${more}`,
     live: true,
   };
 }
 
-export type FixtureTask = Readonly<{ id: string; href: string; text: string; title: string }>;
+/** `until`: cuándo deja de tener sentido. `answer`: alguien espera la respuesta. `match`: el día y la hora propuestos. */
+export type FixtureTask = Readonly<{
+  id: string; href: string; text: string; title: string; until: number; answer: boolean;
+  match: Readonly<{ day: Day; time: Clock; name: string }> | null;
+}>;
 
 /** Fechas propuestas sin contestar y, por competición, el cruce que toca ahora si no tiene fecha. */
 export function tasksOf(states: ReadonlyArray<CompetitionState>, matches: ReadonlyArray<Match>, me: string): ReadonlyArray<FixtureTask> {
@@ -72,11 +76,14 @@ export function tasksOf(states: ReadonlyArray<CompetitionState>, matches: Readon
     const answers = s.fixtures.flatMap((f): ReadonlyArray<FixtureTask> => {
       const m = f.status === 'con_fecha' ? matches.find((x) => x.id === f.matchId) : undefined;
       if (!m || m.status !== 'programado' || isPlayer(m, me) || !isInFixture(m, me)) return [];
-      return [{ id: f.id, href: `/app/partidos/${m.id}`, text: 'Contesta a la fecha propuesta', title: `${name} · ${whenText(f.matchAt ?? 0)}` }];
+      return [{
+        id: f.id, href: `/app/partidos/${m.id}`, text: 'Contesta a la fecha propuesta', title: `${name} · propuesta: ${whenText(f.matchAt ?? 0)}`,
+        until: startOf(m), answer: true, match: { day: m.day, time: m.time, name },
+      }];
     });
     const f = currentFixture(s, me);
     return f?.status === 'sin_fecha'
-      ? [...answers, { id: f.id, href: `/app/competiciones/${id}`, text: 'Pon fecha a tu cruce', title: `${name} · hasta el ${dayLong(f.deadline)}` }]
+      ? [...answers, { id: f.id, href: `/app/competiciones/${id}`, text: 'Pon fecha a tu cruce', title: `${name} · hasta el ${dayLong(f.deadline)}`, until: endOf(f.deadline), answer: false, match: null }]
       : answers;
   });
 }
@@ -86,8 +93,23 @@ export const proposalTasks = (
   states: ReadonlyArray<CompetitionState>, now: number, me: string, muted: ReadonlyArray<string>,
 ): ReadonlyArray<FixtureTask> =>
   states.filter((s) => !isClosed(s, now)).flatMap((s) => proposalsFor(s, new Map(), me, muted).map(({ pairId }) => ({
-    id: pairId, href: `/app/competiciones/${s.competition.id}`, text: 'Te proponen jugar en pareja', title: s.competition.name,
+    id: pairId, href: `/app/competiciones/${s.competition.id}`, text: 'Te proponen jugar en pareja', title: `${s.competition.name} · hasta el ${dateText(s.competition.closesOn)}`,
+    until: endOf(s.competition.closesOn), answer: true, match: null,
   })));
+
+const FIXTURE_STATE: Partial<Record<FixtureStatus, string>> = {
+  sin_fecha: 'sin fecha', con_fecha: 'con fecha', por_decidir: 'lo decide un administrador',
+};
+/** «Tu cruce: ronda 4, con fecha». Quien ya no tiene cruce por jugar ve cómo va la competición. */
+export function myLine(s: CompetitionState, me: string, now: number): string {
+  const f = s.competition.status === 'en_juego' ? currentFixture(s, me) : null;
+  const state = f && FIXTURE_STATE[f.status];
+  return f && state ? `Tu cruce: ${roundName(s, f.round).toLowerCase()}, ${state}` : statusLine(s, now);
+}
+
+/** Las competiciones sin acabar en las que está dentro, para volver a ellas aunque no haya nada pendiente. */
+export const enrolledIn = (states: ReadonlyArray<CompetitionState>, me: string): ReadonlyArray<CompetitionState> =>
+  states.filter((s) => s.pairs.some((p) => p.players.includes(me) && (p.status === 'inscrita' || p.status === 'reserva')));
 
 /** Cuántas cosas esperan a un administrador: cruces por decidir e inscripciones cerradas sin publicar. */
 export const pendingWork = (states: ReadonlyArray<CompetitionState>, now: number): number =>

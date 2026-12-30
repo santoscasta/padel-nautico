@@ -43,8 +43,10 @@ export type Notice = Readonly<{
 }>;
 
 export type MatchLevel = LevelChange & Readonly<{ matchId: string; createdAt: number }>;
-export type LevelEntry = MatchLevel | (Omit<LevelChange, 'outcome'> & Readonly<{ outcome: 'ajuste'; matchId: null; createdAt: number }>);
-export type LevelAdjustment = Readonly<{ memberId: string; adminId: string; before: number; after: number }>;
+/** `reason`: null en los ajustes hechos antes de que se guardara. Solo lo ve la persona a quien se le ajustó. */
+export type AdjustmentEntry = Omit<LevelChange, 'outcome'> & Readonly<{ outcome: 'ajuste'; matchId: null; createdAt: number; reason: string | null }>;
+export type LevelEntry = MatchLevel | AdjustmentEntry;
+export type LevelAdjustment = Readonly<{ memberId: string; adminId: string; before: number; after: number; reason: string }>;
 export type CommitResult = 'ok' | 'conflicto' | 'dia_ocupado' | 'pista_ocupada' | 'ya_repetido';
 export type Commit = Readonly<{
   match: Match;
@@ -144,6 +146,8 @@ export interface Store extends PushStore {
   /** Socios aprobados con un cargo nombrado desde la app. */
   membersWithRole(): Promise<ReadonlyArray<Member>>;
   searchMembers(text: string): Promise<ReadonlyArray<Member>>;
+  /** Quien tiene ese número exacto, por orden de solicitud. */
+  membersWithNumber(number: string): Promise<ReadonlyArray<Member>>;
   numbersInUse(numbers: ReadonlyArray<string>): Promise<Readonly<Record<string, number>>>;
   insertMember(member: Member): Promise<boolean>;
   /** Cambia un socio solo si sigue en uno de los estados indicados y, si se pide, con ese cargo. */

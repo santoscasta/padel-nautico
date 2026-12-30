@@ -2,7 +2,7 @@
 .volver { min-height: 48px; }
 
 @media (max-width: 1023.98px) {
-  html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(80px + env(safe-area-inset-bottom)); }
+  html { scroll-padding-block: calc(72px + env(safe-area-inset-top)) calc(80px + env(safe-area-inset-bottom)); }
   .cabecera, .barra-inferior { --spacing: 4px; }
   .cabecera {
     position: sticky; top: 0; z-index: 30; line-height: 24px;
@@ -13,11 +13,11 @@
   /* Si la pantalla tiene «Volver», ocupa el sitio de la marca. */
   body:has(#contenido .volver) .cabecera-marca { display: none; }
 
-  /* Sube a la fila verde de 64 px: 8 de margen, 48 de alto y los 8 del río. Luego se queda fijo con ella. */
+  /* Sube a la fila verde: 56 px, más los 6 del río y los 16 de margen del contenido. Luego se queda fijo con ella. */
   #contenido .volver {
-    position: sticky; top: calc(8px + env(safe-area-inset-top)); z-index: 40;
+    position: sticky; top: calc(4px + env(safe-area-inset-top)); z-index: 40;
     height: 48px; max-width: calc(100% - 64px);
-    margin-block: calc(var(--spacing) * -6 - 64px) 20px;
+    margin-block: calc(var(--spacing) * -4 - 58px) 14px;
     color: var(--color-blanco); font-size: min(var(--text-base), 22px); text-decoration: none;
   }
   #contenido .volver:focus-visible { outline-color: var(--color-blanco); outline-offset: -2px; }
@@ -27,3 +27,16 @@
   .cabecera { position: relative; }
   #contenido .volver { position: relative; top: auto; }
 }
+
+/* Pestañas del móvil: la actual se rellena por detrás del icono; «Crear» es la única con color fijo. */
+.pestana {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; padding: 6px 2px;
+  color: var(--color-tinta-suave); font-size: min(var(--text-etiqueta), 4.6vw); line-height: 1.25; font-weight: 600; text-align: center;
+}
+.pestana-icono { display: grid; place-items: center; width: 56px; height: 32px; border-radius: 16px; transition: background-color 150ms linear; }
+.pestana:hover { color: var(--color-tinta); }
+.pestana[aria-current] { color: var(--color-cesped-hondo); box-shadow: inset 0 3px 0 var(--color-cesped); }
+.pestana[aria-current] .pestana-icono { background: var(--color-brote); }
+.pestana-crear .pestana-icono { background: var(--color-cesped); color: var(--color-blanco); }
+.pestana-crear[aria-current] .pestana-icono { background: var(--color-cesped-hondo); }
+.pestana:active .pestana-icono { transform: scale(0.94); }

@@ -15,6 +15,7 @@ import type { CompetitionState } from '@/lib/domain/competition/types';
 import { addDays, dayOf, momentText, weekdayOf } from '@/lib/domain/time';
 import { preview } from '@/lib/service/competition-admin';
 import type { Deps } from '@/lib/service/deps';
+import { unattendedText } from '@/lib/view/admin-decision';
 import { Cancel, Decide, Extend, MoreDays, Publish, WithdrawPair } from './Actions';
 import { CreateCompetition } from './CreateCompetition';
 
@@ -28,12 +29,13 @@ const versus = (f: FixtureView): string => f.sides.map((s) => (s.pair ? nameOf(s
 
 function Decision({ state, decision: { fixture: f, blocked, options, decideBy } }: { state: CompetitionState; decision: DecisionView }) {
   const { id, name, format } = state.competition;
+  const proposer = options.find((p) => p.id === state.fixtures.find((x) => x.id === f.id)?.firstProposer);
   return (
     <article className="tarjeta flex flex-col gap-3 p-4">
       <div>
-        <p className="text-menor text-tinta-suave">{name}, {f.roundName.toLowerCase()}{f.group && `, ${f.group.toLowerCase()}`}</p>
+        <p className="text-menor text-tinta-suave">{name}, {f.roundName.toLowerCase()}{f.group && `, ${f.group.replace('Grupo', 'grupo')}`}</p>
         <h4 className="font-semibold [overflow-wrap:anywhere]">{versus(f)}</h4>
-        {decideBy && <p className="text-menor">Si nadie decide antes del {momentText(decideBy)}, se resuelve solo.</p>}
+        {decideBy && <p className="text-menor">{unattendedText(format, momentText(decideBy), proposer ? nameOf(proposer) : null)}</p>}
       </div>
       {blocked
         ? <p className="font-semibold">{blocked}</p>
@@ -122,7 +124,7 @@ function Manage({ deps, state, sources }: Loaded & { deps: Deps }) {
       {status === 'inscripcion' && isClosed(state, now) && <Closed deps={deps} state={state} sources={sources} />}
       <OpenFixtures state={state} sources={sources} />
       <Pairs state={state} sources={sources} />
-      <Cancel id={id} />
+      <Cancel id={id} name={name} />
     </article>
   );
 }

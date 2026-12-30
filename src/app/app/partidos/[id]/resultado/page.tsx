@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { BackLink } from '@/components/ui/BackLink';
+import { Back } from '@/components/ui/Back';
 import { notFound } from 'next/navigation';
 import { awaiting, isPlayer, resultClosesAt, resultOpensAt, SEATS, slotAt, teamsFromSeats, type Match } from '@/lib/domain/match';
 import { clockOf, dayShort, momentText } from '@/lib/domain/time';
 import { freshDeps, peopleIn } from '@/lib/queries';
 import { requireActive } from '@/lib/session';
 import { seatView } from '@/lib/view/match-view';
+import { withOrigin } from '@/lib/view/origin';
 import { ResultForm } from './ResultForm';
 
 export const metadata: Metadata = { title: 'Resultado' };
@@ -21,9 +22,11 @@ function whyNot(m: Match, me: string, now: number): string | null {
   return 'Otro jugador ya ha apuntado el resultado.';
 }
 
-export default async function ResultPage({ params }: PageProps<'/app/partidos/[id]/resultado'>) {
+export default async function ResultPage({ params, searchParams }: PageProps<'/app/partidos/[id]/resultado'>) {
   const { member: me } = await requireActive();
-  const { id } = await params;
+  const [{ id }, { de }] = await Promise.all([params, searchParams]);
+  const from = typeof de === 'string' ? de : null;
+  const matchHref = from ? withOrigin(`/app/partidos/${id}`, from) : `/app/partidos/${id}`;
   const { store, now } = await freshDeps();
   const match = /^[0-9a-f-]{36}$/i.test(id) ? await store.getMatch(id) : null;
   if (!match || !isPlayer(match, me.id)) notFound();
@@ -34,17 +37,17 @@ export default async function ResultPage({ params }: PageProps<'/app/partidos/[i
   const counter = match.status === 'propuesto';
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-6">
-      <BackLink href={`/app/partidos/${id}`}>Partido</BackLink>
+      <Back href={matchHref}>Partido</Back>
       <h1 className="text-pagina lg:-mt-3">{counter ? '¿Cuál fue el resultado?' : `Resultado del ${dayShort(match.day)}`}</h1>
       {match.fixture && <p className="-mt-3 font-semibold">{match.fixture.title}</p>}
       {reason || !teams ? (
         <>
           <p>{reason ?? 'Este partido no admite resultado.'}</p>
-          <Link href={`/app/partidos/${id}`} className="boton boton-principal self-start">Verlo</Link>
+          <Link href={matchHref} className="boton boton-principal self-start">Verlo</Link>
         </>
       ) : (
         <ResultForm
-          matchId={id} me={me.id} teams={teams} sets={match.proposal?.sets ?? null} counter={counter} friendly={match.friendly} fixture={match.fixture && { decisive: match.fixture.decisive }}
+          matchId={id} matchHref={matchHref} me={me.id} teams={teams} sets={match.proposal?.sets ?? null} counter={counter} friendly={match.friendly} fixture={match.fixture && { decisive: match.fixture.decisive }}
           players={SEATS.flatMap((s) => {
             const slot = slotAt(match, s);
             return slot ? [seatView(people.get(slot.memberId), slot.memberId, s, me.id, true)] : [];

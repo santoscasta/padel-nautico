@@ -1,7 +1,7 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { proposeDate } from '@/app/actions/competitions';
-import { DayFace } from '@/components/match/DayNav';
+import { Calendar, dayClass, DayFace } from '@/components/match/DayNav';
 import { Choice } from '@/components/ui/Choice';
 import { Banner, ErrorText } from '@/components/ui/Notice';
 import { useAct } from '@/components/ui/useAct';
@@ -33,14 +33,14 @@ export function DateForm({ competitionId, fixtureId, days }: Props) {
     <form onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-8">
       <fieldset className="min-w-0">
         <legend className="mb-2 font-jost text-seccion font-semibold">Día</legend>
-        <div className="dias">
+        <Calendar days={days.map((d) => d.day)} selected={day}>
           {days.map((d) => (
-            <label key={d.day} className="dia">
+            <label key={d.day} className={dayClass(d.today, true)}>
               <input type="radio" name="dia" checked={day === d.day} onChange={() => setDay(d.day)} aria-label={capital(dayLong(d.day))} />
               <DayFace day={d.day} today={d.today} />
             </label>
           ))}
-        </div>
+        </Calendar>
         {choice.busy && <div className="mt-3"><ErrorText>Ya tienes un partido ese día. Elige otro.</ErrorText></div>}
       </fieldset>
       <div>

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import Link from 'next/link';
+import { Check } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { signIn, signInDemo } from '@/app/actions/session';
 import { Brand, River } from '@/components/brand/Brand';
@@ -33,6 +34,20 @@ function GoogleG() {
   );
 }
 
+const NEEDS = ['Ser socio o aspirante del Náutico', 'Tener 18 años o más', 'Una cuenta de Google'] as const;
+
+function Requirements() {
+  return (
+    <section aria-labelledby="necesitas" className="border-t border-linea pt-5">
+      <h2 id="necesitas" className="mb-2 text-seccion">Para entrar necesitas</h2>
+      <ul className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+        {NEEDS.map((text) => <li key={text} className="flex items-start gap-2"><Check aria-hidden="true" size={20} strokeWidth={3} className="mt-0.5 flex-none text-cesped" />{text}</li>)}
+      </ul>
+      <p className="mt-3 text-menor text-tinta-suave">La primera vez, un administrador comprueba tus datos antes de darte paso.</p>
+    </section>
+  );
+}
+
 export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
   const query = await searchParams;
   const next = safePath(typeof query.next === 'string' ? query.next : null);
@@ -41,12 +56,12 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sobre-cesped bg-cesped px-4 py-6 lg:px-8"><div className="mx-auto max-w-[1200px]"><Brand size={48} tagline /></div></header>
+      <header className="sobre-cesped bg-cesped-hondo px-4 py-3 lg:px-8 lg:py-4"><div className="mx-auto max-w-[1240px]"><Brand size={40} tagline /></div></header>
       <River />
-      <main className="mx-auto grid w-full max-w-[1200px] flex-1 content-center items-center gap-12 px-4 py-10 lg:grid-cols-2 lg:px-8">
-        <div className="flex max-w-xl flex-col items-start gap-6">
-          <h1 className="text-entrada lg:text-entrada-ancha">Pádel entre socios del Náutico</h1>
-          <p className="text-seccion font-normal">Encuentra partido con gente de tu nivel, o crea el tuyo y completa los cuatro.</p>
+      <main className="mx-auto grid w-full max-w-[1240px] flex-1 grid-cols-[minmax(0,1fr)] items-start gap-8 px-4 py-6 sm:py-10 lg:grid-cols-2 lg:content-center lg:items-center lg:gap-16 lg:px-8">
+        <div className="mx-auto flex w-full min-w-0 max-w-xl flex-col gap-5 lg:mx-0">
+          <h1 className="[overflow-wrap:anywhere] text-entrada lg:text-entrada-ancha">Encuentra un partido de tu nivel o completa el tuyo.</h1>
+          <div className="lg:hidden" aria-hidden="true"><Pista seats={SEATS} /></div>
           {query.error && <ErrorText>No hemos podido entrar con Google. Inténtalo otra vez.</ErrorText>}
           {inApp && <OpenOutside url={`${appUrl()}${next}`} />}
           {isDemo() ? (
@@ -60,17 +75,17 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
           ) : !canSignIn() ? (
             <p className="rounded-campo bg-cielo-suave px-4 py-3 font-semibold">Todavía no se puede entrar. Abriremos pronto.</p>
           ) : (
-            <form action={signIn} className="w-full sm:w-auto">
+            <form action={signIn}>
               <input type="hidden" name="next" value={next} />
-              <SubmitButton pendingText="Abriendo Google…" className="w-full sm:w-auto"><GoogleG />Entrar con Google</SubmitButton>
+              <SubmitButton pendingText="Abriendo Google…" className="w-full sm:w-auto sm:min-w-80"><GoogleG />Entrar con Google</SubmitButton>
             </form>
           )}
-          <p className="text-menor text-tinta-suave">Solo para socios y aspirantes mayores de 18 años. Un administrador comprueba cada alta.</p>
+          <Requirements />
         </div>
         <div className="hidden lg:block" aria-hidden="true"><Pista seats={SEATS} big /></div>
       </main>
-      <footer className="mx-auto w-full max-w-[1200px] px-4 pb-8 text-menor text-tinta-suave lg:px-8">
-        <p className="max-w-2xl">Pádel Náutico es una iniciativa de socios. No es una app oficial del Club Náutico Sevilla ni reserva pistas.</p>
+      <footer className="mx-auto w-full max-w-[calc(36rem+32px)] px-4 lg:max-w-[1240px] pb-8 text-menor text-tinta-suave lg:px-8">
+        <p className="max-w-2xl">Pádel Náutico es una iniciativa de socios. No es una app oficial del Club Náutico Sevilla. Las pistas se reservan en el Área de Socios.</p>
         <Link href="/privacidad" className="enlace inline-flex min-h-12 items-center">Privacidad</Link>
       </footer>
     </div>

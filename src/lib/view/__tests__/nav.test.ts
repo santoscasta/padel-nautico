@@ -7,8 +7,8 @@ describe('en qué parte del menú está cada pantalla', () => {
     ['/app/partidos/abc', 'partidos'],
     ['/app/partidos/abc/resultado', 'partidos'],
     ['/app/avisame', 'partidos'],
-    ['/app/competiciones', 'partidos'],
-    ['/app/competiciones/abc/cruces/def', 'partidos'],
+    ['/app/competiciones', 'torneos'],
+    ['/app/competiciones/abc/cruces/def', 'torneos'],
     ['/app/socios/abc', 'partidos'],
     ['/app/partidos/nuevo', 'crear'],
     ['/app/mis-partidos', 'mis-partidos'],
@@ -30,5 +30,6 @@ describe('en qué parte del menú está cada pantalla', () => {
     expect(bottomTab('/app/admin')).toBe('perfil');
     expect(bottomTab('/app/companeros')).toBe('perfil');
     expect(bottomTab('/app')).toBe('partidos');
+    expect(bottomTab('/app/competiciones')).toBe('partidos');
   });
 });

@@ -11,7 +11,7 @@ export function FixtureAnswer({ matchId, block = null }: { matchId: string; bloc
   const { run, pending, error } = useAct();
   return (
     <div className="flex flex-col gap-3">
-      <p className="font-semibold">{block ?? 'Te proponen esta fecha para vuestro cruce.'}</p>
+      <p>{block ?? 'Es para vuestro cruce. No está confirmada hasta que contestéis los cuatro, y todavía no hay pista reservada.'}</p>
       {!block && <button className="boton boton-principal" disabled={pending} onClick={() => run(() => acceptDate(matchId))}>{pending ? 'Guardando…' : 'Me viene bien'}</button>}
       <button className="boton boton-secundario" disabled={pending} onClick={() => setRefusing(true)}>No puedo</button>
       <ErrorText>{error}</ErrorText>

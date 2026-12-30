@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CompetitionState } from '@/lib/domain/competition/types';
 import { Club, MONDAY } from '@/lib/service/__tests__/competition-helpers';
+import { instant } from '@/lib/domain/time';
 import * as admin from '@/lib/service/competition-admin';
 import * as dates from '@/lib/service/fixtures';
 import { settleDue } from '@/lib/service/matches';
 import * as pairs from '@/lib/service/pairs';
-import { cardOf, entryOf, proposalTasks, sectionOf, tasksOf } from '../summary';
+import { cardOf, entryOf, myLine, proposalTasks, sectionOf, tasksOf } from '../summary';
 import { currentFixture, decisionsOf, memberIds, myPair, proposalsFor, roundsOf, tablesOf } from '../view';
 
 let club: Club;
@@ -29,8 +30,8 @@ describe('día y hora de un cruce pendiente', () => {
     const seen = async (who: string, isAdmin = false) => roundsOf(s, await look(s, { id: who, isAdmin }));
     const find = (rounds: Awaited<ReturnType<typeof seen>>) => rounds[0].fixtures.find((x) => x.id === f.id);
 
-    expect(find(await seen(rival))?.date).toEqual({ matchId: m.id, when: 'miércoles 6, 19:30', todo: 'contestar' });
-    expect(find(await seen(me))?.date?.todo).toBe('ver');
+    expect(find(await seen(rival))?.date).toMatchObject({ matchId: m.id, when: 'miércoles 6, 19:30', answer: 'tuya' });
+    expect(find(await seen(me))?.date?.answer).toBe('otros');
     expect(find(await seen('admin', true))?.date?.matchId).toBe(m.id);
     const outside = await seen(others[0]);
     expect(find(outside)).toMatchObject({ state: 'Con fecha', date: null });
@@ -71,13 +72,15 @@ describe('en juego', () => {
     const s = await club.state(id);
     const player = memberIds(s).find((x) => currentFixture(s, x)?.round === 1) ?? '';
     expect(tasksOf([s], [], player)).toEqual([expect.objectContaining({ text: 'Pon fecha a tu cruce', href: `/app/competiciones/${id}` })]);
+    expect([myLine(s, player, club.now), myLine(s, 'ajeno', club.now)]).toEqual(['Tu cruce: ronda 1, sin fecha', 'En juego: ronda 1']);
     const f = currentFixture(s, player);
     if (!f) throw new Error('sin cruce');
     const four = await club.players(id, f);
     const m = await dates.proposeDate(club.deps, player, id, f.id, { day: '2027-01-06', time: '19:30' });
     const dated = await club.state(id);
+    expect(myLine(dated, player, club.now)).toBe('Tu cruce: ronda 1, con fecha');
     const rival = four.find((x) => x !== player) ?? '';
-    expect(tasksOf([dated], [m], rival)[0]).toMatchObject({ text: 'Contesta a la fecha propuesta', href: `/app/partidos/${m.id}`, title: 'Copa de Pádel Náutico · miércoles 6, 19:30' });
+    expect(tasksOf([dated], [m], rival)[0]).toMatchObject({ text: 'Contesta a la fecha propuesta', href: `/app/partidos/${m.id}`, title: 'Copa de Pádel Náutico · propuesta: miércoles 6, 19:30' });
     expect(tasksOf([dated], [m], player)).toEqual([]);
 
     const sources = await look(dated, { id: player, isAdmin: false });
@@ -106,12 +109,12 @@ describe('en juego', () => {
 it('la fila de Partidos sale siempre y destaca si hay algo abierto o en juego', async () => {
   const id = await club.create('liga');
   const s = await club.state(id);
-  expect(entryOf([s], club.now)).toEqual({ href: `/app/competiciones/${id}`, text: 'Copa de Pádel Náutico · Inscripción hasta el 28 de diciembre', short: 'Copa de Pádel Náutico', live: true });
-  expect(entryOf([s, s], club.now)).toMatchObject({ href: '/app/competiciones', text: expect.stringMatching(/ · y 1 más$/), short: 'Copa de Pádel Náutico · y 1 más' });
+  expect(entryOf([s], club.now)).toEqual({ href: `/app/competiciones/${id}`, text: 'Copa de Pádel Náutico · Inscripción hasta el 28 de diciembre', live: true });
+  expect(entryOf([s, s], club.now)).toMatchObject({ href: '/app/competiciones', text: expect.stringMatching(/ · y 1 más$/) });
   club.at('2026-12-29');
   expect(sectionOf(s, club.now)).toBe('en_juego');
   const gone = await admin.cancelAll(club.deps, 'admin', id, 'No hay parejas.');
-  expect([entryOf([gone], club.now), sectionOf(gone, club.now)]).toEqual([{ href: '/app/competiciones', text: 'Torneos y liga', short: 'Torneos y liga', live: false }, 'terminada']);
+  expect([entryOf([gone], club.now), sectionOf(gone, club.now)]).toEqual([{ href: '/app/competiciones', text: 'Torneos y liga', live: false }, 'terminada']);
   expect(entryOf([], club.now).live).toBe(false);
   expect(MONDAY > '2026-12-29').toBe(true);
 });
@@ -122,7 +125,7 @@ it('una propuesta de pareja sale en «Te toca a ti» mientras se pueda aceptar',
   await club.store.social.addCompanions('x', ['y']);
   const s = await pairs.proposePair(club.deps, 'x', id, 'y');
   expect(proposalTasks([s], club.now, 'y', [])).toEqual([
-    { id: s.pairs[0].id, href: `/app/competiciones/${id}`, text: 'Te proponen jugar en pareja', title: 'Copa de Pádel Náutico' },
+    { id: s.pairs[0].id, href: `/app/competiciones/${id}`, text: 'Te proponen jugar en pareja', title: 'Copa de Pádel Náutico · hasta el 28 de diciembre', until: instant('2026-12-29', '00:00'), answer: true, match: null },
   ]);
   expect(proposalTasks([s], club.now, 'x', [])).toEqual([]);
   expect(proposalTasks([s], club.now, 'y', ['x'])).toEqual([]);

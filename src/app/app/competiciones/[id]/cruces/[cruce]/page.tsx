@@ -13,6 +13,7 @@ import { freshDeps } from '@/lib/queries';
 import type { Deps } from '@/lib/service/deps';
 import { can } from '@/lib/domain/roles';
 import { requireActive } from '@/lib/session';
+import { withOrigin } from '@/lib/view/origin';
 import { DateForm, type DateChoice } from './DateForm';
 
 export const metadata: Metadata = { title: 'Proponer fecha' };
@@ -51,7 +52,7 @@ export default async function ProposeDatePage({ params }: PageProps<'/app/compet
       {days.length > 0 ? <DateForm competitionId={id} fixtureId={fixture.id} days={days} /> : (
         <>
           <p>{view.date ? 'Este cruce ya tiene una fecha propuesta.' : 'Este cruce no admite fecha.'}</p>
-          <Link href={view.date ? `/app/partidos/${view.date.matchId}` : `/app/competiciones/${id}`} className="boton boton-principal self-start">Verlo</Link>
+          <Link href={view.date ? withOrigin(`/app/partidos/${view.date.matchId}`, id) : `/app/competiciones/${id}`} className="boton boton-principal self-start">Verlo</Link>
         </>
       )}
     </div>

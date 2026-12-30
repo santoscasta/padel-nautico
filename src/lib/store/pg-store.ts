@@ -58,6 +58,9 @@ export class PgStore implements Store {
       `${MEMBER} where status <> 'borrado' and search like all($1::text[]) order by first_name, last_name limit 50`,
       searchWords(text).map((w) => `%${w}%`));
   }
+  membersWithNumber(number: string) {
+    return this.list(memberFrom, `${MEMBER} where member_number = $1 order by requested_at, id`, number);
+  }
   async numbersInUse(numbers: ReadonlyArray<string>) {
     const found = await this.all(
       'select member_number as n, count(*)::int as uses from club_members where member_number = any($1::text[]) group by 1', [...numbers]);
@@ -84,11 +87,11 @@ export class PgStore implements Store {
       `update club_members set elo = $2 where id = $1 and rated = 0 and status in ('pendiente','aprobado')
         and not exists (select 1 from club_level_adjustments where member_id = $1) returning id`, id, elo)).length === 1;
   }
-  async adjustElo({ memberId, adminId, before, after }: LevelAdjustment) {
+  async adjustElo({ memberId, adminId, before, after, reason }: LevelAdjustment) {
     return (await this.all(`with changed as (
         update club_members set elo = $4 where id = $1 and elo = $3 and status = 'aprobado' returning id)
-      insert into club_level_adjustments (member_id, admin_id, before, after) select id, $2, $3, $4 from changed returning id`,
-      memberId, adminId, before, after)).length === 1;
+      insert into club_level_adjustments (member_id, admin_id, before, after, reason) select id, $2, $3, $4, $5 from changed returning id`,
+      memberId, adminId, before, after, reason)).length === 1;
   }
   async forget(id: string) {
     await this.all('select club_forget($1)', id);
@@ -128,9 +131,9 @@ export class PgStore implements Store {
 
   levelsOf(memberId: string, limit: number) {
     return this.list(entryFrom, `select to_jsonb(l) as r from (
-        select match_id, member_id, before, after, outcome, created_at from club_level_changes where member_id = $1
+        select match_id, member_id, before, after, outcome, created_at, null::text as reason from club_level_changes where member_id = $1
         union all
-        select null, member_id, before, after, 'ajuste', created_at from club_level_adjustments where member_id = $1
+        select null, member_id, before, after, 'ajuste', created_at, reason from club_level_adjustments where member_id = $1
       ) l order by l.created_at desc limit $2`, memberId, limit);
   }
   async levelsIn(matchIds: ReadonlyArray<string>) {

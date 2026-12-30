@@ -10,7 +10,7 @@ export function Checks({ name, legend, hideLegend, options, value, onChange }: P
   const toggle = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
   return (
     <fieldset className="min-w-0">
-      <legend className={hideLegend ? 'sr-only' : 'mb-2 font-jost text-seccion font-semibold'}>{legend}</legend>
+      <legend className={hideLegend ? 'sr-only' : 'leyenda'}>{legend}</legend>
       <div className="grid gap-2">
         {options.map((o) => (
           <label key={o.value} className="opcion">

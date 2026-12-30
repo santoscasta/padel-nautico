@@ -1,12 +1,10 @@
 import { useEffect, type RefObject } from 'react';
 
-const PEEK = 64;
-
-/** Desplaza una tira horizontal hasta el elemento elegido, dejando asomar el anterior. */
+/** Centra el elemento elegido en su tira horizontal, si la tira no cabe entera. */
 export function useShowCurrent(ref: RefObject<HTMLElement | null>, selected: string): void {
   useEffect(() => {
-    const strip = ref.current;
-    const current = strip?.querySelector<HTMLElement>('[aria-current]');
-    if (strip && current) strip.scrollLeft = current.offsetLeft - PEEK;
+    const current = ref.current?.querySelector<HTMLElement>('[aria-current], label:has(input:checked)');
+    const strip = current?.parentElement;
+    if (strip && current) strip.scrollLeft = current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
   }, [ref, selected]);
 }

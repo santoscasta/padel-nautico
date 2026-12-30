@@ -1,135 +1,167 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { joinBlock } from '@/lib/domain/access';
-import { ChevronRight } from 'lucide-react';
-import { DayNav } from '@/components/match/DayNav';
-import { MatchCard } from '@/components/match/MatchCard';
-import { Calado } from '@/components/profile/Calado';
-import { Banner, Empty } from '@/components/ui/Notice';
-import { SwitchLink } from '@/components/ui/SwitchLink';
-import { availabilityText } from '@/lib/domain/availability';
-import { inRange, isProvisional, levelBand, levelOf } from '@/lib/domain/level';
-import { seatsFor } from '@/lib/domain/waitlist';
-import { isPlayer, kindFits, statusTag, type Match } from '@/lib/domain/match';
-import {
-  addDays, bookingOpensAt, capital, dayLong, dayOf, dayShort, MAX_DAYS_AHEAD, weekdayOf, type Day,
-} from '@/lib/domain/time';
 import { CompetitionsRow } from '@/components/competition/Placed';
+import { DayEmpty } from '@/components/match/DayEmpty';
+import { DayNav } from '@/components/match/DayNav';
+import { DayTasks, TaskStrip } from '@/components/match/Tasks';
+import { MatchCard, type CardAction, type CardNote } from '@/components/match/MatchCard';
+import { NextMatch } from '@/components/match/NextMatch';
+import { Expiry } from '@/components/ui/Expiry';
+import { Banner } from '@/components/ui/Notice';
+import { Segments } from '@/components/ui/Segments';
+import { waitBlock } from '@/lib/domain/access';
+import { availabilityText } from '@/lib/domain/availability';
+import { inRange } from '@/lib/domain/level';
+import { isFull, isPlayer, kindFits, type Joiner, type Match } from '@/lib/domain/match';
+import { addDays, bookingOpensAt, capital, dayLong, dayOf, MAX_DAYS_AHEAD, weekdayOf, type Day } from '@/lib/domain/time';
+import { seatsFor, waiterOf } from '@/lib/domain/waitlist';
+import { tasksOfMember } from '@/lib/my-tasks';
 import { freshDeps, peopleIn } from '@/lib/queries';
 import { requireActive } from '@/lib/session';
-import type { Member } from '@/lib/store/types';
+import { cn } from '@/lib/utils/cn';
+import { createHref } from '@/lib/view/create-day';
+import { dayState, firstMark, type DayMark } from '@/lib/view/day-state';
+import { answerBy } from '@/lib/view/deadline';
 import { matchView } from '@/lib/view/match-view';
-import { nextDayWith } from '@/lib/view/next-day';
+import { expiryOf, onDay } from '@/lib/view/my-tasks';
+import { jumpText, nextDayWith } from '@/lib/view/next-day';
+import { mustAnswer, placeOf, standingOf, type Standing } from '@/lib/view/standing';
+import { Aside } from './Aside';
 
 const urlFor = (day: Day, all: boolean): string => `/app?dia=${day}${all ? '&todos=1' : ''}`;
 
-function suits(m: Match, me: Member): boolean {
-  if (isPlayer(m, me.id)) return true;
+/** «Para mí»: los suyos, los que espera o le ofrecen, y los que encajan con su nivel y tipo. */
+function suits(m: Match, me: Joiner, standing: Standing): boolean {
+  if (standing !== null) return true;
   return seatsFor(m, me.id, me.gender) > 0 && kindFits(m.kind, me.gender) && (me.elo === null || inRange(me.elo, m.range));
+}
+
+const MARK: Readonly<Partial<Record<NonNullable<Standing>, DayMark>>> = { juegas: 'juegas', plaza: 'plaza', invitacion: 'invitan', espera: 'espera' };
+
+function noteFor(m: Match, me: string, standing: Standing, now: number): CardNote | null {
+  const waiter = waiterOf(m, me);
+  if (standing === 'plaza') return { text: 'Tienes plaza', detail: answerBy(waiter?.until ?? 0, now) };
+  if (standing === 'invitacion') return { text: 'Te invitan a este partido', detail: null };
+  if (standing === 'espera') return { text: `Posición ${placeOf(m, me)} en la lista de espera`, detail: 'Si te toca una plaza, te avisamos.' };
+  return standing === 'libre' && waiter ? { text: 'Hay una plaza libre', detail: 'Entra quien llegue antes.' } : null;
 }
 
 const byNeed = (a: Match, b: Match): number => a.time.localeCompare(b.time) || b.players.length - a.players.length;
 
-function NextMatch({ match, today }: { match: Match; today: Day }) {
-  const day = match.day === today ? 'Hoy' : capital(dayShort(match.day));
-  return (
-    <Link href={`/app/partidos/${match.id}`} className="flex min-h-14 items-center gap-3 rounded-campo bg-tinta px-4 py-3 text-blanco hover:bg-rio">
-      <span className="min-w-0 flex-1">
-        <span className="block text-etiqueta">Tu próximo partido</span>
-        <span className="block font-semibold"><span className="cifras">{day}, {match.time}</span>&nbsp;· <span className="inline-block">{statusTag(match).text}</span></span>
-      </span>
-      <ChevronRight aria-hidden="true" className="flex-none" />
-    </Link>
-  );
-}
+const daysFrom = (today: Day): ReadonlyArray<Day> => Array.from({ length: MAX_DAYS_AHEAD + 1 }, (_, i) => addDays(today, i));
+const chosenDay = (days: ReadonlyArray<Day>, dia: unknown): Day => days.find((d) => d === dia) ?? days[0];
 
-function LevelPanel({ me }: { me: Member & { elo: number } }) {
-  return (
-    <section className="tarjeta flex flex-col gap-4 p-5" aria-labelledby="tu-nivel">
-      <h2 id="tu-nivel" className="text-seccion">Tu nivel: {levelBand(me.elo).name}</h2>
-      <Calado elo={me.elo} rated={me.rated} />
-      <p className="text-menor text-tinta-suave">{isProvisional(me.rated) ? 'Provisional' : 'Estable'}</p>
-      <Link href="/app/perfil" className="enlace inline-flex min-h-12 items-center self-start">Ver mi perfil</Link>
-    </section>
-  );
+/** El día va en el título, para que el lector de pantalla lo diga al cambiar. */
+export async function generateMetadata({ searchParams }: PageProps<'/app'>): Promise<Metadata> {
+  const [{ dia }, deps] = await Promise.all([searchParams, freshDeps()]);
+  return { title: `Partidos del ${dayLong(chosenDay(daysFrom(dayOf(deps.now())), dia))}` };
 }
 
 export default async function MatchesPage({ searchParams }: PageProps<'/app'>) {
   const { member: me } = await requireActive();
   const { dia, todos } = await searchParams;
   const deps = await freshDeps();
-  const { store, now: clock } = deps;
-  const now = clock();
+  const { store } = deps;
+  const { mine: own, tasks, who, now } = await tasksOfMember(deps, me);
   const today = dayOf(now);
-  const days = Array.from({ length: MAX_DAYS_AHEAD + 1 }, (_, i) => addDays(today, i));
-  const day = days.find((d) => d === dia) ?? today;
+  const days = daysFrom(today);
+  const day = chosenDay(days, dia);
   const all = todos === '1';
 
   const matches = await store.listScheduled(today, days[MAX_DAYS_AHEAD], me.id);
   const [people, availability] = await Promise.all([peopleIn(store, matches), store.social.getAvailability(me.id)]);
-  const visible = matches.filter((m) => all || suits(m, me));
+  const busyOn = (d: Day) => own.some((m) => m.day === d);
+  const standing = new Map(matches.map((m) => [m.id, standingOf(m, who, now, busyOn(m.day))]));
+  const of = (m: Match): Standing => standing.get(m.id) ?? null;
+  const fits = (m: Match) => suits(m, who, of(m));
+  const canWait = (m: Match) => waitBlock(m, who, { now, busyThatDay: busyOn(m.day), hasLink: false }) === null;
+  const visible = matches.filter((m) => all || fits(m));
+
+  const ofDay = matches.filter((m) => m.day === day);
+  const fitting = ofDay.filter(fits).length;
   const list = visible.filter((m) => m.day === day).toSorted(byNeed);
-  const hidden = matches.filter((m) => m.day === day).length - list.length;
-  const mine = matches.find((m) => isPlayer(m, me.id));
-  const busy = matches.some((m) => m.day === day && isPlayer(m, me.id));
-  const canJoin = (m: Match) => !isPlayer(m, me.id) && joinBlock(
-    m, { id: me.id, elo: me.elo, level: me.elo === null ? null : levelOf(me.elo), gender: me.gender },
-    { now, busyThatDay: busy, hasLink: false },
-  ) === null;
+  const playing = list.filter((m) => of(m) === 'juegas');
+  const others = list.filter((m) => of(m) !== 'juegas');
+  const personal = onDay(tasks, day, matches.map((m) => m.id));
+  const next = matches.find((m) => isPlayer(m, me.id));
+  const mustBook = next !== undefined && tasks.some((t) => t.match === next.id);
+  const state = dayState(ofDay.map((m) => ({ full: isFull(m), canWait: canWait(m) })), list.length);
   // Los propios no cuentan: ya salen en «Tu próximo partido».
-  const later = nextDayWith(visible.filter((m) => !isPlayer(m, me.id)).map((m) => m.day), day, today);
-  const goLater = later && <Link href={urlFor(later.day, all)} scroll={false} className="boton boton-secundario">Ver {later.name}</Link>;
-  const createHref = `/app/partidos/nuevo?dia=${day}`;
+  const elsewhere = visible.filter((m) => !isPlayer(m, me.id)).map((m) => m.day);
+  const later = nextDayWith(elsewhere, day, today);
+  const when = day === today ? 'hoy' : `el ${weekdayOf(day)}`;
+  const hasAlerts = availability.on && availability.slots.length > 0;
+
+  const actionFor = (m: Match): CardAction => {
+    const s = of(m);
+    if (s === 'juegas') return null;
+    if (mustAnswer(s)) return 'responder';
+    if (s === 'libre') return 'unirse';
+    return s !== 'espera' && canWait(m) ? 'esperar' : null;
+  };
+  const marksOn = (d: Day): ReadonlyArray<DayMark> => [
+    ...matches.filter((m) => m.day === d).flatMap((m) => { const s = of(m); return (s && MARK[s]) ?? []; }),
+    ...onDay(tasks, d, matches.map((m) => m.id)).map((t) => t.day.mark),
+  ];
+  const cards = (items: ReadonlyArray<Match>) => (
+    <div className={cn('aparece grid grid-cols-1 gap-4', items.length > 1 && 'md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2')}>
+      {items.map((m) => <MatchCard key={m.id} match={matchView(m, people, me.id)} action={actionFor(m)} note={noteFor(m, me.id, of(m), now)} gender={me.gender} />)}
+    </div>
+  );
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-rows-[auto_1fr] lg:grid-cols-[208px_minmax(0,640px)_minmax(0,304px)] lg:gap-8">
-      <div className="flex flex-col gap-4 lg:col-start-2 lg:row-start-1">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
+      <Expiry {...expiryOf(tasks, now)} />
+      <div className="flex min-w-0 flex-col gap-5">
         {me.elo === null && (
           <Banner tone="aviso">
             <p className="font-semibold">Te falta el nivel para poder jugar.</p>
             <Link href="/nivel" className="enlace inline-flex min-h-12 items-center">Contestar cinco preguntas</Link>
           </Banner>
         )}
-        {mine && <div className="lg:hidden"><NextMatch match={mine} today={today} /></div>}
-        <h1 className="text-pagina">Partidos</h1>
+        {next && <NextMatch match={matchView(next, people, me.id)} today={today} todo={mustBook ? 'Reserva la pista' : null} />}
+        <TaskStrip tasks={tasks} shown={next?.id ?? null} />
+        <div className="flex flex-col gap-2">
+          <DayNav selected={day} days={days.map((d) => ({
+            day: d, count: visible.filter((m) => m.day === d).length, total: matches.filter((m) => m.day === d).length, mark: firstMark(marksOn(d)), href: urlFor(d, all),
+          }))} />
+          <p className="text-menor text-tinta-suave">{all ? 'El número indica los partidos abiertos de cada día y los tuyos.' : 'El número indica los partidos que encajan contigo.'}</p>
+        </div>
+
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <h1 className="text-pagina"><span className="sr-only">Partidos del </span>{capital(dayLong(day))}</h1>
+            <p className="text-menor text-tinta-suave">
+              {now >= bookingOpensAt(day) ? 'La pista ya se puede reservar en el Área de Socios.' : `La pista se reserva en el Área de Socios desde el ${weekdayOf(addDays(day, -1))} a las 00:00.`}
+            </p>
+          </div>
+          {ofDay.length > 0 && (all || (fitting > 0 && fitting !== ofDay.length)) && (
+            <Segments label="Qué partidos ver" options={[
+              { href: urlFor(day, false), text: 'Para mí', count: fitting, on: !all }, { href: urlFor(day, true), text: 'Todos', count: ofDay.length, on: all },
+            ]} />
+          )}
+        </div>
+
+        <DayTasks rows={personal} />
+        {playing.length > 0 && <section aria-labelledby="tu-partido" className="flex flex-col gap-3"><h2 id="tu-partido" className="text-seccion">Tu partido</h2>{cards(playing)}</section>}
+        {others.length > 0 && (
+          <section key={`${day}${all}`} aria-labelledby="abiertos" className="flex flex-col gap-3">
+            <h2 id="abiertos" className={playing.length + personal.length > 0 ? 'text-seccion' : 'sr-only'}>{playing.length > 0 ? 'Otros partidos' : 'Partidos abiertos'}</h2>
+            {playing.length > 0 && <Banner>Ya juegas este día, así que no puedes unirte a otro.</Banner>}
+            {cards(others)}
+          </section>
+        )}
+        {state !== 'lista' && (
+          <DayEmpty
+            key={day} state={state} day={day} isToday={day === today} total={ofDay.length} allHref={urlFor(day, true)} alerts={hasAlerts ? 'Cambiar mis avisos' : 'Avísame si sale un partido'}
+            busy={personal.length > 0} later={later && { text: jumpText(later.name, elsewhere.filter((d) => d === later.day).length), href: urlFor(later.day, all) }}
+          />
+        )}
+      </div>
+
+      <Aside me={me} createHref={state === 'lista' && playing.length === 0 ? createHref(day) : null} when={when} alerts={state === 'vacio' ? null : availabilityText(availability)}>
         <CompetitionsRow deps={deps} />
-      </div>
-
-      <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-        <DayNav days={days.map((d) => ({ day: d, count: visible.filter((m) => m.day === d).length, href: urlFor(d, all) }))} selected={day} />
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-2">
-        <h2 className="sr-only lg:not-sr-only lg:text-seccion">{capital(dayLong(day))}</h2>
-        <p className="text-menor text-tinta-suave">
-          {now >= bookingOpensAt(day)
-            ? 'Las pistas de este día ya se pueden reservar en el Área de Socios.'
-            : `La reserva del ${weekdayOf(day)} se abre el ${weekdayOf(addDays(day, -1))} a las 00:00.`}
-        </p>
-        <SwitchLink href={urlFor(day, !all)} on={!all}>Solo los que puedo jugar</SwitchLink>
-        {busy && <Banner>Ya juegas este día, así que no puedes unirte a otro.</Banner>}
-        {list.map((m) => <MatchCard key={m.id} match={matchView(m, people, me.id)} canJoin={canJoin(m)} gender={me.gender} />)}
-        {list.length === 0 && hidden === 0 && (
-          <Empty actions={<><Link href={createHref} className="boton boton-principal">Crear partido</Link>{goLater}</>}>
-            Nadie ha creado partido para {day === today ? 'hoy' : `el ${weekdayOf(day)}`}. Crea el primero y compártelo.{later && ` El próximo día con partidos es ${later.name}.`}
-          </Empty>
-        )}
-        {hidden > 0 && (
-          <Empty actions={<>
-            <Link href={urlFor(day, true)} scroll={false} className="boton boton-secundario">Ver todos</Link>
-            {list.length === 0 && <><Link href={createHref} className="boton boton-principal">Crear partido</Link>{goLater}</>}
-          </>}>
-            {hidden === 1 ? 'Hay 1 partido más, completo o que no encaja contigo.' : `Hay ${hidden} partidos más, completos o que no encajan contigo.`}
-          </Empty>
-        )}
-        <Link href="/app/avisame" className="flex min-h-12 items-center justify-between gap-3 rounded-campo bg-blanco px-4 py-2 font-semibold hover:bg-cielo-suave">
-          <span className="min-w-0">{availabilityText(availability)}</span><ChevronRight aria-hidden="true" className="flex-none" />
-        </Link>
-      </div>
-
-      <aside className="hidden flex-col gap-4 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:flex" aria-label="Lo tuyo">
-        {mine && <NextMatch match={mine} today={today} />}
-        {me.elo !== null && <LevelPanel me={{ ...me, elo: me.elo }} />}
-      </aside>
+      </Aside>
     </div>
   );
 }

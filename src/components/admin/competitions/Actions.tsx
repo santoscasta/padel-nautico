@@ -33,11 +33,11 @@ export function Extend({ id, min }: { id: string; min: string }) {
   );
 }
 
-export function Cancel({ id }: { id: string }) {
+export function Cancel({ id, name }: { id: string; name: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="boton boton-baja self-start" onClick={() => setOpen(true)}>Cancelar competición</button>
+      <button className="boton boton-baja self-start" onClick={() => setOpen(true)}>Cancelar competición<span className="sr-only">: {name}</span></button>
       <Confirm
         open={open} onClose={() => setOpen(false)} title="¿Cancelas la competición?" yes="Cancelar competición" no="Volver" danger
         reasonHint="Lo leerán todas las parejas." action={(reason) => cancelCompetition(id, reason)}

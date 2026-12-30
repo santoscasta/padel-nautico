@@ -3,8 +3,9 @@ import { formatTenths, isAnyLevel } from '@/lib/domain/level';
 import { awaiting, canBookCourt, canSeal, isFull, isPlayer, responders, resultOpensAt, TEXT_FULL, type Match } from '@/lib/domain/match';
 import { inviteFor, TEXT_ALL_FULL, TEXT_CLOSED } from '@/lib/domain/access';
 import { heldUntil, seatsFor, waiterOf } from '@/lib/domain/waitlist';
-import { limitFrom } from './text';
-import { bookingOpensAt, clockOf, momentText } from '@/lib/domain/time';
+import { bookingOpensAt, clockOf, dayOf, momentText } from '@/lib/domain/time';
+import { answerBy } from './deadline';
+import { placeOf } from './standing';
 
 export type NextStep =
   | Readonly<{ do: 'unirse' | 'compartir' | 'reservar-pista' | 'apuntar-pista' | 'cambiar-hora' | 'resultado'; text?: string }>
@@ -25,16 +26,25 @@ const TEXT_WAIT = 'Está completo. Si alguien se cae, te avisamos por orden.';
 /** Con el partido lleno, lo útil es por qué no se puede ni esperar. */
 const whyFull = (wait: string): string => (wait === TEXT_CLOSED || wait === TEXT_FULL ? 'El partido está completo.' : wait);
 
+/** Perdió su turno pero la plaza sigue ahí: sin decirlo, parecería que nada ha cambiado. */
+function lateText(m: Match, me: string, now: number): string | null {
+  const late = m.missed.findLast((x) => x.memberId === me);
+  if (!late) return null;
+  return `Tu turno terminó ${dayOf(late.until) === dayOf(now) ? `a las ${clockOf(late.until)}` : `el ${momentText(late.until)}`}`;
+}
+
 function outside(m: Match, me: string, now: number, { join, wait = join, inviter }: Gate): NextStep {
   const waiter = waiterOf(m, me);
-  if (waiter?.until && join === null) return { do: 'turno', text: `Hay una plaza para ti hasta ${limitFrom(waiter.until, now)}.` };
+  if (waiter?.until && join === null) return { do: 'turno', text: `${answerBy(waiter.until, now)}.` };
   // En un mixto puede no quedar plaza de las suyas: entonces lo útil es la lista de espera.
   const canOnlyWait = join !== null && wait === null;
   if (inviter && !canOnlyWait && inviteFor(m, me)?.answer === null && seatsFor(m, me) > 0) {
     return { do: 'invitado', text: `${inviter} te invita a este partido.`, block: join };
   }
-  if (join === null) return { do: 'unirse' };
-  if (waiter) return { do: 'en-espera', text: `Eres el ${m.waiting.indexOf(waiter) + 1}.º de la lista de espera.` };
+  const late = lateText(m, me, now);
+  if (join === null) return { do: 'unirse', ...(late && { text: `${late}, pero queda una plaza. Entra quien llegue antes.` }) };
+  if (waiter) return { do: 'en-espera', text: `Posición ${placeOf(m, me)} en la lista de espera. Si te toca una plaza, te avisamos.` };
+  if (wait === null && isFull(m) && late) return { do: 'esperar', text: `${late} y el partido ya está completo. Puedes volver a la lista de espera.` };
   if (wait === null) return { do: 'esperar', text: isFull(m) ? TEXT_WAIT : join };
   return { do: 'bloqueado', text: isFull(m) || wait === TEXT_ALL_FULL ? whyFull(wait) : join };
 }
@@ -83,12 +93,6 @@ export function nextStepFor(m: Match, me: string, now: number, gate: Gate): Next
     case 'sin_resultado': return say('Este partido se quedó sin resultado.');
     case 'cancelado': return say(m.reason ? `Partido cancelado. ${m.reason}` : 'Partido cancelado.');
   }
-}
-
-/** Partido en el que quien mira tiene una plaza guardada o una invitación sin contestar. */
-export function offerFor(m: Match, me: string): 'turno' | 'invitacion' | null {
-  if (waiterOf(m, me)?.until && seatsFor(m, me) > 0) return 'turno';
-  return inviteFor(m, me)?.answer === null && seatsFor(m, me) > 0 && !m.fixture ? 'invitacion' : null;
 }
 
 /** Partidos en los que alguien espera algo de esta persona. */

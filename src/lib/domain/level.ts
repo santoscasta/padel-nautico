@@ -30,7 +30,7 @@ export function formatLevelFine(elo: number): string {
 
 export const isProvisional = (rated: number): boolean => rated < PROVISIONAL_MATCHES;
 
-const BANDS = [
+export const LEVEL_BANDS = [
   { from: 60, name: 'Competición', text: 'Compites con regularidad a buen nivel.' },
   { from: 50, name: 'Avanzado', text: 'Dominas los golpes y eliges cómo jugar cada punto.' },
   { from: 40, name: 'Medio alto', text: 'Controlas la red y sabes defender.' },
@@ -41,7 +41,7 @@ const BANDS = [
 
 export function levelBand(elo: number): Readonly<{ name: string; text: string }> {
   const t = levelOf(elo);
-  return BANDS.find((b) => t >= b.from) ?? BANDS[BANDS.length - 1];
+  return LEVEL_BANDS.find((b) => t >= b.from) ?? LEVEL_BANDS[LEVEL_BANDS.length - 1];
 }
 
 export type RangeKind = 'parecido' | 'amplio' | 'cualquiera';

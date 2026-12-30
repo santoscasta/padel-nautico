@@ -6,7 +6,7 @@
   --color-transparent: transparent;
   --color-current: currentColor;
   --color-cesped: #1f6b2e;
-  --color-cesped-hondo: #175424;
+  --color-cesped-hondo: #144a27;
   --color-verde-club: #4ca347;
   --color-brote: #e1f0df;
   --color-oro: #f2c73c;
@@ -19,8 +19,8 @@
   --color-tinta: #0f2f3d;
   --color-tinta-suave: #45606b;
   --color-borde: #6b8591;
-  --color-linea: #c5d5dd;
-  --color-niebla: #eaf2f6;
+  --color-linea: #d5dfdc;
+  --color-niebla: #f3f6f3;
   --color-blanco: #ffffff;
 
   --font-sans: var(--fuente-texto), system-ui, sans-serif;
@@ -37,6 +37,8 @@
   --text-seccion--line-height: calc(1.625 * var(--unidad));
   --text-hora: calc(1.625 * var(--unidad));
   --text-hora--line-height: calc(1.875 * var(--unidad));
+  --text-dato: calc(2 * var(--unidad));
+  --text-dato--line-height: calc(2.25 * var(--unidad));
   --text-pagina: calc(1.75 * var(--unidad));
   --text-pagina--line-height: calc(2.125 * var(--unidad));
   --text-entrada: calc(2.25 * var(--unidad));
@@ -49,12 +51,12 @@
   /* Los huecos crecen menos que la letra: con la más grande se comerían el ancho. */
   --spacing: min(calc(0.25 * var(--unidad)), 6px);
 
-  --radius-pista: 4px;
-  --radius-campo: 10px;
-  --radius-tarjeta: 14px;
-  --radius-hoja: 20px;
+  --radius-pista: 6px;
+  --radius-campo: 12px;
+  --radius-tarjeta: 18px;
+  --radius-hoja: 24px;
 
-  --shadow-tarjeta: 0 1px 2px rgb(15 47 61 / 0.08), 0 6px 16px -10px rgb(15 47 61 / 0.22);
+  --shadow-tarjeta: 0 0 0 1px rgb(15 47 61 / 0.07), 0 8px 20px -16px rgb(15 47 61 / 0.35);
   --shadow-hoja: 0 -8px 32px rgb(15 47 61 / 0.2);
 
   --ease-pala: cubic-bezier(0.16, 1, 0.3, 1);

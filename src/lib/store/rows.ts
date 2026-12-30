@@ -121,6 +121,6 @@ export const noticeFrom = (r: Row): Notice => ({
 /** Un cambio de nivel, venga de un partido o de un administrador. */
 export const entryFrom = (r: Row): LevelEntry => ({
   matchId: text(r.match_id), memberId: String(r.member_id), before: Number(r.before), after: Number(r.after),
-  outcome: r.outcome, createdAt: ms(r.created_at),
+  outcome: r.outcome, createdAt: ms(r.created_at), ...(r.outcome === 'ajuste' && { reason: text(r.reason) }),
 } as LevelEntry);
 export const levelFrom = (r: Row): MatchLevel => entryFrom(r) as MatchLevel;

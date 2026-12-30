@@ -67,7 +67,7 @@ async function seed(): Promise<MemoryStore> {
     });
   }
 
-  const outside = [['Félix', 'Mora', 'rechazado', 'El número de socio no coincide con el nombre.'], ['Olga', 'Ramos', 'suspendido', 'Tres ausencias sin avisar.']] as const;
+  const outside = [['Félix', 'Mora', 'rechazado', 'El número de socio no coincide con el nombre.'], ['Olga', 'Ramos', 'suspendido', 'Motivo de ejemplo.']] as const;
   for (const [i, [first, last, status, reason]] of outside.entries()) {
     await store.insertMember({ ...member([first, last, 'nd', 30, 0], 42 + i, real), status, reason, memberNumber: `D-14${i + 2}` });
   }

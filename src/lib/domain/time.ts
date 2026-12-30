@@ -95,6 +95,7 @@ function calendar(day: Day): { weekday: string; date: number; month: string } {
 export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const weekdayOf = (day: Day): string => calendar(day).weekday;
+export const monthOf = (day: Day): string => calendar(day).month;
 export const dateNumber = (day: Day): number => calendar(day).date;
 
 /** «sábado 26» */

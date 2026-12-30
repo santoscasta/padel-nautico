@@ -1,0 +1,55 @@
+/* Escala de nivel: seis tramos, de 1 a 7. Se llena hasta donde estás. */
+.escala { --lleno: var(--color-cesped); --vacio: var(--color-linea); --rotulo: var(--color-tinta-suave); }
+.escala-tramos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.escala-tramo { height: 12px; overflow: hidden; border-radius: 3px; background: var(--vacio); }
+.escala-tramo:first-child { border-start-start-radius: 6px; border-end-start-radius: 6px; }
+.escala-tramo:last-child { border-start-end-radius: 6px; border-end-end-radius: 6px; }
+.escala-agua { display: block; height: 100%; background: var(--lleno); transform-origin: left; }
+.escala-provisional .escala-agua { background: repeating-linear-gradient(115deg, var(--lleno) 0 6px, color-mix(in srgb, var(--lleno) 55%, var(--vacio)) 6px 10px); }
+.escala-sube .escala-agua { animation: llenar 600ms var(--ease-pala); }
+.escala-numeros { display: flex; justify-content: space-between; margin-top: 6px; color: var(--rotulo); font-size: var(--text-etiqueta); line-height: 18px; }
+
+/* Ficha del jugador: el único bloque oscuro del perfil. */
+.ficha { border-radius: var(--radius-tarjeta); background: var(--color-cesped-hondo); color: var(--color-blanco); }
+.ficha :focus-visible { outline-color: var(--color-blanco); }
+.ficha .escala { --lleno: var(--color-oro); --vacio: rgb(255 255 255 / 0.25); --rotulo: var(--color-blanco); }
+.ficha .evolucion { stroke: var(--color-oro); }
+.evolucion { fill: none; stroke: var(--color-cesped); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+
+/* Diez partidos para un nivel estable. */
+.pasos { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.pasos > span { height: 8px; border-radius: 4px; background: var(--color-linea); }
+.pasos > .hecho { background: var(--color-cesped); }
+
+/* Disponibilidad: una semana que cabe en la pantalla. */
+.semana { display: grid; gap: 4px; }
+.semana-cabecera, .semana-dia { display: grid; grid-template-columns: calc(3 * var(--unidad)) repeat(3, minmax(0, 1fr)); gap: 4px; align-items: center; }
+.semana-cabecera {
+  position: sticky; top: calc(56px + env(safe-area-inset-top)); z-index: 20; padding-block: 8px; background: var(--color-niebla);
+  font-size: var(--text-etiqueta); line-height: 18px; text-align: center;
+}
+.semana-nombre { font-family: var(--font-jost); font-weight: 600; }
+.casilla { position: relative; display: grid; place-items: center; min-height: 48px; border-radius: 10px; background: var(--color-blanco); box-shadow: inset 0 0 0 1px var(--color-borde); }
+.casilla:hover { background: var(--color-brote); }
+.casilla input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.casilla:has(input:checked) { background: var(--color-cesped); color: var(--color-blanco); box-shadow: none; }
+.casilla:has(input:focus-visible) { outline: 3px solid var(--color-rio); outline-offset: 2px; }
+.casilla-marca { display: none; }
+.casilla:has(input:checked) .casilla-marca { display: block; animation: marcar 150ms var(--ease-pala); }
+/* Con el teclado, la casilla nunca queda debajo de la cabecera ni del botón fijo. */
+.casilla input { scroll-margin-block: 88px 104px; }
+/* Con cambios sin guardar, el botón se queda a la vista sobre la barra del móvil. */
+.guardar-fijo {
+  position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 20; margin-inline: -8px; padding: 12px; border-radius: var(--radius-tarjeta);
+  background: var(--color-blanco); box-shadow: var(--shadow-hoja);
+}
+@media (min-width: 1024px) {
+  .guardar-fijo { bottom: 16px; }
+  .semana-cabecera, .semana-dia { grid-template-columns: 7rem repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .semana { gap: 8px; }
+  .semana-cabecera { position: static; }
+}
+@media (max-height: 480px) { .semana-cabecera, .guardar-fijo { position: static; } }
+/* Con letra muy grande no sobra sitio para nada fijo. 16rem: en el iPhone la letra de serie es de 17 px y en 320 px tiene que seguir fijo. */
+.disponibilidad { container-type: inline-size; }
+@container (max-width: 16rem) { .semana-cabecera, .guardar-fijo { position: static; } }

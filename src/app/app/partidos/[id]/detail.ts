@@ -2,7 +2,7 @@ import type { Gender, Match, MatchStatus, StatusTag } from '@/lib/domain/match';
 import { canReportAbsence, type Absence } from '@/lib/domain/absences';
 import { inviteFor } from '@/lib/domain/access';
 import { heldUntil, waiterOf } from '@/lib/domain/waitlist';
-import { canBookCourt, isFull, isPlayer } from '@/lib/domain/match';
+import { awaiting, canBookCourt, isFull, isPlayer } from '@/lib/domain/match';
 import { isInFixture } from '@/lib/domain/fixture-match';
 import { hasLead } from '@/lib/domain/commands';
 import { bookingOpensAt, dayShort, momentText, startOf } from '@/lib/domain/time';
@@ -46,6 +46,10 @@ export type MatchDetail = Readonly<{
   fixture: string | null;
   /** Le proponen fecha para su cruce y aún no ha contestado. */
   mustAnswer: boolean;
+  /** Milisegundos hasta que venza el plazo que se enseña. */
+  expiresIn: number | null;
+  /** De dónde se viene, para que las pantallas de dentro lo conserven. */
+  from: string | null;
   /** «2 personas en lista de espera», para quien juega. */
   waiting: string | null;
   /** A quién ha invitado quien mira, y quién ha dicho que no. */
@@ -72,6 +76,7 @@ type Input = Readonly<{
   reported: ReadonlyArray<Absence>;
   repeated: Match | null;
   mutes: ReadonlyArray<string>;
+  from: string | null;
 }>;
 
 const option = (p: Member): Check => ({ value: p.id, label: shortName(p), hint: levelHint(p) });
@@ -129,8 +134,9 @@ export function detailOf(input: Input): MatchDetail {
   const editable = m.status === 'programado' && now < startOf(m);
   const url = `${appUrl()}/p/${m.code}`;
   const canShare = editable && !m.fixture && heldUntil(m) === null && (inside || m.visibility === 'abierto');
+  const until = waiterOf(m, me.id)?.until ?? (inside ? awaiting(m)?.until : undefined);
   return {
-    ...social,
+    ...social, from: input.from, expiresIn: until ? until - now : null,
     mustAnswer: isInFixture(m, me.id) && !inside && editable,
     view, tag: view.tag, status: m.status, dayText: dayShort(m.day), step: nextStepFor(m, me.id, now, { join: block, wait: waitBlock, inviter: social.inviter?.name }),
     code, isPlayer: inside, justJoined: now - (mySlot?.joinedAt ?? 0) < JUST_NOW_MS, isOrganizer: m.organizerId === me.id, isBooker: m.bookerId === me.id, isAdmin, editable,

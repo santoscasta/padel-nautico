@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { nextDayWith } from '../next-day';
+import { jumpText, nextDayWith } from '../next-day';
 
 const TODAY = '2026-12-30';
 
@@ -14,4 +14,9 @@ it('«mañana» es respecto a hoy, no al día que se mira', () => {
 
 it('no propone nada si no hay más', () => {
   expect(nextDayWith([TODAY, '2026-12-29'], TODAY, TODAY)).toBeNull();
+});
+
+it('el botón dice cuántos partidos hay y cuándo', () => {
+  expect(jumpText('mañana', 1)).toBe('Ver el partido de mañana');
+  expect(jumpText('el viernes 1', 4)).toBe('Ver los 4 partidos del viernes\u00a01');
 });
