@@ -426,8 +426,8 @@ Tamaños en `rem`. Cifras tabulares en horas, niveles y tanteos. Mayúsculas sol
 - **Foco:** contorno `rio` de 3 px separado 2; sobre césped o tinta, blanco.
 ### 5.5 Piezas
 **La pista** (`PistaPlazas`), la pieza que distingue a la app. Va en la tarjeta, la ficha, el resultado y la vista previa.
-- Rectángulo `cesped` con franjas verticales alternas de `verde-club` al 14 %. Líneas blancas de 2 px: perímetro, línea de saque a cada lado y línea central. La red, vertical y en el centro, es blanca de 3 px con una sombra corta a la derecha.
-- Dos mitades, dos plazas por mitad, una sobre otra. En la tarjeta mide 136 px de alto; en la ficha, 216.
+- Rectángulo `cesped` con franjas verticales alternas de `verde-club` al 14 %. Líneas blancas de 2 px: perímetro, línea de saque a cada lado, a 3 de los 10 m desde el fondo, y línea central desde ella hasta la red. Los dos lados son espejo: avatares sobre la línea de saque y nombres hacia la red. La red, vertical y en el centro, es blanca de 3 px con una sombra corta a la derecha.
+- Dos mitades, dos plazas por mitad, una sobre otra. En la tarjeta mide 136 px de alto; en la ficha, 216, y en escritorio la ficha y la portada guardan la proporción real, 2:1.
 - **Plaza ocupada:** avatar de 36 px (56 en ficha) con aro blanco de 2 px y, al lado, nombre e inicial en blanco y el nivel en Jost. El nombre se corta con puntos suspensivos y nunca invade la red. A 320 px todo cabe.
 - **Plaza libre:** círculo `oro` con «+» en `tinta` y el texto «Libre» en blanco. Es un botón: «Unirme en la plaza 4, de pareja con Jaime L.» Si no se puede unir, círculo de trazo blanco discontinuo, sin «+» y sin botón.
 - **Tu plaza:** aro `oro` y el texto «Tú».
