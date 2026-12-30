@@ -1,8 +1,8 @@
 /** Lo que una pantalla puede enseñar de un partido. Aquí se decide qué nombre ve cada quien. */
 import { formatLevel, isProvisional } from '@/lib/domain/level';
 import {
-  isPlayer, kindText, rangeText, SEATS, seatGender, slotAt, statusTag,
-  type Match, type MatchStatus, type Seat, type StatusTag, type Visibility,
+  isFull, isPlayer, kindText, rangeText, SEATS, seatGender, slotAt, statusTag,
+  type CourtState, type Match, type MatchStatus, type Seat, type StatusTag, type Visibility,
 } from '@/lib/domain/match';
 import { heldUntil, waiterOf } from '@/lib/domain/waitlist';
 import { MATCH_MINUTES, plusMinutes } from '@/lib/domain/time';
@@ -11,6 +11,7 @@ import type { Member } from '@/lib/store/types';
 
 export type FaceView = Readonly<{ id: string | null; name: string; initials: string; photo: string | null }>;
 export type SeatView = FaceView & Readonly<{ seat: Seat; memberId: string; level: string | null; provisional: boolean; isMe: boolean }>;
+export type CourtView = Readonly<{ text: string; state: CourtState }>;
 export type MatchView = Readonly<{
   id: string;
   day: string;
@@ -24,7 +25,8 @@ export type MatchView = Readonly<{
   mixed: boolean;
   friendly: boolean;
   tag: StatusTag;
-  court: string | null;
+  /** Cómo va la pista; solo mientras el partido está por jugar. */
+  court: CourtView | null;
   seats: ReadonlyArray<SeatView | null>;
   mine: boolean;
 }>;
@@ -50,15 +52,24 @@ export function seatView(m: Member | undefined, memberId: string, seat: Seat, vi
 }
 
 /** Mientras la plaza está guardada, solo la ve libre quien tiene el turno. */
-const tagFor = (m: Match, viewerId: string): StatusTag =>
-  (m.status === 'programado' && heldUntil(m) !== null && !waiterOf(m, viewerId)?.until ? { text: 'Avisando a la lista', tone: 'cielo' } : statusTag(m));
+function tagFor(m: Match, viewerId: string): StatusTag {
+  if (m.status !== 'programado') return statusTag(m);
+  if (heldUntil(m) !== null && !waiterOf(m, viewerId)?.until) return { text: 'Avisando a la lista', tone: 'cielo' };
+  // La pista va aparte: la etiqueta solo habla de plazas.
+  if (isFull(m)) return { text: 'Completo', tone: m.court.state === 'reservada' ? 'cesped' : 'cielo' };
+  return statusTag({ ...m, court: { ...m.court, state: 'sin_reservar' } });
+}
+
+const COURT_TEXT: Record<CourtState, string> = { sin_reservar: 'Pista pendiente', reservada: 'Pista reservada', no_conseguida: 'No hay pista' };
+export const courtView = (state: CourtState, number: number | null): CourtView =>
+  ({ state, text: state === 'reservada' && number ? `Pista ${number} reservada` : COURT_TEXT[state] });
 
 export function matchView(m: Match, people: People, viewerId: string, full = false): MatchView {
   const open = m.visibility === 'abierto';
   return {
     id: m.id, day: m.day, time: m.time, end: plusMinutes(m.time, MATCH_MINUTES), status: m.status, visibility: m.visibility,
     range: open ? rangeText(m.range) : null, kind: open ? kindText[m.kind] : null, mixed: m.kind === 'mixto', friendly: m.friendly, tag: tagFor(m, viewerId),
-    court: m.court.state === 'reservada' && m.players.length < 4 ? `Pista ${m.court.number}` : null,
+    court: m.status === 'programado' ? courtView(m.court.state, m.court.number) : null,
     seats: SEATS.map((seat) => {
       const slot = slotAt(m, seat);
       return slot && seatView(people.get(slot.memberId), slot.memberId, seat, viewerId, full);

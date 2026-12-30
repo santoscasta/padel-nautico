@@ -4,6 +4,8 @@ import { Lock } from 'lucide-react';
 import { moveSeat } from '@/app/actions/matches';
 import { NotPlayed } from '@/components/competition/FixtureAnswer';
 import { freeSeatLabel, Pista } from '@/components/match/Pista';
+import { CourtLine } from '@/components/match/CourtLine';
+import { factsOf } from '@/lib/view/facts';
 import { Tag } from '@/components/match/Tag';
 import { ErrorText } from '@/components/ui/Notice';
 import { useAct } from '@/components/ui/useAct';
@@ -17,7 +19,8 @@ import { MoreActions } from './MoreActions';
 type Props = { detail: MatchDetail; title: string; initialSeat: Seat | null; children: ReactNode };
 
 export function MatchPanel({ detail: d, title, initialSeat, children }: Props) {
-  const [sheet, setSheet] = useState<SheetName | null>(null);
+  // Quien viene de «Unirme» ya ha elegido plaza: solo le falta confirmar.
+  const [sheet, setSheet] = useState<SheetName | null>(initialSeat && d.step.do === 'unirse' ? 'unirse' : null);
   const [seat, setSeat] = useState<Seat | null>(initialSeat);
   const { run, pending, error } = useAct();
   const { view: m } = d;
@@ -35,7 +38,7 @@ export function MatchPanel({ detail: d, title, initialSeat, children }: Props) {
     setSeat(n);
     setSheet('unirse');
   };
-  const facts = [m.range, m.kind, m.friendly && 'Amistoso', d.organizer && `Organiza ${d.isOrganizer ? 'tú' : d.organizer}`].filter(Boolean).join(' · ');
+  const facts = [m.range, ...factsOf(m), d.organizer && `Organiza ${d.isOrganizer ? 'tú' : d.organizer}`].filter(Boolean).join(' · ');
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-10">
@@ -50,7 +53,7 @@ export function MatchPanel({ detail: d, title, initialSeat, children }: Props) {
             {m.visibility === 'privado' && <span className="inline-flex items-center gap-1"><Lock aria-hidden="true" size={18} />Privado</span>}
             {d.fixture && <strong className="text-tinta">{d.fixture}</strong>}
             <span>{facts}</span>
-            {m.court && <span>{m.court}</span>}
+            {m.court && <CourtLine court={m.court} />}
           </p>
         </header>
         {/* Quien tiene que contestar a una fecha ve primero la pregunta. */}
@@ -64,13 +67,14 @@ export function MatchPanel({ detail: d, title, initialSeat, children }: Props) {
         />
         {canPick && d.isPlayer && SEATS.some(canTake) && <p className="text-menor text-tinta-suave">Para cambiar de plaza, pulsa una libre.</p>}
         {m.friendly && d.isPlayer && <p className="text-menor text-tinta-suave">Es amistoso: si apuntáis el resultado, no mueve el nivel.</p>}
+        {m.seats.some((s) => s?.provisional) && <p className="text-menor text-tinta-suave">≈ Nivel provisional: lleva menos de 10 partidos.</p>}
         {d.waiting && <p className="font-semibold">{d.waiting}</p>}
         {d.invited && <p>{d.invited}</p>}
         <ErrorText>{error}</ErrorText>
         {children}
       </div>
 
-      <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-8">
+      <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24">
         {!d.mustAnswer && <MainAction detail={d} open={setSheet} />}
         {d.fixture && d.isPlayer && d.status === 'por_resultado' && <NotPlayed matchId={m.id} />}
         {d.isPlayer && d.editable && <CourtBlock detail={d} open={setSheet} />}

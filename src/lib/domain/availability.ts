@@ -1,5 +1,5 @@
 /** «Avísame si sale un partido»: siete días por tres franjas, según la hora de inicio. */
-import { WEEKDAYS_FROM_MONDAY, weekdayOf, type Clock, type Day } from './time';
+import { capital, WEEKDAYS_FROM_MONDAY, weekdayOf, type Clock, type Day } from './time';
 
 export const BANDS = [
   { id: 'manana', name: 'mañana', from: '00:00', hint: 'antes de las 14:00' },
@@ -27,4 +27,18 @@ export function availabilityText({ on, slots }: Availability): string {
   if (!on || slots.length === 0) return 'Avísame si sale un partido';
   if (slots.length > MAX_NAMED) return `Te avisamos en ${slots.length} franjas`;
   return `Te avisamos: ${ALL_SLOTS.filter((s) => slots.includes(s)).map(slotName).join(', ')}`;
+}
+
+const DAYS_IN_WEEK = 7;
+const LIST = new Intl.ListFormat('es', { type: 'conjunction' });
+/** Lo marcado, en frases: «Martes y jueves por la noche. Sábado por la mañana.» */
+export function slotsSummary(slots: ReadonlyArray<SlotKey>): string {
+  if (slots.length === 0) return 'No has marcado ninguna franja.';
+  if (slots.length === ALL_SLOTS.length) return 'Cualquier día, a cualquier hora.';
+  return BANDS.flatMap((b) => {
+    const days = WEEKDAYS_FROM_MONDAY.filter((_, d) => slots.includes(`${d}-${b.id}`));
+    if (days.length === 0) return [];
+    const names = days.length === DAYS_IN_WEEK ? 'todos los días' : LIST.format(days);
+    return [`${capital(names)} por la ${b.name}.`];
+  }).join(' ');
 }

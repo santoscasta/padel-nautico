@@ -106,12 +106,12 @@ describe('en juego', () => {
 it('la fila de Partidos sale siempre y destaca si hay algo abierto o en juego', async () => {
   const id = await club.create('liga');
   const s = await club.state(id);
-  expect(entryOf([s], club.now)).toEqual({ href: `/app/competiciones/${id}`, text: 'Copa de Pádel Náutico · Inscripción hasta el 28 de diciembre', short: 'Copa de Pádel Náutico', live: true });
-  expect(entryOf([s, s], club.now)).toMatchObject({ href: '/app/competiciones', text: expect.stringMatching(/ · y 1 más$/), short: 'Copa de Pádel Náutico · y 1 más' });
+  expect(entryOf([s], club.now)).toEqual({ href: `/app/competiciones/${id}`, text: 'Copa de Pádel Náutico · Inscripción hasta el 28 de diciembre', live: true });
+  expect(entryOf([s, s], club.now)).toMatchObject({ href: '/app/competiciones', text: expect.stringMatching(/ · y 1 más$/) });
   club.at('2026-12-29');
   expect(sectionOf(s, club.now)).toBe('en_juego');
   const gone = await admin.cancelAll(club.deps, 'admin', id, 'No hay parejas.');
-  expect([entryOf([gone], club.now), sectionOf(gone, club.now)]).toEqual([{ href: '/app/competiciones', text: 'Torneos y liga', short: 'Torneos y liga', live: false }, 'terminada']);
+  expect([entryOf([gone], club.now), sectionOf(gone, club.now)]).toEqual([{ href: '/app/competiciones', text: 'Torneos y liga', live: false }, 'terminada']);
   expect(entryOf([], club.now).live).toBe(false);
   expect(MONDAY > '2026-12-29').toBe(true);
 });

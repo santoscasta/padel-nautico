@@ -33,7 +33,7 @@ function Taken({ seat, linked, fresh }: { seat: SeatView; linked: boolean; fresh
     <>
       <Face face={seat} />
       <span className="plaza-texto">
-        <span className="plaza-nombre">{seat.isMe ? 'Tú' : seat.name}</span>
+        <span className="plaza-nombre">{seat.isMe ? 'Tú' : seat.name.replace(/ (?=\S+$)/, '\u00a0')}</span>
         <span className="cifras">{levelText(seat)}</span>
       </span>
     </>
@@ -43,22 +43,26 @@ function Taken({ seat, linked, fresh }: { seat: SeatView; linked: boolean; fresh
   return <Link href={href} className={className} aria-label={seat.isMe ? 'Tú, ver mi perfil' : `Ver perfil de ${seat.name}`}>{inside}</Link>;
 }
 
+/** El nombre accesible empieza por lo que se ve, para que «pulsa Libre» funcione por voz. */
+const spokenAs = (shown: string, label: string): string => `${shown}, ${label[0].toLowerCase()}${label.slice(1)}`;
+
 function Free({ action, name }: { action: FreeSeat | null; name: string }) {
+  const shown = action?.chosen ? 'Elegida' : name;
   const inside = (
     <>
       <span className="plaza-cara" aria-hidden="true">{action && <Plus size={22} strokeWidth={2.5} />}</span>
-      <span className="plaza-texto" aria-hidden="true"><span className="plaza-nombre">{action?.chosen ? 'Elegida' : name}</span></span>
+      <span className="plaza-texto" aria-hidden="true"><span className="plaza-nombre">{shown}</span></span>
     </>
   );
   if (!action) return <div className="plaza plaza-cerrada" aria-hidden="true">{inside}</div>;
   const className = cn('plaza plaza-libre relative z-10', action.chosen && 'plaza-elegida');
-  if (action.href) return <Link href={action.href} className={className} aria-label={action.label}>{inside}</Link>;
-  return <button type="button" onClick={action.onPick} className={className} aria-label={action.label}>{inside}</button>;
+  if (action.href) return <Link href={action.href} className={className} aria-label={spokenAs(shown, action.label)}>{inside}</Link>;
+  return <button type="button" onClick={action.onPick} className={className} aria-label={spokenAs(shown, action.label)}>{inside}</button>;
 }
 
 export function Pista({ seats, big = false, free, linkPlayers = false, justJoined = false, mixed = false }: Props) {
   return (
-    <div>
+    <div className="pista-hueco">
       <ul className="sr-only">{spokenPairs(seats, mixed).map((text) => <li key={text}>{text}</li>)}</ul>
       <div className={cn('pista', big && 'pista-grande')}>
         {([[1, 2], [3, 4]] as const).map((side) => (

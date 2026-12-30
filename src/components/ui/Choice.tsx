@@ -11,13 +11,14 @@ type Props<T extends string> = {
   onChange: (value: T) => void;
   hideLegend?: boolean;
   /** Botones cortos en rejilla, sin círculo. */
-  columns?: 2 | 4;
+  columns?: 2 | 3 | 4;
   error?: string | null;
 };
 
 /** Con el texto ampliado caben menos por fila, en vez de salirse. */
 const GRID = {
   2: 'grid-cols-[repeat(auto-fill,minmax(max(7rem,calc(50%-4px)),1fr))]',
+  3: 'grid-cols-[repeat(auto-fill,minmax(max(6.25rem,calc(33.33%-6px)),1fr))]',
   4: 'grid-cols-[repeat(auto-fill,minmax(max(4rem,calc(25%-6px)),1fr))]',
 } as const;
 
@@ -25,7 +26,7 @@ export function Choice<T extends string>({ name, legend, options, value, onChang
   const errorId = `${name}-error`;
   return (
     <fieldset aria-describedby={error ? errorId : undefined} className="min-w-0">
-      <legend className={hideLegend ? 'sr-only' : 'mb-2 font-jost text-seccion font-semibold'}>{legend}</legend>
+      <legend className={hideLegend ? 'sr-only' : 'leyenda'}>{legend}</legend>
       <div className={cn('grid gap-2', columns && GRID[columns])}>
         {options.map((o) => (
           <label key={o.value} className={cn('opcion', columns && 'opcion-corta')}>
@@ -35,7 +36,7 @@ export function Choice<T extends string>({ name, legend, options, value, onChang
             />
             <span className="min-w-0">
               <span className={cn('block font-semibold', columns && 'text-center')}>{o.label}</span>
-              {o.hint && <span className="block text-menor text-tinta-suave">{o.hint}</span>}
+              {o.hint && <span className={cn('block text-menor text-tinta-suave', columns && 'text-center')}>{o.hint}</span>}
             </span>
           </label>
         ))}

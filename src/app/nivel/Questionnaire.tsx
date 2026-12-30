@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { saveLevel } from '@/app/actions/members';
-import { Calado } from '@/components/profile/Calado';
+import { LevelScale } from '@/components/profile/LevelScale';
 import { Choice } from '@/components/ui/Choice';
 import { ErrorText } from '@/components/ui/Notice';
 import { useAct } from '@/components/ui/useAct';
@@ -28,7 +28,7 @@ export function Questionnaire() {
         <h1 ref={title} tabIndex={-1} className="text-pagina outline-none">
           Tu nivel es <span className="cifras" aria-hidden="true">≈{formatLevel(elo)}</span><span className="sr-only">provisional {formatLevel(elo)}</span>
         </h1>
-        <Calado elo={elo} rated={0} rise />
+        <LevelScale elo={elo} rated={0} rise />
         <p><strong>{band.name}.</strong> {band.text}</p>
         <p>Es un punto de partida. Se ajustará con tus resultados y será provisional hasta que juegues 10 partidos.</p>
         <ErrorText>{error}</ErrorText>

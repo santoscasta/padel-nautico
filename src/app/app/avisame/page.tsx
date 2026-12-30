@@ -15,16 +15,16 @@ export default async function AlertsPage() {
   const deps = await freshDeps();
   const [value, { publicKey }] = await Promise.all([deps.store.social.getAvailability(me.id), pushKeys(deps)]);
   return (
-    <div className="mx-auto flex max-w-[640px] flex-col gap-6">
+    <div className="mx-auto flex max-w-[640px] flex-col gap-5">
       <Back href="/app" />
       <h1 className="text-pagina">Avísame si sale un partido</h1>
       {me.elo === null ? (
         <Empty actions={<Link href="/nivel" className="boton boton-principal">Contestar cinco preguntas</Link>}>Te falta el nivel para poder jugar.</Empty>
       ) : (
         <>
-          <p>Marca cuándo te viene bien. Te avisaremos si sale un partido de tu nivel.</p>
+          <p className="-mt-3">Marca cuándo te viene bien jugar. Puedes cambiarlo cuando quieras.</p>
           <AvailabilityForm initial={value} />
-          <PushPrompt memberId={me.id} publicKey={publicKey} canPostpone={false} text="Los verás en la campana. Para recibirlos en el móvil, activa los avisos." />
+          <PushPrompt memberId={me.id} publicKey={publicKey} canPostpone={false} title={<>Recibir también en este <span className="lg:hidden">móvil</span><span className="hidden lg:inline">dispositivo</span></>} text="Ahora los verás solo en la campana, dentro de la app." />
         </>
       )}
     </div>

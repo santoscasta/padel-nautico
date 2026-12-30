@@ -4,43 +4,22 @@ import { MatchCard } from '@/components/match/MatchCard';
 import { Tag } from '@/components/match/Tag';
 import { Empty } from '@/components/ui/Notice';
 import { formatLevelFine, levelOf } from '@/lib/domain/level';
-import { awaiting, resultOpensAt, statusTag, teamsFromSeats, type Match } from '@/lib/domain/match';
+import { resultOpensAt, statusTag, teamsFromSeats, type Match } from '@/lib/domain/match';
 import type { LevelChange } from '@/lib/domain/rating';
 import { scoreText } from '@/lib/domain/score';
-import { capital, dayCompact, dayShort } from '@/lib/domain/time';
-import { FixtureTasks, fixtureTasksFor } from '@/components/competition/Placed';
+import { dayCompact } from '@/lib/domain/time';
+import { TaskList } from '@/components/match/Tasks';
+import { fixtureTasksFor } from '@/components/competition/Placed';
 import { freshDeps, peopleIn } from '@/lib/queries';
 import { shortName } from '@/lib/service/deps';
 import { requireActive } from '@/lib/session';
 import { outcomeText } from '@/lib/view/played';
 import { matchView, type People } from '@/lib/view/match-view';
-import { joinBlock } from '@/lib/domain/access';
-import { joinNames, limitFrom } from '@/lib/view/text';
-import { seatsFor, waiterOf } from '@/lib/domain/waitlist';
-import { isMyTurn, offerFor } from '@/lib/view/next-step';
+import { hopesOf, myTasks, whenOf } from '@/lib/view/my-tasks';
+import { joinNames } from '@/lib/view/text';
 
 export const metadata: Metadata = { title: 'Mis partidos' };
 const PAGE = 20;
-
-function task(m: Match): string {
-  if (m.status === 'programado') return 'Reserva la pista y apúntala';
-  if (m.status === 'por_resultado') return 'Apunta el resultado';
-  return awaiting(m) && m.status === 'propuesto' ? 'Confirma el resultado' : 'Responde a la otra versión';
-}
-
-function Task({ match: m, text, title }: { match: Match; text: string; title: string }) {
-  return (
-    <div className="relative rounded-tarjeta bg-oro-suave p-4 pr-0">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <Link href={`/app/partidos/${m.id}`} className="text-base font-semibold after:absolute after:inset-0 hover:underline">{text}</Link>
-          <p className="cifras">{title}</p>
-        </div>
-        <Tag tag={statusTag(m)} className="ml-auto flex-none" />
-      </div>
-    </div>
-  );
-}
 
 function PlayedRow({ match: m, me, people, level }: { match: Match; me: string; people: People; level?: LevelChange }) {
   const result = m.final ?? m.proposal;
@@ -74,29 +53,21 @@ export default async function MyMatchesPage({ searchParams }: PageProps<'/app/mi
   const limit = Math.min(200, Math.max(PAGE, Number(ver) || PAGE));
   const deps = await freshDeps();
   const { store, now: clock } = deps;
-  const tasks = await fixtureTasksFor(deps, me.id);
   const now = clock();
-  const [all, hopeful, reported] = await Promise.all([
-    store.listForMember(me.id), store.social.hopefulFor(me.id), store.social.absencesBy(me.id),
+  const [fixtures, all, hopeful, reported] = await Promise.all([
+    fixtureTasksFor(deps, me.id), store.listForMember(me.id), store.social.hopefulFor(me.id), store.social.absencesBy(me.id),
   ]);
   const people = await peopleIn(store, [...all, ...hopeful]);
 
   const who = { id: me.id, elo: me.elo, level: me.elo === null ? null : levelOf(me.elo), gender: me.gender };
-  const canEnter = (m: Match) => joinBlock(m, who, { now, hasLink: false, busyThatDay: all.some((x) => x.day === m.day) }) === null;
-  const turns = hopeful.filter((m) => offerFor(m, me.id) === 'turno');
-  const lastCalls = hopeful.filter((m) => !turns.includes(m) && waiterOf(m, me.id) && seatsFor(m, me.id) > 0 && canEnter(m));
-  const invites = hopeful.filter((m) => offerFor(m, me.id) === 'invitacion' && !lastCalls.includes(m) && canEnter(m));
-  const waiting = hopeful.filter((m) => !turns.includes(m) && !lastCalls.includes(m) && waiterOf(m, me.id));
-  // Quien ha dicho que alguien no vino ya no tiene que apuntar el resultado.
-  const excused = (m: Match) => m.status === 'por_resultado' && reported.some((a) => a.matchId === m.id);
-  const todo = all.filter((m) => isMyTurn(m, me.id, now) && !excused(m));
-  const rest = all.filter((m) => !todo.includes(m));
+  const tasks = myTasks({ mine: all, hopeful, excused: reported.map((a) => a.matchId), fixtures, who, now });
+  const { waiting } = hopesOf({ mine: all, hopeful, who, now });
+  // Un partido por jugar sale siempre entero, aunque además haya algo que hacer con él.
   const isNext = (m: Match) => m.status === 'programado' || (m.status === 'por_resultado' && now < resultOpensAt(m));
-  const next = rest.filter(isNext);
-  const played = rest.filter((m) => !isNext(m)).toReversed();
+  const next = all.filter(isNext);
+  const played = all.filter((m) => !isNext(m) && !tasks.some((t) => t.match === m.id)).toReversed();
   const shown = played.slice(0, limit);
   const levels = new Map((await store.levelsIn(shown.map((m) => m.id))).filter((l) => l.memberId === me.id).map((l) => [l.matchId, l]));
-  const title = (m: Match) => `${capital(dayShort(m.day))}, ${m.time}`;
 
   return (
     <div className="mx-auto flex max-w-[640px] flex-col gap-8">
@@ -107,22 +78,16 @@ export default async function MyMatchesPage({ searchParams }: PageProps<'/app/mi
           <Link href="/app/partidos/nuevo" className="boton boton-secundario">Crear partido</Link>
         </>}>Todavía no tienes partidos. Busca uno de tu nivel o crea el tuyo.</Empty>
       )}
-      {tasks.length + todo.length + turns.length + lastCalls.length + invites.length > 0 && (
+      {tasks.length > 0 && (
         <section aria-labelledby="te-toca" className="flex flex-col gap-3">
           <h2 id="te-toca" className="text-seccion">Te toca a ti</h2>
-          <FixtureTasks tasks={tasks} />
-          {turns.map((m) => (
-            <Task key={m.id} match={m} text="Tienes plaza: contesta" title={`${title(m)} · Hasta ${limitFrom(waiterOf(m, me.id)?.until ?? 0, now)}`} />
-          ))}
-          {lastCalls.map((m) => <Task key={m.id} match={m} title={title(m)} text="Hay una plaza libre: entra quien llegue antes" />)}
-          {todo.map((m) => <Task key={m.id} match={m} title={title(m)} text={task(m)} />)}
-          {invites.map((m) => <Task key={m.id} match={m} title={title(m)} text="Te invitan a un partido" />)}
+          <TaskList tasks={tasks} />
         </section>
       )}
       {next.length > 0 && (
         <section aria-labelledby="proximos" className="flex flex-col gap-3">
           <h2 id="proximos" className="text-seccion">Próximos</h2>
-          {next.map((m) => <MatchCard key={m.id} match={matchView(m, people, me.id)} title={title(m)} />)}
+          {next.map((m) => <MatchCard key={m.id} match={matchView(m, people, me.id)} title={whenOf(m)} />)}
         </section>
       )}
       {waiting.length > 0 && (
@@ -131,7 +96,7 @@ export default async function MyMatchesPage({ searchParams }: PageProps<'/app/mi
           {waiting.map((m) => (
             <div key={m.id} className="flex flex-col gap-2">
               <p>Eres el {m.waiting.findIndex((w) => w.memberId === me.id) + 1}.º de la lista de espera.</p>
-              <MatchCard match={matchView(m, people, me.id)} title={title(m)} />
+              <MatchCard action="en-espera" match={matchView(m, people, me.id)} title={whenOf(m)} />
             </div>
           ))}
         </section>

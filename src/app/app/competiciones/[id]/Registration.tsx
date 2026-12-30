@@ -21,7 +21,7 @@ function PairList({ title, pairs, people, me }: { title: string; pairs: Readonly
       <ul className="tarjeta px-4 py-1 sm:columns-2 sm:gap-8">
         {pairs.map((p) => {
           const line = pairLine(p, people, me);
-          return <li key={p.id} className="break-inside-avoid border-t border-linea py-3 first:border-t-0"><PairNames pair={line} className={line.mine ? 'font-semibold' : undefined} /></li>;
+          return <li key={p.id} className="break-inside-avoid border-t border-linea py-3 first:border-t-0 sm:border-t-0"><PairNames pair={line} className={line.mine ? 'font-semibold' : undefined} /></li>;
         })}
       </ul>
     </section>

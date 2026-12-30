@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Empty } from '@/components/ui/Notice';
+import { dayToCreate } from '@/lib/view/create-day';
 import { hasLead } from '@/lib/domain/commands';
 import { addDays, BOOKING_REMINDER_MS, bookingOpensAt, dayOf, MAX_DAYS_AHEAD, momentText, weekdayOf, type Day } from '@/lib/domain/time';
 import { freshDeps } from '@/lib/queries';
@@ -12,7 +13,8 @@ import { seatView } from '@/lib/view/match-view';
 import { shortName } from '@/lib/service/deps';
 import { canRepeat, repeatInvitees } from '@/lib/service/seats';
 import { redirect } from 'next/navigation';
-import { CreateForm, type DayChoice, type Repeat } from './CreateForm';
+import { CreateForm } from './CreateForm';
+import type { DayChoice, Repeat } from './types';
 
 export const metadata: Metadata = { title: 'Crear partido' };
 
@@ -65,9 +67,11 @@ export default async function NewMatchPage({ searchParams }: PageProps<'/app/par
     };
   }));
 
+  const { day: initialDay, gone } = dayToCreate(days, repeat?.day ?? dia);
+
   return (
     <div className="mx-auto max-w-xl lg:max-w-none">
-      <h1 className="mb-6 text-pagina">{repeat ? 'Repetir partido' : 'Crear partido'}</h1>
+      <h1 className="mb-5 text-pagina">{repeat ? 'Repetir partido' : 'Crear partido'}</h1>
       {me.elo === null ? (
         <Empty actions={<Link href="/nivel" className="boton boton-principal">Contestar cinco preguntas</Link>}>
           Antes de jugar, contesta cinco preguntas para saber tu nivel.
@@ -75,7 +79,7 @@ export default async function NewMatchPage({ searchParams }: PageProps<'/app/par
       ) : (
         <CreateForm
           repeat={repeat} companions={companions.filter((p) => p.status === 'aprobado').map((p) => ({ id: p.id, name: shortName(p), hint: levelHint(p), elo: p.elo, kinds: KINDS.filter((k) => kindFits(k, p.gender)) }))}
-          days={days} initialDay={days.find((d) => d.day === (repeat?.day ?? dia))?.day ?? today} elo={me.elo} gender={me.gender}
+          days={days} initialDay={initialDay} gone={gone} elo={me.elo} gender={me.gender}
           me={seatView(me, me.id, 1, me.id, false)}
         />
       )}

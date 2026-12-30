@@ -1,0 +1,68 @@
+/* Calendario: los ocho días a la vez. Si no caben (letra grande o más días), la tira se desplaza. */
+.calendario {
+  position: relative; display: grid; grid-template-columns: repeat(var(--dias, 8), minmax(max(2.125rem, calc(2.125 * var(--unidad))), 1fr));
+  gap: 2px 0; overflow-x: auto; scrollbar-width: none; padding: 4px; margin: -4px;
+}
+.calendario::-webkit-scrollbar { display: none; }
+.calendario-mes { grid-row: 1; padding-inline-start: 6px; font-size: var(--text-etiqueta); line-height: 18px; font-weight: 600; color: var(--color-tinta-suave); white-space: nowrap; }
+.dia {
+  position: relative; grid-row: 2; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px;
+  min-width: 0; min-height: 84px; padding: 8px 0 6px; border-radius: var(--radius-campo); text-align: center; transition: background-color 150ms linear;
+}
+.dia-semana { font-size: min(var(--text-etiqueta), 20px); line-height: 18px; font-weight: 600; color: var(--color-tinta-suave); }
+.dia-numero { font-size: min(calc(1.5 * var(--unidad)), 34px); line-height: 28px; }
+.dia-hoy .dia-semana { color: var(--color-cesped); }
+.dia-hoy .dia-numero { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; text-decoration-color: var(--color-cesped); }
+.dia-cuenta {
+  min-width: 22px; padding-inline: 6px; border-radius: 11px; background: var(--color-brote); color: var(--color-cesped-hondo);
+  font-size: var(--text-etiqueta); line-height: 22px;
+}
+.dia-ajena { background: none; box-shadow: inset 0 0 0 1.5px var(--color-borde); color: var(--color-tinta-suave); }
+.dia:hover { background: var(--color-brote); }
+.dia[aria-current], .dia:has(input:checked) { background: var(--color-cesped-hondo); color: var(--color-blanco); }
+:is(.dia[aria-current], .dia:has(input:checked)) .dia-semana { color: var(--color-blanco); }
+:is(.dia[aria-current], .dia:has(input:checked)) .dia-numero { text-decoration-color: var(--color-oro); }
+:is(.dia[aria-current], .dia:has(input:checked)) .dia-cuenta { background: var(--color-blanco); color: var(--color-cesped-hondo); box-shadow: none; }
+.dia:has(input:focus-visible) { outline: 3px solid var(--color-rio); outline-offset: 1px; }
+.dia-breve { min-height: 64px; }
+.dia-palabra { display: none; }
+@media (min-width: 1024px) {
+  .calendario { column-gap: 8px; }
+  .calendario-mes { padding-inline-start: 0; }
+  .dia:not(.dia-breve) { min-height: 96px; background: var(--color-blanco); box-shadow: 0 0 0 1px var(--color-linea); }
+  .dia:not(.dia-breve):hover { background: var(--color-brote); }
+  .dia:not(.dia-breve)[aria-current] { background: var(--color-cesped-hondo); box-shadow: none; }
+}
+@media (min-width: 1280px) { .dia-palabra { display: inline; } }
+
+/* Dos o tres opciones que se excluyen, en una sola pieza. */
+.segmentos { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 14px; background: var(--color-linea); }
+.segmento {
+  position: relative; flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px 14px;
+  border-radius: 10px; font-size: var(--text-menor); font-weight: 600; text-align: center;
+}
+.segmento:hover { background: rgb(255 255 255 / 0.5); }
+.segmento[aria-current] { background: var(--color-blanco); box-shadow: inset 0 0 0 2px var(--color-cesped); }
+
+/* Tu próximo partido */
+.proximo {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 14px 16px; border-radius: var(--radius-tarjeta);
+  background: var(--color-tinta); color: var(--color-blanco); transition: background-color 150ms linear;
+}
+.proximo:hover { background: var(--color-rio); }
+.caras { display: flex; --cara: 32px; }
+.caras > .plaza-cara:not(:first-child) { margin-left: -4px; }
+.proximo .plaza-cara { box-shadow: 0 0 0 2px var(--color-tinta); }
+.caras > .hueco { background: var(--color-oro); color: var(--color-tinta); }
+
+/* Las filas de «más»: enlaces con una línea entre ellas, sin caja propia. */
+.fila {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 10px 16px; font-weight: 600; text-align: left;
+  border-top: 1px solid var(--color-linea); outline-offset: -3px; transition: background-color 150ms linear;
+}
+.fila:first-child { border-top: 0; }
+.fila:hover { background: var(--color-niebla); }
+/* Algo abierto o en juego: solo el icono va en oro. */
+.fila-viva > svg:first-child { box-sizing: content-box; padding: 6px; margin: -6px; border-radius: 10px; background: var(--color-oro); }
+.fila-urgente { background: var(--color-oro-suave); }
+.fila-urgente:hover { background: var(--color-oro); }

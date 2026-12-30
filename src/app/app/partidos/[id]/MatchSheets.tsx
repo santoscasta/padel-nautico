@@ -7,7 +7,7 @@ import { Confirm } from '@/components/ui/Confirm';
 import type { RangeKind } from '@/lib/domain/level';
 import type { SameKind } from '@/lib/domain/commands';
 import { COURTS, seatFits, type Seat } from '@/lib/domain/match';
-import { rangeOptions, sameKindOptions } from '../nuevo/CreateForm';
+import { rangeOptions, sameKindOptions } from '../nuevo/options';
 import { BookingSheet } from './BookingSheet';
 import { holderText } from './CourtBlock';
 import type { MatchDetail } from './detail';

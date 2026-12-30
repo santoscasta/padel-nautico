@@ -4,13 +4,20 @@
   --alto: 136px; --cara: 36px; --saque: 30.5%;
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: var(--alto);
   isolation: isolate; color: var(--color-blanco); background-color: var(--color-cesped);
-  background-image: repeating-linear-gradient(90deg, rgb(76 163 71 / 0.14) 0 28px, transparent 28px 56px);
   border: 2px solid var(--color-blanco); border-radius: var(--radius-pista); box-shadow: 0 0 0 4px var(--color-cesped);
   margin: 4px;
 }
 .pista-grande { --alto: 216px; --cara: 56px; }
 /* Con sitio, la pista grande guarda la proporción real: 20 × 10 m. */
 @media (min-width: 64rem) { .pista-grande { aspect-ratio: 2 / 1; } }
+/* En una tarjeta estrecha la cara se acerca al fondo para que el nombre quepa entero. */
+.pista-hueco { container-type: inline-size; }
+@container (max-width: 20rem) {
+  .pista:not(.pista-grande) { --saque: 22%; --cara: 32px; }
+  .pista:not(.pista-grande) .plaza { column-gap: 6px; }
+  .pista:not(.pista-grande) .pista-lado:first-child .plaza { padding-right: 4px; }
+  .pista:not(.pista-grande) .pista-lado:last-child .plaza { padding-left: 4px; }
+}
 /* Red */
 .pista::before {
   content: ""; position: absolute; z-index: -1; top: -4px; bottom: -4px; left: 50%; width: 3px; margin-left: -1.5px;
@@ -37,7 +44,8 @@
 .plaza-nombre { display: block; overflow-wrap: break-word; font-weight: 600; }
 /* Tapa la línea de la pista cuando el texto cae encima. */
 .plaza-texto > span { display: block; width: fit-content; min-width: min(var(--cara), 100%); max-width: 100%; background: var(--color-cesped); }
-.plaza-elegida .plaza-texto > span { background: none; }
+.plaza-texto > span:last-child { box-shadow: 0 5px 0 var(--color-cesped); }
+.plaza-elegida .plaza-texto > span { background: none; box-shadow: none; }
 .plaza-cara {
   display: grid; place-items: center; flex: none; width: var(--cara); height: var(--cara); overflow: hidden; border-radius: 50%;
   box-shadow: 0 0 0 2px var(--color-blanco); background: var(--color-cielo-suave); color: var(--color-tinta);
@@ -50,6 +58,7 @@
 .plaza-cerrada .plaza-cara { background: var(--color-cesped); box-shadow: none; border: 2px dashed var(--color-blanco); }
 .plaza-elegida { background: rgb(15 47 61 / 0.28); }
 .plaza-nueva .plaza-cara { animation: caer 320ms var(--ease-pala); }
+.plaza-elegida .plaza-cara { animation: marcar 200ms var(--ease-pala); }
 a.plaza:hover .plaza-nombre { text-decoration: underline; text-underline-offset: 3px; }
 
 .cara { --cara: 40px; }

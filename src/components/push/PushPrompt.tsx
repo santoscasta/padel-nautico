@@ -1,5 +1,5 @@
 'use client';
-import { useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ErrorText } from '@/components/ui/Notice';
 import { IphoneHelp } from './IphoneHelp';
 import { usePush } from './usePush';
@@ -9,10 +9,10 @@ const PAUSE_MS = 30 * 24 * 60 * 60 * 1000;
 const noChange = () => () => {};
 const isPaused = () => Date.now() - Number(localStorage.getItem(LATER) ?? 0) < PAUSE_MS;
 
-type Props = { memberId: string; publicKey: string; text?: string; canPostpone?: boolean };
+type Props = { memberId: string; publicKey: string; title?: ReactNode; text?: string; canPostpone?: boolean };
 
 /** Ofrece activar los avisos si este dispositivo aún no los tiene. */
-export function PushPrompt({ memberId, publicKey, text = '¿Te avisamos si cambia algo?', canPostpone = true }: Props) {
+export function PushPrompt({ memberId, publicKey, title, text = '¿Te avisamos si cambia algo?', canPostpone = true }: Props) {
   const { state, pending, error, enable } = usePush(memberId, publicKey);
   const paused = useSyncExternalStore(noChange, isPaused, () => true);
   const [closed, setClosed] = useState(false);
@@ -24,7 +24,7 @@ export function PushPrompt({ memberId, publicKey, text = '¿Te avisamos si cambi
   };
   return (
     <section aria-label="Avisos" className="flex flex-col gap-3 rounded-campo bg-cielo-suave p-4">
-      <p className="font-semibold">{text}</p>
+      {title ? <div><h2 className="text-seccion">{title}</h2><p>{text}</p></div> : <p className="font-semibold">{text}</p>}
       <div className="flex flex-wrap gap-3">
         <button type="button" className="boton boton-secundario" disabled={pending} onClick={() => (state === 'instalar' ? setHelp(true) : void enable())}>Activar avisos</button>
         {canPostpone && <button type="button" className="boton boton-secundario" onClick={later}>Ahora no</button>}

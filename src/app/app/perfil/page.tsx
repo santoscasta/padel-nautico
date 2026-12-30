@@ -1,116 +1,99 @@
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { signOut } from '@/app/actions/session';
 import { Face } from '@/components/match/Pista';
-import { Calado } from '@/components/profile/Calado';
 import { DeleteAccount } from '@/components/profile/DeleteAccount';
 import { InstallApp } from '@/components/profile/InstallApp';
+import { LevelTrend } from '@/components/profile/LevelTrend';
 import { MailSwitch } from '@/components/profile/MailSwitch';
+import { PlayerCard } from '@/components/profile/PlayerCard';
 import { PushSwitch } from '@/components/push/PushSwitch';
 import { Count } from '@/components/shell/Nav';
 import { Empty } from '@/components/ui/Notice';
-import { canSendMail, isDemo } from '@/lib/env';
-import { formatLevelFine, isProvisional, levelBand, PROVISIONAL_MATCHES } from '@/lib/domain/level';
-import { clockOf, dayCompact, dayOf } from '@/lib/domain/time';
+import type { Match } from '@/lib/domain/match';
 import { isStaff } from '@/lib/domain/roles';
+import { capital, dayShort } from '@/lib/domain/time';
+import { canSendMail, isDemo } from '@/lib/env';
 import { freshDeps, pendingFor } from '@/lib/queries';
-import { fullName } from '@/lib/service/deps';
 import { pushKeys } from '@/lib/service/push';
 import { requireActive } from '@/lib/session';
-import type { LevelEntry, Member } from '@/lib/store/types';
-import { faceOf } from '@/lib/view/match-view';
+import { faceOf, matchView } from '@/lib/view/match-view';
 
 export const metadata: Metadata = { title: 'Mi perfil' };
 
-function reliability(rated: number): string {
-  const left = PROVISIONAL_MATCHES - rated;
-  if (!isProvisional(rated)) return 'Estable';
-  return left === 1 ? 'Provisional: te falta 1 partido para que sea estable' : `Provisional: te faltan ${left} partidos para que sea estable`;
+const Go = ({ href, children }: { href: string; children: ReactNode }) => (
+  <Link href={href} className="fila"><span className="min-w-0">{children}</span><ChevronRight aria-hidden="true" className="flex-none" /></Link>
+);
+
+const Group = ({ id, title, children }: { id: string; title: string; children: ReactNode }) => (
+  <section aria-labelledby={id} className="flex flex-col gap-2">
+    <h2 id={id} className="text-seccion">{title}</h2>
+    <div className="tarjeta overflow-hidden">{children}</div>
+  </section>
+);
+
+function Upcoming({ matches, me }: { matches: ReadonlyArray<Match>; me: string }) {
+  if (matches.length === 0) return <Go href="/app">Buscar partido</Go>;
+  return matches.map((m, i) => (
+    <Go key={m.id} href={`/app/partidos/${m.id}`}>
+      {i === 0 && <span className="block text-menor font-normal text-tinta-suave">{matches.length > 1 ? 'Próximos partidos' : 'Próximo partido'}</span>}
+      <span className="cifras block">{capital(dayShort(m.day))}, {m.time}</span>
+      <span className="block text-menor font-normal text-tinta-suave">{matchView(m, new Map(), me).tag.text}</span>
+    </Go>
+  ));
 }
 
-function LevelCard({ me, elo }: { me: Member; elo: number }) {
-  const band = levelBand(elo);
-  return (
-    <section className="tarjeta flex flex-col gap-4 p-5" aria-labelledby="nivel">
-      <h2 id="nivel" className="text-seccion">Nivel {band.name.toLowerCase()}</h2>
-      <p className="cifras whitespace-nowrap text-nivel text-cesped"><span aria-hidden="true">{isProvisional(me.rated) && '≈'}</span>{formatLevelFine(elo)}</p>
-      <Calado elo={elo} rated={me.rated} />
-      <p>{band.text}</p>
-      <p className="font-semibold">{reliability(me.rated)}</p>
-      <dl className="flex gap-8 border-t border-linea pt-4">
-        <div className="flex flex-col-reverse"><dt className="text-menor text-tinta-suave">Jugados</dt><dd className="cifras text-hora">{me.played}</dd></div>
-        <div className="flex flex-col-reverse"><dt className="text-menor text-tinta-suave">Ganados</dt><dd className="cifras text-hora">{me.won}</dd></div>
-      </dl>
-    </section>
-  );
-}
-
-function Changes({ entries }: { entries: ReadonlyArray<LevelEntry> }) {
-  const word = { gana: 'Ganaste', pierde: 'Perdiste', empata: 'Empate', ajuste: 'Ajuste de un administrador' } as const;
-  return (
-    <section className="tarjeta p-5" aria-labelledby="cambios">
-      <h2 id="cambios" className="mb-2 text-seccion">Últimos cambios</h2>
-      <ul>
-        {entries.map((l) => {
-          const inside = (
-            <>
-              <span><time dateTime={dayOf(l.createdAt)} title={clockOf(l.createdAt)} className="cifras mr-3">{dayCompact(dayOf(l.createdAt))}</time>{word[l.outcome]}</span>
-              <span className="cifras">{formatLevelFine(l.before)} → {formatLevelFine(l.after)}</span>
-            </>
-          );
-          const line = 'flex min-h-12 flex-wrap items-center justify-between gap-x-3 py-2';
-          return (
-            <li key={l.matchId ?? l.createdAt} className="border-t border-linea first:border-t-0">
-              {l.matchId ? <Link href={`/app/partidos/${l.matchId}`} className={`${line} hover:underline`}>{inside}</Link> : <p className={line}>{inside}</p>}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-const row = 'flex min-h-14 w-full items-center justify-between gap-3 border-t border-linea px-5 py-2 text-left font-semibold first:border-t-0 hover:bg-niebla -outline-offset-3';
+const HOW = 'Va de 1,0 a 7,0. Sube si ganas y baja si pierdes, y se mueve más cuando el resultado sorprende. Los primeros 10 partidos es provisional y cambia más deprisa. Solo cuentan los resultados confirmados, y los amistosos no lo mueven. Un administrador puede ajustarlo si no encaja contigo; en ese caso te avisamos con el motivo.';
+const HISTORY = 20;
+const NEXT_SHOWN = 3;
+const FACES = 5;
 
 export default async function ProfilePage() {
   const { member: me, role } = await requireActive();
   const deps = await freshDeps();
-  const [entries, pending, { publicKey }] = await Promise.all([
-    deps.store.levelsOf(me.id, 5), isStaff(role) ? pendingFor(role) : null, pushKeys(deps),
+  const { store } = deps;
+  const [entries, pending, { publicKey }, all, companionIds] = await Promise.all([
+    store.levelsOf(me.id, HISTORY), isStaff(role) ? pendingFor(role) : null, pushKeys(deps), store.listForMember(me.id), store.social.companions(me.id),
   ]);
+  const companions = (await store.getMembers(companionIds.slice(0, FACES))).filter((p) => p.status === 'aprobado');
+  const next = all.filter((m) => m.status === 'programado').slice(0, NEXT_SHOWN);
   const work = pending?.total ?? 0;
+  const canRetake = me.rated === 0 && me.elo !== null && !entries.some((l) => l.outcome === 'ajuste');
 
   return (
-    <div className="mx-auto grid max-w-xl items-start gap-6 lg:max-w-none lg:grid-cols-2 lg:gap-10">
+    <div className="mx-auto grid max-w-xl items-start gap-6 lg:max-w-none lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
       <div className="flex min-w-0 flex-col gap-6">
-        <header className="flex flex-wrap items-center gap-4">
-          <span className="cara [--cara:64px]"><Face face={faceOf(me)} /></span>
-          <h1 className="min-w-0 break-words text-pagina">{fullName(me)}</h1>
-        </header>
-        {me.elo === null
-          ? <Empty actions={<Link href="/nivel" className="boton boton-principal">Contestar cinco preguntas</Link>}>Te falta el nivel para poder jugar.</Empty>
-          : <LevelCard me={me} elo={me.elo} />}
-        {entries.length > 0 && <Changes entries={entries} />}
+        <PlayerCard me={me} />
+        {me.elo === null && <Empty actions={<Link href="/nivel" className="boton boton-principal">Contestar cinco preguntas</Link>}>Te falta el nivel para poder jugar.</Empty>}
+        {entries.length > 0 && <LevelTrend entries={entries} />}
       </div>
 
       <div className="flex min-w-0 flex-col gap-6">
-        <section className="tarjeta overflow-hidden" aria-label="Opciones">
-          {isStaff(role) && <Link href="/app/admin" className={row}><span>Administración {work > 0 && <Count n={work} label="pendientes" />}</span><ChevronRight aria-hidden="true" /></Link>}
-          <Link href="/app/perfil/editar" className={row}>Editar perfil<ChevronRight aria-hidden="true" /></Link>
-          <PushSwitch memberId={me.id} publicKey={publicKey} className={row} />
-          <Link href="/app/avisame" className={row}>Avísame si sale un partido<ChevronRight aria-hidden="true" /></Link>
-          <Link href="/app/companeros" className={row}>Compañeros<ChevronRight aria-hidden="true" /></Link>
-          <Link href="/app/competiciones" className={row}>Torneos y liga<ChevronRight aria-hidden="true" /></Link>
-          {me.rated === 0 && me.elo !== null && !entries.some((l) => l.outcome === 'ajuste') && <Link href="/nivel" className={row}>Repetir cuestionario<ChevronRight aria-hidden="true" /></Link>}
+        {isStaff(role) && <div className="tarjeta overflow-hidden"><Go href="/app/admin">Administración {work > 0 && <Count n={work} label="pendientes" />}</Go></div>}
+        <Group id="mi-juego" title="Mi juego">
+          <Upcoming me={me.id} matches={next} />
+          <Go href="/app/companeros">
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">Compañeros
+              {companions.length > 0 && <span className="caras cara [--cara:32px]" aria-hidden="true">{companions.map((p) => <Face key={p.id} face={faceOf(p)} />)}</span>}
+            </span>
+          </Go>
+          <Go href="/app/competiciones">Torneos y liga</Go>
           <details className="plegado border-t border-linea">
-            <summary className={row}>Cómo funciona el nivel<ChevronDown aria-hidden="true" /></summary>
-            <p className="px-5 pb-5">Va de 1,0 a 7,0. Sube si ganas y baja si pierdes, y se mueve más cuando el resultado sorprende. Solo cuentan los resultados confirmados, y los amistosos no lo mueven. Un administrador puede ajustarlo si no encaja contigo; en ese caso te avisamos con el motivo.</p>
+            <summary className="fila">Cómo funciona el nivel<ChevronDown aria-hidden="true" /></summary>
+            <p className="px-4 pb-5">{HOW}</p>
           </details>
-          {(canSendMail() || isDemo()) && <MailSwitch on={me.mail} className={row} />}
-          <InstallApp className={row} />
-          <Link href="/privacidad" className={row}>Privacidad<ChevronRight aria-hidden="true" /></Link>
-        </section>
+          {canRetake && <Go href="/nivel">Repetir cuestionario</Go>}
+        </Group>
+        <Group id="ajustes" title="Ajustes">
+          <Go href="/app/perfil/editar">Editar perfil</Go>
+          <Go href="/app/avisame">Avísame si sale un partido</Go>
+          <PushSwitch memberId={me.id} publicKey={publicKey} className="fila" />
+          {(canSendMail() || isDemo()) && <MailSwitch on={me.mail} className="fila" />}
+          <InstallApp className="fila" />
+          <Go href="/privacidad">Privacidad</Go>
+        </Group>
         <div className="flex flex-wrap gap-3">
           <form action={signOut}><button className="boton boton-secundario">Salir</button></form>
           <DeleteAccount />
