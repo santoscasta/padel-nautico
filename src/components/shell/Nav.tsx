@@ -70,7 +70,7 @@ export function TopNav({ admin }: { admin: { pending: number } | null }) {
           </li>
         )}
         <li className={cn('ml-auto border-y-3 border-transparent py-1', current === 'crear' && 'border-b-oro')}>
-          <Link href={create} aria-current={current === 'crear' ? 'page' : undefined} className="boton boton-oro min-h-12 whitespace-nowrap max-xl:px-4">Crear{' '}<span className={cn(admin && 'max-xl:hidden')}>partido</span></Link>
+          <Link href={create} aria-current={current === 'crear' ? 'page' : undefined} className="boton boton-oro min-h-12 whitespace-nowrap max-xl:px-4"><span>Crear<span className={cn(admin && 'max-xl:hidden')}> partido</span></span></Link>
         </li>
       </ul>
     </nav>
