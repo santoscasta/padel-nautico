@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { bottomTab, sectionOf } from '../nav';
+
+describe('en qué parte del menú está cada pantalla', () => {
+  it.each([
+    ['/app', 'partidos'],
+    ['/app/partidos/abc', 'partidos'],
+    ['/app/partidos/abc/resultado', 'partidos'],
+    ['/app/avisame', 'partidos'],
+    ['/app/competiciones', 'partidos'],
+    ['/app/competiciones/abc/cruces/def', 'partidos'],
+    ['/app/socios/abc', 'partidos'],
+    ['/app/partidos/nuevo', 'crear'],
+    ['/app/mis-partidos', 'mis-partidos'],
+    ['/app/perfil', 'perfil'],
+    ['/app/perfil/editar', 'perfil'],
+    ['/app/companeros', 'perfil'],
+    ['/app/admin', 'admin'],
+    ['/app/avisos', 'avisos'],
+  ])('%s va en %s', (path, section) => {
+    expect(sectionOf(path)).toBe(section);
+  });
+
+  it('no marca nada en una dirección que no conoce', () => {
+    expect(sectionOf('/app/otra')).toBeNull();
+    expect(sectionOf('/app/avisosviejos')).toBeNull();
+  });
+
+  it('en el móvil, Administración cuelga de Perfil porque no tiene sitio propio', () => {
+    expect(bottomTab('/app/admin')).toBe('perfil');
+    expect(bottomTab('/app/companeros')).toBe('perfil');
+    expect(bottomTab('/app')).toBe('partidos');
+  });
+});

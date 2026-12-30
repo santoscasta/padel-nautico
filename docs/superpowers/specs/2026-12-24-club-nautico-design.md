@@ -220,7 +220,7 @@ En un privado se omite la frase del nivel; si está completo, la de plazas. El e
 
 `/` lleva a `/app` con sesión y a `/login` sin ella. Redirecciones: `/app/me` → `/app/perfil`, `/app/notifications` → `/app/avisos`, `/app/players/[id]`, `/app/leaderboard`, `/app/tournaments/*` e `/invite/*` → `/app`.
 
-**Navegación móvil:** barra inferior con cuatro destinos con texto: **Partidos · Crear · Mis partidos · Perfil**. Arriba, la marca y la campana de avisos con contador. **Escritorio (desde 1024 px):** los mismos destinos en la cabecera, con «Crear partido» como botón a la derecha; sin barra inferior. «Administración» aparece en Perfil y en la cabecera de escritorio, con el número de asuntos pendientes.
+**Navegación móvil:** barra inferior con cuatro destinos con texto: **Partidos · Crear · Mis partidos · Perfil**. Arriba, la marca y la campana de avisos con contador. **Escritorio (desde 1024 px):** los mismos destinos en la cabecera, con «Crear partido» como botón a la derecha; sin barra inferior. «Administración» aparece en Perfil y en la cabecera de escritorio, con el número de asuntos pendientes. Siempre se marca dónde estás: torneos y «Avísame» cuentan como Partidos; compañeros, como Perfil; Administración, en el móvil, también como Perfil.
 ### 4.2 Reglas comunes de estados
 - **Carga:** siluetas con la forma del contenido, sin girador. Los botones en curso dicen «Guardando…» y no se repiten.
 - **Error al cargar:** «No hemos podido cargar esto. Comprueba tu conexión.» y botón «Reintentar».

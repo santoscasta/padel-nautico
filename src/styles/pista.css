@@ -23,8 +23,8 @@
   display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 4px 8px; min-width: 0; min-height: 48px; padding: 6px 8px 6px var(--hueco);
   text-align: left; font-size: var(--text-menor); line-height: 1.2;
 }
-/* Si no caben cuatro letras al lado del avatar, el nombre baja debajo y la pista crece. */
-.plaza-texto { min-width: 0; flex: 1 1 4em; }
+/* Si la palabra más larga no cabe al lado del avatar, el nombre baja debajo y la pista crece: no se parte. */
+.plaza-texto { width: min-content; min-width: 0; max-width: 100%; flex: 1 1 auto; }
 .plaza-nombre { display: block; overflow-wrap: break-word; font-weight: 600; }
 /* Tapa la línea de la pista cuando el texto cae encima. */
 .plaza-texto > span { display: block; width: fit-content; max-width: 100%; background: var(--color-cesped); }

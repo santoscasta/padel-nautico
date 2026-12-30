@@ -1,8 +1,7 @@
 import Link from 'next/link';
-import { Bell } from 'lucide-react';
 import { Brand, River } from '@/components/brand/Brand';
 import { PushSync } from '@/components/push/PushSync';
-import { BottomNav, Count, TopNav } from '@/components/shell/Nav';
+import { BottomNav, NoticesLink, TopNav } from '@/components/shell/Nav';
 import { ToastProvider } from '@/components/ui/Toast';
 import { isStaff } from '@/lib/domain/roles';
 import { freshDeps, pendingFor } from '@/lib/queries';
@@ -21,11 +20,7 @@ export default async function AppLayout({ children }: LayoutProps<'/app'>) {
         <div className="mx-auto flex min-h-16 max-w-[1200px] items-center gap-6 px-4 lg:min-h-20 lg:px-8">
           <Link href="/app" aria-label="Pádel Náutico, ver partidos"><Brand /></Link>
           <TopNav admin={admin} />
-          <Link href="/app/avisos" className="relative ml-auto grid size-12 place-items-center rounded-campo text-blanco hover:bg-cesped-hondo lg:ml-0">
-            <Bell aria-hidden="true" size={26} />
-            <span className="sr-only">Avisos</span>
-            {unread > 0 && <span className="absolute right-0 top-0"><Count n={unread} label="sin leer" /></span>}
-          </Link>
+          <NoticesLink unread={unread} />
         </div>
       </header>
       <River />

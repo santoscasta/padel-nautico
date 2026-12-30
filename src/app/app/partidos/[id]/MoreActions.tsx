@@ -9,6 +9,9 @@ import type { SheetName } from './MatchSheets';
 
 type Props = { detail: MatchDetail; open: (sheet: SheetName) => void };
 
+/** La raya separa de lo de arriba; en escritorio sobra si encima no hay nada o solo la acción principal, vacía y oculta. */
+const BLOCK = 'flex flex-col gap-3 border-t border-linea pt-6 lg:first:border-t-0 lg:first:pt-0 lg:[div:empty+&]:border-t-0 lg:[div:empty+&]:pt-0';
+
 export function MoreActions({ detail: d, open }: Props) {
   const free = d.view.seats.some((s) => !s);
   const { run, pending, error } = useAct();
@@ -29,7 +32,7 @@ export function MoreActions({ detail: d, open }: Props) {
       )}
       {d.canInvite && link('Invitar a compañeros', 'invitar')}
       {(d.repeat || d.savable.length > 0 || d.absences) && (
-        <section aria-label="Después del partido" className="flex flex-col gap-3 border-t border-linea pt-6">
+        <section aria-label="Después del partido" className={BLOCK}>
           {d.repeat && (
             <>
               {d.repeat.done && <p>Ya se ha repetido este partido.</p>}
@@ -48,7 +51,7 @@ export function MoreActions({ detail: d, open }: Props) {
         </section>
       )}
       {d.editable && (d.isPlayer || d.isAdmin) && (
-        <section aria-label="Más opciones" className="flex flex-col gap-3 border-t border-linea pt-6">
+        <section aria-label="Más opciones" className={BLOCK}>
           {d.isOrganizer && d.court.state !== 'reservada' && d.step.do !== 'cambiar-hora' && link('Cambiar la hora', 'hora')}
           {d.isOrganizer && d.view.visibility === 'privado' && free && !d.fixture && link('Abrir a todos los socios', 'abrir')}
           {/* En un cruce, para quien propuso la fecha las dos cosas son la misma. */}
