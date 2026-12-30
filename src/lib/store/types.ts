@@ -55,7 +55,9 @@ export type Commit = Readonly<{
 }>;
 /** «pendiente» lo devuelve a la cola para otro intento. */
 export type MailState = 'enviado' | 'fallido' | 'pendiente';
-export type OutgoingMail = Readonly<{ id: string; email: string; body: string; href: string }>;
+export type OutgoingMail = Readonly<{
+  id: string; email: string; body: string; href: string; kind: string; firstName: string | null;
+}>;
 export type OutgoingPush = Readonly<{ id: string; body: string; tag: string; devices: ReadonlyArray<Device> }>;
 /** Tras un fallo pasajero, cuánto se espera para volver a intentar un aviso. */
 export const PUSH_RETRY_MS = 10 * 60_000;

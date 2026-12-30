@@ -108,6 +108,7 @@ describe('avisos, horas y fotos', () => {
     expect(await store.countUnread(cloe.id)).toBe(2);
     const [mail, ...rest] = await store.claimMail(10);
     expect([mail.email, rest.length]).toEqual(['cloe@example.com', 0]);
+    expect(mail).toMatchObject({ kind: 'cuenta', body: 'Hola', firstName: (await store.getMember(cloe.id))?.firstName });
     await store.mailDone(mail.id, 'enviado');
     expect(await store.claimMail(10)).toEqual([]);
     const [first] = await store.listNotices(cloe.id, 5);

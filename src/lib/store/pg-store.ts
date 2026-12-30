@@ -153,7 +153,8 @@ export class PgStore implements Store {
     await this.all('select club_notify($1::jsonb, $2)', JSON.stringify([noticeRow(draft, this.clock())]), force);
   }
   async claimMail(limit: number) {
-    return (await this.all('select * from club_claim_mail($1)', limit)) as unknown as OutgoingMail[];
+    return (await this.all(`select c.*, n.kind, m.first_name as "firstName" from club_claim_mail($1) c
+      join club_notices n on n.id = c.id join club_members m on m.id = n.member_id`, limit)) as unknown as OutgoingMail[];
   }
   async mailDone(id: string, state: MailState) {
     await this.all('update club_notices set mail_state = $2 where id = $1', id, state);
