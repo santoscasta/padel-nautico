@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { removeDevice, saveDevice, testDevice } from '@/app/actions/devices';
 import type { Result } from '@/app/actions/run';
 import { useToast } from '@/components/ui/Toast';
+import { useReturnFocus } from '@/components/ui/useReturnFocus';
 import { currentDevice, disablePush, enablePush, pushState, rememberOwner, type PushState } from '@/lib/push-client';
 
 const TEXT_FAILED = 'No hemos podido activar los avisos. Inténtalo otra vez.';
@@ -17,12 +18,14 @@ export function usePush(memberId: string, publicKey: string) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
+  const { remember } = useReturnFocus(pending);
 
   useEffect(() => {
     void pushState(memberId).then(setState, () => setState('no-disponible'));
   }, [memberId]);
 
   const attempt = useCallback(async (work: () => Promise<Result | null>) => {
+    remember();
     setPending(true);
     setError(null);
     try {
@@ -35,7 +38,7 @@ export function usePush(memberId: string, publicKey: string) {
     } finally {
       setPending(false);
     }
-  }, [memberId, toast]);
+  }, [memberId, toast, remember]);
 
   const enable = () => attempt(async () => {
     const device = await inTime(enablePush(publicKey));

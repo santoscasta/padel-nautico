@@ -9,6 +9,7 @@ import type { AbsenceView } from '@/lib/view/absences';
 import { Confirm } from '@/components/ui/Confirm';
 import { Empty, ErrorText } from '@/components/ui/Notice';
 import { Sheet } from '@/components/ui/Sheet';
+import { SwitchLink } from '@/components/ui/SwitchLink';
 import { TextField } from '@/components/ui/TextField';
 import { useAct } from '@/components/ui/useAct';
 import { isStaff, ROLE_NAMES, type MemberRole, type Role } from '@/lib/domain/roles';
@@ -142,12 +143,7 @@ export function MemberSearch({ text, members, meId, canName, onlyAbsent }: ListP
         </div>
         <button className="boton boton-principal">Buscar</button>
       </Form>
-      <Link
-        href={`/app/admin?seccion=socios${onlyAbsent ? '' : '&ausencias=1'}`} scroll={false} role="switch" aria-checked={onlyAbsent}
-        className="flex min-h-12 items-center gap-3 self-start font-semibold"
-      >
-        <span className="interruptor" aria-hidden="true" />Con ausencias
-      </Link>
+      <SwitchLink href={`/app/admin?seccion=socios${onlyAbsent ? '' : '&ausencias=1'}`} on={onlyAbsent}>Con ausencias</SwitchLink>
       {members.length === 0
         ? <Empty>{onlyAbsent ? 'Nadie tiene ausencias marcadas.' : 'No encontramos a nadie con esos datos.'}</Empty>
         : <MemberList members={members} canName={canName} meId={meId} />}

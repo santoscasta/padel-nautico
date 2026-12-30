@@ -3,6 +3,7 @@
 @import "./pista.css" layer(components);
 @import "./competicion.css" layer(components);
 @import "./cabecera.css" layer(components);
+@import "./contraste.css" layer(components);
 
 @layer base {
   :root { color-scheme: light; --unidad: 1rem; }

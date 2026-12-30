@@ -5,6 +5,7 @@ import { DayNav } from '@/components/match/DayNav';
 import { MatchCard } from '@/components/match/MatchCard';
 import { Calado } from '@/components/profile/Calado';
 import { Banner, Empty } from '@/components/ui/Notice';
+import { SwitchLink } from '@/components/ui/SwitchLink';
 import { availabilityText } from '@/lib/domain/availability';
 import { inRange, isProvisional, levelBand, levelOf } from '@/lib/domain/level';
 import { seatsFor } from '@/lib/domain/waitlist';
@@ -17,6 +18,7 @@ import { freshDeps, peopleIn } from '@/lib/queries';
 import { requireActive } from '@/lib/session';
 import type { Member } from '@/lib/store/types';
 import { matchView } from '@/lib/view/match-view';
+import { nextDayWith } from '@/lib/view/next-day';
 
 const urlFor = (day: Day, all: boolean): string => `/app?dia=${day}${all ? '&todos=1' : ''}`;
 
@@ -73,6 +75,9 @@ export default async function MatchesPage({ searchParams }: PageProps<'/app'>) {
     m, { id: me.id, elo: me.elo, level: me.elo === null ? null : levelOf(me.elo), gender: me.gender },
     { now, busyThatDay: busy, hasLink: false },
   ) === null;
+  // Los propios no cuentan: ya salen en «Tu próximo partido».
+  const later = nextDayWith(visible.filter((m) => !isPlayer(m, me.id)).map((m) => m.day), day, today);
+  const goLater = later && <Link href={urlFor(later.day, all)} scroll={false} className="boton boton-secundario">Ver {later.name}</Link>;
   const createHref = `/app/partidos/nuevo?dia=${day}`;
 
   return (
@@ -100,23 +105,18 @@ export default async function MatchesPage({ searchParams }: PageProps<'/app'>) {
             ? 'Las pistas de este día ya se pueden reservar en el Área de Socios.'
             : `La reserva del ${weekdayOf(day)} se abre el ${weekdayOf(addDays(day, -1))} a las 00:00.`}
         </p>
-        <Link
-          href={urlFor(day, !all)} scroll={false} role="switch" aria-checked={!all}
-          className="flex min-h-12 items-center gap-3 self-start font-semibold"
-        >
-          <span className="interruptor" aria-hidden="true" />Solo los que puedo jugar
-        </Link>
+        <SwitchLink href={urlFor(day, !all)} on={!all}>Solo los que puedo jugar</SwitchLink>
         {busy && <Banner>Ya juegas este día, así que no puedes unirte a otro.</Banner>}
         {list.map((m) => <MatchCard key={m.id} match={matchView(m, people, me.id)} canJoin={canJoin(m)} gender={me.gender} />)}
         {list.length === 0 && hidden === 0 && (
-          <Empty actions={<Link href={createHref} className="boton boton-principal">Crear partido</Link>}>
-            Nadie ha creado partido para {day === today ? 'hoy' : `el ${weekdayOf(day)}`}. Crea el primero y compártelo.
+          <Empty actions={<><Link href={createHref} className="boton boton-principal">Crear partido</Link>{goLater}</>}>
+            Nadie ha creado partido para {day === today ? 'hoy' : `el ${weekdayOf(day)}`}. Crea el primero y compártelo.{later && ` El próximo día con partidos es ${later.name}.`}
           </Empty>
         )}
         {hidden > 0 && (
           <Empty actions={<>
             <Link href={urlFor(day, true)} scroll={false} className="boton boton-secundario">Ver todos</Link>
-            {list.length === 0 && <Link href={createHref} className="boton boton-principal">Crear partido</Link>}
+            {list.length === 0 && <><Link href={createHref} className="boton boton-principal">Crear partido</Link>{goLater}</>}
           </>}>
             {hidden === 1 ? 'Hay 1 partido más, completo o que no encaja contigo.' : `Hay ${hidden} partidos más, completos o que no encajan contigo.`}
           </Empty>

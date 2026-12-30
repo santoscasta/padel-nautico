@@ -1,0 +1,27 @@
+/* Modo de alto contraste del sistema: quita fondos y sombras, así que lo elegido y los bordes se dibujan con sus colores. */
+@media (forced-colors: active) {
+  .tarjeta, .hoja, .dia, .plaza-cara, .banderola { border: 1px solid CanvasText; }
+  .banderola { clip-path: none; padding-left: 12px; }
+
+  .dia[aria-current], .dia:has(input:checked), .dias > [aria-current="page"] {
+    forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; border-color: Highlight;
+  }
+  .opcion:has(input:checked), .plaza-elegida { outline: 3px solid Highlight; outline-offset: -3px; }
+  /* El foco va por fuera, para que no se confunda con lo elegido. */
+  .opcion:has(input:focus-visible), .dia:has(input:focus-visible) { outline: 3px solid CanvasText; outline-offset: 3px; }
+  .plaza-elegida:focus-visible { outline: 3px solid CanvasText; outline-offset: 3px; }
+  .casilla-marca { border-color: CanvasText; }
+
+  .interruptor { border: 2px solid ButtonText; }
+  .interruptor::after { top: 2px; left: 2px; forced-color-adjust: none; background: ButtonText; }
+  [aria-checked="true"] > .interruptor { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
+  [aria-checked="true"] > .interruptor::after { background: HighlightText; }
+
+  /* Los bordes transparentes se vuelven visibles: solo debe verse el de la sección actual. */
+  :is(.cabecera, .barra-inferior) :is(a:not(.boton), li) { border-color: Canvas !important; }
+  :is(.cabecera, .barra-inferior) a[aria-current="page"]:not(.boton) { border-color: Highlight !important; }
+
+  .punto-nuevo, .calado-marca, .calado-agua { forced-color-adjust: none; background: Highlight !important; }
+  .calado-barra { border: 1px solid CanvasText; }
+  .tabla-mia > :first-child { border-left: 4px solid Highlight; }
+}
