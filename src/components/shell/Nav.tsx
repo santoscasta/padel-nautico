@@ -15,7 +15,7 @@ const ITEMS = [
 export function BottomNav() {
   const current = bottomTab(usePathname());
   return (
-    <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-40 border-t border-linea bg-blanco pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav aria-label="Principal" className="barra-inferior fixed inset-x-0 bottom-0 z-40 border-t border-linea bg-blanco pb-[env(safe-area-inset-bottom)] lg:hidden">
       <ul className="mx-auto grid max-w-xl grid-cols-4">
         {ITEMS.map(({ href, text, Icon, section }) => {
           const active = section === current;

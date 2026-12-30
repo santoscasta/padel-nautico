@@ -14,7 +14,7 @@ function Line({ row: r }: { row: RowView }) {
       <td className="cifras">{r.position}{r.byDraw && <span aria-hidden="true">*</span>}</td>
       <th scope="row">
         <PairNames pair={r.pair} className={cn(r.pair.mine && 'font-semibold')} />{r.pair.mine && <span className="sr-only">Tu pareja</span>}
-        <span className="block whitespace-nowrap text-etiqueta text-tinta-suave md:hidden">{`Sets ${r.sets} · Juegos ${r.games}`}</span>
+        <span className="block text-etiqueta text-tinta-suave md:hidden"><span className="inline-block">Sets {r.sets}</span>{' · '}<span className="inline-block">Juegos {r.games}</span></span>
       </th>
       <td>{r.played}</td>
       <td className={WIDE}>{r.won}</td><td className={WIDE}>{r.drawn}</td><td className={WIDE}>{r.lost}</td>

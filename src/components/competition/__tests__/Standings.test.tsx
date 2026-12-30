@@ -13,5 +13,8 @@ const table: TableView = {
 
 it('en el móvil, los sets y los juegos que deshacen empates salen bajo la pareja', () => {
   const html = renderToStaticMarkup(<Standings table={table} />);
-  expect(html).toMatch(/<span class="[^"]*md:hidden[^"]*">Sets 4-0 · Juegos 25-16<\/span>/);
+  const line = html.match(/<span class="([^"]*md:hidden[^"]*)">(.*?)<\/span><\/th>/);
+  expect(line?.[2].replace(/<[^>]+>/g, '')).toBe('Sets 4-0 · Juegos 25-16');
+  // Con el texto grande tiene que poder partirse: si no, ensancha la tabla.
+  expect(line?.[1]).not.toContain('whitespace-nowrap');
 });

@@ -51,7 +51,7 @@ En Perfil, las filas nuevas van tras «Editar perfil», en este orden: «Avisos 
 | No compatible | «Este navegador no admite avisos. Los verás aquí, en la campana.» |
 
 - **Hoja de iPhone**, «Avisos en el iPhone»: «1. En Safari, pulsa Compartir y “Añadir a pantalla de inicio”.» «2. Abre Pala desde el icono nuevo y entra otra vez con Google.» «3. Ve a Perfil y enciende los avisos.» Botón: «Entendido».
-- **Invitación:** en la ficha, tras crear o unirse, si el dispositivo aún no los tiene: «¿Te avisamos si cambia algo?» «Activar avisos» / «Ahora no». Con «Ahora no» no vuelve a salir en 30 días en ese dispositivo.
+- **Invitación:** en la ficha, debajo de la pista, tras crear o unirse, si el dispositivo aún no los tiene: «¿Te avisamos si cambia algo?» «Activar avisos» / «Ahora no». Con «Ahora no» no vuelve a salir en 30 días en ese dispositivo.
 - **Prueba:** «Los avisos funcionan. Te escribiremos solo cuando haga falta.» Error: «No hemos podido activar los avisos. Inténtalo otra vez.»
 
 **Se acepta si**

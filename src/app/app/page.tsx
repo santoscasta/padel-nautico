@@ -33,7 +33,7 @@ function NextMatch({ match, today }: { match: Match; today: Day }) {
     <Link href={`/app/partidos/${match.id}`} className="flex min-h-14 items-center gap-3 rounded-campo bg-tinta px-4 py-3 text-blanco hover:bg-rio">
       <span className="min-w-0 flex-1">
         <span className="block text-etiqueta">Tu próximo partido</span>
-        <span className="block font-semibold"><span className="cifras">{day}, {match.time}</span> · <span className="whitespace-nowrap">{statusTag(match).text}</span></span>
+        <span className="block font-semibold"><span className="cifras">{day}, {match.time}</span>&nbsp;· <span className="inline-block">{statusTag(match).text}</span></span>
       </span>
       <ChevronRight aria-hidden="true" className="flex-none" />
     </Link>
@@ -76,7 +76,7 @@ export default async function MatchesPage({ searchParams }: PageProps<'/app'>) {
   const createHref = `/app/partidos/nuevo?dia=${day}`;
 
   return (
-    <div className="grid gap-6 lg:grid-rows-[auto_1fr] lg:grid-cols-[208px_minmax(0,640px)_minmax(0,304px)] lg:gap-8">
+    <div className="grid grid-cols-1 gap-6 lg:grid-rows-[auto_1fr] lg:grid-cols-[208px_minmax(0,640px)_minmax(0,304px)] lg:gap-8">
       <div className="flex flex-col gap-4 lg:col-start-2 lg:row-start-1">
         {me.elo === null && (
           <Banner tone="aviso">
