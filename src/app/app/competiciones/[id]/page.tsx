@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Back } from '@/components/ui/Back';
@@ -15,7 +16,14 @@ import { requireActive } from '@/lib/session';
 import { Playing } from './Playing';
 import { Registration } from './Registration';
 
-export const metadata: Metadata = { title: 'Torneos y liga' };
+const viewerOf = (id: string) => requireActive(`/app/competiciones/${encodeURIComponent(id)}`);
+const stateOf = cache(async (id: string) => (isId(id) ? (await freshDeps()).store.competitions.get(id) : null));
+
+export async function generateMetadata({ params }: PageProps<'/app/competiciones/[id]'>): Promise<Metadata> {
+  const { id } = await params;
+  await viewerOf(id);
+  return { title: (await stateOf(id))?.competition.name ?? 'Torneos y liga' };
+}
 
 const roundText = (c: Competition): string => (c.roundWeeks === 1 ? 'Una semana' : 'Dos semanas');
 
@@ -33,9 +41,9 @@ function Facts({ competition: c }: { competition: Competition }) {
 
 export default async function CompetitionPage({ params }: PageProps<'/app/competiciones/[id]'>) {
   const { id } = await params;
-  const { member: me, role } = await requireActive(`/app/competiciones/${encodeURIComponent(id)}`);
+  const { member: me, role } = await viewerOf(id);
   const deps = await freshDeps();
-  const state = isId(id) ? await deps.store.competitions.get(id) : null;
+  const state = await stateOf(id);
   if (!state) notFound();
   const { competition: c } = state;
   const sources = await sourcesFor(deps, state, { id: me.id, isAdmin: can(role, 'torneos') });

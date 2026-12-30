@@ -40,7 +40,7 @@ function Taken({ seat, linked, fresh }: { seat: SeatView; linked: boolean; fresh
   );
   if (!linked || !seat.id) return <div className={className} aria-hidden="true">{inside}</div>;
   const href = seat.isMe ? '/app/perfil' : `/app/socios/${seat.id}`;
-  return <Link href={href} className={className} aria-label={`Ver perfil de ${seat.isMe ? 'mí' : seat.name}`}>{inside}</Link>;
+  return <Link href={href} className={className} aria-label={seat.isMe ? 'Tú, ver mi perfil' : `Ver perfil de ${seat.name}`}>{inside}</Link>;
 }
 
 function Free({ action, name }: { action: FreeSeat | null; name: string }) {

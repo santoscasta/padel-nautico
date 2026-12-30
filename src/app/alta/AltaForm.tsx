@@ -44,7 +44,7 @@ export function AltaForm({ initial }: { initial: AltaValues }) {
       />
       <div>
         <Choice<Gender>
-          name="gender" legend="Para partidos masculinos, femeninos y mixtos" options={GENDERS} value={values.gender}
+          name="gender" legend="Género" options={GENDERS} value={values.gender}
           onChange={(gender) => setValues((v) => ({ ...v, gender }))} error={fields.gender}
         />
         <p className="mt-2 text-menor text-tinta-suave">Decide en qué partidos puedes entrar. No se muestra en tu perfil, pero en un mixto se ve por la plaza que ocupas.</p>

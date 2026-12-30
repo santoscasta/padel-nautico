@@ -12,6 +12,7 @@ import { FixtureTasks, fixtureTasksFor } from '@/components/competition/Placed';
 import { freshDeps, peopleIn } from '@/lib/queries';
 import { shortName } from '@/lib/service/deps';
 import { requireActive } from '@/lib/session';
+import { outcomeText } from '@/lib/view/played';
 import { matchView, type People } from '@/lib/view/match-view';
 import { joinBlock } from '@/lib/domain/access';
 import { joinNames, limitFrom } from '@/lib/view/text';
@@ -58,8 +59,9 @@ function PlayedRow({ match: m, me, people, level }: { match: Match; me: string; 
       </span>
       {m.status === 'cerrado' && result ? (
         <span className="col-start-2 flex flex-wrap gap-x-3 sm:col-start-3 sm:block sm:text-right">
+          <span className="block font-semibold">{outcomeText(result.sets, mineIsB ? 'b' : 'a')}</span>
           <span className="cifras block">{scoreText(result.sets, mineIsB)}</span>
-          <span className="cifras block text-menor text-tinta-suave">{m.friendly ? 'Amistoso' : move ?? 'Empate'}</span>
+          {(m.friendly || move) && <span className="cifras block text-menor text-tinta-suave">{m.friendly ? 'Amistoso' : move}</span>}
         </span>
       ) : <Tag tag={statusTag(m)} className="col-start-2 justify-self-start sm:col-start-3" />}
     </li>

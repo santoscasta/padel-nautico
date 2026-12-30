@@ -2,8 +2,8 @@
 import { joinNames } from '@/lib/view/text';
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Minus, Plus } from 'lucide-react';
 import { sendResult } from '@/app/actions/matches';
+import { Games } from '@/components/match/Games';
 import { Choice } from '@/components/ui/Choice';
 import { ErrorText } from '@/components/ui/Notice';
 import { Sheet } from '@/components/ui/Sheet';
@@ -19,32 +19,12 @@ type Props = {
   /** Partido de un cruce: las parejas no se cambian y, en torneo, tiene que haber ganador. */
   fixture?: Readonly<{ decisive: boolean }> | null;
 };
-const MAX_GAMES = 7;
 const EMPTY: SetScore = { a: 0, b: 0 };
-const clean = (n: number) => Math.max(0, Math.min(MAX_GAMES, Number.isFinite(n) ? Math.trunc(n) : 0));
 
 /** Los sets del final que nadie ha tocado no se jugaron. */
 function withoutEmptyEnd(sets: ReadonlyArray<SetScore>): ReadonlyArray<SetScore> {
   const last = sets.findLastIndex((s) => s.a + s.b > 0);
   return last < 0 ? sets.slice(0, 1) : sets.slice(0, last + 1);
-}
-
-function Games({ set, who, value, onChange }: { set: number; who: string; value: number; onChange: (n: number) => void }) {
-  const step = 'grid size-12 flex-none place-items-center rounded-campo border-[1.5px] border-borde bg-blanco hover:bg-niebla disabled:border-linea disabled:text-tinta-suave';
-  const label = `set ${set}, ${who}`;
-  return (
-    <div className="flex max-w-full flex-[1_1_9.5rem] flex-col items-center gap-2">
-    <span className="text-center text-menor text-tinta-suave" aria-hidden="true">{who}</span>
-    <div className="flex items-center gap-1.5">
-      <button type="button" className={step} onClick={() => onChange(clean(value - 1))} disabled={value === 0} aria-label={`Quitar un juego, ${label}`}><Minus aria-hidden="true" size={20} /></button>
-      <input
-        className="cifras h-12 w-10 min-w-0 rounded-campo text-center text-hora" inputMode="numeric" aria-label={`Juegos, ${label}`}
-        value={value} onFocus={(e) => e.target.select()} onChange={(e) => onChange(clean(Number(e.target.value.slice(-1))))}
-      />
-      <button type="button" className={step} onClick={() => onChange(clean(value + 1))} disabled={value === MAX_GAMES} aria-label={`Sumar un juego, ${label}`}><Plus aria-hidden="true" size={20} /></button>
-    </div>
-    </div>
-  );
 }
 
 type PartnerProps = {
@@ -70,6 +50,7 @@ export function ResultForm({ matchId, me, teams: firstTeams, sets: firstSets, co
   const [sets, setSets] = useState<ReadonlyArray<SetScore>>(firstSets ?? [EMPTY, EMPTY]);
   const [pairing, setPairing] = useState(false);
   const [tried, setTried] = useState(false);
+  const [said, setSaid] = useState('');
   const { run, pending, error } = useAct();
 
   const nameOf = (id: string) => (id === me ? 'Tú' : players.find((p) => p.memberId === id)?.name ?? '');
@@ -112,11 +93,12 @@ export function ResultForm({ matchId, me, teams: firstTeams, sets: firstSets, co
               Set {i + 1}{played(s) && !isFinishedSet(s) && i === sets.length - 1 && <span className="text-tinta-suave">Sin terminar</span>}
             </p>
             <div className="flex flex-wrap items-end justify-around gap-y-5">
-              <Games set={i + 1} who={pair('a')} value={s.a} onChange={(n) => change(i, 'a', n)} />
-              <Games set={i + 1} who={pair('b')} value={s.b} onChange={(n) => change(i, 'b', n)} />
+              <Games set={i + 1} who={pair('a')} value={s.a} onChange={(n) => change(i, 'a', n)} onStep={setSaid} />
+              <Games set={i + 1} who={pair('b')} value={s.b} onChange={(n) => change(i, 'b', n)} onStep={setSaid} />
             </div>
           </fieldset>
         ))}
+        <p role="status" className="sr-only">{said}</p>
         <div className="flex flex-wrap gap-3">
           {sets.length < 3 && <button type="button" className="boton boton-secundario" onClick={() => setSets([...sets, EMPTY])}>Añadir set</button>}
           {sets.length > 1 && <button type="button" className="boton boton-secundario" onClick={() => setSets(sets.slice(0, -1))}>Quitar set</button>}

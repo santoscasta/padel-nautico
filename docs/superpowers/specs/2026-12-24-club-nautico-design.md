@@ -280,7 +280,7 @@ Partidos    Crear    Mis partidos    Perfil
 - Pulsar la tarjeta abre la ficha; pulsar una plaza libre abre la ficha con esa plaza elegida.
 - **Sin nivel:** banda fija «Te falta el nivel para poder jugar.» → «Contestar cinco preguntas».
 
-**Vacíos:** sin partidos, «Nadie ha creado partido para el sábado. Crea el primero y compártelo.» → «Crear partido». Con partidos ocultos: «Hay 2 partidos que no encajan contigo.» → «Ver todos» y «Crear partido».
+**Vacíos:** sin partidos, «Nadie ha creado partido para el sábado. Crea el primero y compártelo.» → «Crear partido». Si otro día posterior tiene partidos, se añade «El próximo día con partidos es mañana.» y el botón «Ver mañana». Con partidos ocultos: «Hay 2 partidos que no encajan contigo.» → «Ver todos» y «Crear partido».
 
 **Escritorio:** tres zonas en 1200 px como máximo. Izquierda (208 px), los días en vertical con su recuento. Centro, los partidos en una columna de hasta 640 px. Derecha (304 px), tu próximo partido y tu nivel.
 ### 4.7 Crear — `/app/partidos/nuevo`
@@ -422,6 +422,8 @@ Tamaños en `rem`. Cifras tabulares en horas, niveles y tanteos. Mayúsculas sol
 - **Espacios:** 4, 8, 12, 16, 24, 32, 48 y 64 px. Margen de página 16 en móvil y 32 en escritorio.
 - **Radios:** pista 4 (una pista tiene esquinas), campos y botones 10, tarjetas 14, hojas 20 arriba, avatares círculo.
 - **Sombras:** tarjeta `0 1px 2px rgb(15 47 61 / .08), 0 6px 16px -10px rgb(15 47 61 / .22)`; hoja `0 -8px 32px rgb(15 47 61 / .20)`. Nada más lleva sombra.
+- **Alto contraste del sistema:** lo elegido, los interruptores, la sección actual y los bordes de las tarjetas se ven también con los colores del sistema (`contraste.css`).
+- **Foco:** al terminar una acción vuelve al botón que la lanzó; si ya no está, al contenido.
 - **Zona táctil:** 48 px como mínimo. Botones 52 de alto; en móvil, el principal a todo el ancho.
 - **Foco:** contorno `rio` de 3 px separado 2; sobre césped o tinta, blanco.
 ### 5.5 Piezas

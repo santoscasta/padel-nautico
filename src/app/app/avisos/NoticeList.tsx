@@ -27,7 +27,7 @@ export function NoticeList({ items }: { items: ReadonlyArray<Item> }) {
               href={n.href} onClick={() => { if (!n.read) run(() => openNotice(n.id)); }}
               className={cn('flex gap-3 px-4 py-4 -outline-offset-3 hover:bg-niebla', !n.read && 'bg-cielo-suave')}
             >
-              <span className={cn('mt-2 size-2.5 flex-none rounded-full', n.read ? 'bg-transparent' : 'bg-rio')} aria-hidden="true" />
+              <span className={cn('mt-2 size-2.5 flex-none rounded-full', n.read ? 'bg-transparent' : 'punto-nuevo bg-rio')} aria-hidden="true" />
               <span className="min-w-0">
                 <span className={cn('block break-words', !n.read && 'font-semibold')}>{!n.read && <span className="sr-only">Sin leer: </span>}{unbroken(n.text)}</span>
                 <span className="mt-1 block text-menor text-tinta-suave">{n.date}</span>
