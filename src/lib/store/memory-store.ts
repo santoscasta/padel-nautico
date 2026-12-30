@@ -11,6 +11,7 @@ import {
   type Commit, type CommitResult, type LevelAdjustment, type LevelEntry, type Member, type MemberStatus, type Notice, type MailState, type OutgoingMail,
   type OutgoingPush, type Store, type VapidKeys,
 } from './types';
+import { MemoryChat } from './memory-chat';
 import { MemoryCompetitions } from './memory-competitions';
 import { MemorySocial } from './memory-social';
 import { matchesWords, searchWords } from './search';
@@ -31,6 +32,12 @@ export class MemoryStore implements Store {
   });
   readonly competitions: MemoryCompetitions = new MemoryCompetitions({
     matches: () => [...this.matches.values()], notify: (draft) => this.addNotice(draft, false),
+  });
+  readonly chat: MemoryChat = new MemoryChat({
+    dayOf: (id) => this.matches.get(id)?.day,
+    notices: () => this.notices,
+    keep: (test) => { this.notices = this.notices.filter(test); },
+    markRead: (memberId, id) => this.markRead(memberId, id),
   });
   private members = new Map<string, Member>();
   private matches = new Map<string, Match>();
@@ -105,6 +112,7 @@ export class MemoryStore implements Store {
     this.photos.delete(id);
     this.devices = this.devices.filter((d) => d.memberId !== id);
     this.social.forget(id);
+    this.chat.forget(id);
     for (const x of this.matches.values()) {
       const others = <E extends { memberId: string }>(list: ReadonlyArray<E>) => list.filter((e) => e.memberId !== id);
       this.matches.set(x.id, {
@@ -263,6 +271,7 @@ export class MemoryStore implements Store {
     const limit = now - 90 * DAY_MS;
     this.notices = this.notices.filter((n) => n.createdAt >= limit);
     this.social.purge(now);
+    this.chat.purge(now);
     return [...this.members.values()]
       .filter((m) => m.status === 'rechazado' && (m.decidedAt ?? now) < limit).map((m) => m.id);
   }

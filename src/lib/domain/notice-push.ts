@@ -52,6 +52,7 @@ const TEXTS: Readonly<Record<string, (m: Match, to: string) => string>> = {
   plaza_libre: (m) => `Hay una plaza libre el ${on(m)}. Entra quien llegue antes.`,
   invitacion: (m) => `Te invitan a un partido: ${on(m)}.`,
   avisame: (m) => `Sale un partido para ti: ${on(m)}. ${m.players.length === 3 ? 'Falta 1' : `Faltan ${4 - m.players.length}`}.`,
+  chat: (m) => `Mensajes nuevos en tu partido del ${on(m)}.`,
   revision_admin: () => 'Hay un resultado por revisar.',
 };
 

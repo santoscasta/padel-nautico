@@ -25,6 +25,7 @@ export default function PrivacyPage() {
         <p>Si activas los avisos, guardamos un identificador de tu dispositivo para enviártelos.</p>
         <p>También guardamos los días y horas que marcas en «Avísame» y las listas de espera en las que estás.</p>
         <p>Guardamos tus compañeros, las invitaciones y si alguien indica que una persona no se presentó a un partido.</p>
+        <p>Guardamos los mensajes que escribes a los demás jugadores de un partido.</p>
         <p>Si participas en un torneo o en la liga, guardamos tu pareja y vuestros resultados.</p>
         <p>No pedimos teléfono, fecha de nacimiento, DNI ni ubicación. No hay publicidad ni seguimiento de terceros.</p>
       </Part>
@@ -32,6 +33,7 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-2 pl-5">
           <li>Los socios aprobados ven tu nombre y la inicial de tu apellido, tu foto, tu nivel y cuántos partidos has jugado.</li>
           <li>Quienes juegan contigo ven además tus apellidos en ese partido.</li>
+          <li>Los mensajes de un partido solo los ven en la app sus jugadores. Quien se une después ve también los anteriores. Los administradores no los ven, salvo que jueguen ese partido.</li>
           <li>Los administradores y gestores ven tu número de socio, si lo has dado, y tu correo para comprobar tu alta.</li>
           <li>Tu disponibilidad y tus compañeros solo los ves tú. A quien guardas no se lo decimos.</li>
           <li>Las ausencias solo las ven los administradores. No cambian tu nivel ni suspenden tu cuenta de forma automática. Puedes pedir las tuyas, o que se corrijan, en el contacto {contact ? 'de esta página' : 'que se publicará en esta página'}.</li>
@@ -43,7 +45,7 @@ export default function PrivacyPage() {
         <p>Para comprobar que eres socio, proponerte partidos de tu nivel y avisarte de los cambios. Nada más.</p>
       </Part>
       <Part title="Cuánto tiempo">
-        <p>Una solicitud rechazada y no corregida se borra a los 90 días. Los avisos, también a los 90 días. La disponibilidad se borra 90 días después de apagarla; las invitaciones, 30 días después del partido; y las ausencias, a los 180 días. El resto, mientras tengas cuenta.</p>
+        <p>Una solicitud rechazada y no corregida se borra a los 90 días. Los avisos, también a los 90 días. La disponibilidad se borra 90 días después de apagarla; las invitaciones y los mensajes, 30 días después del partido; y las ausencias, a los 180 días. El resto, mientras tengas cuenta.</p>
       </Part>
       <Part title="Cómo borrarlo">
         <p>En tu perfil, «Borrar mi cuenta» elimina tus datos y tu acceso. En los partidos, torneos y ligas ya jugados aparecerás como «Socio dado de baja».</p>

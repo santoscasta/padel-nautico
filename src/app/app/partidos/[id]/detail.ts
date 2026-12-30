@@ -15,6 +15,7 @@ import type { Check } from '@/components/ui/Checks';
 import type { Member } from '@/lib/store/types';
 import { bookingSteps } from '@/lib/view/booking-guide';
 import { matchView, type MatchView, type People } from '@/lib/view/match-view';
+import type { ChatView } from '@/lib/view/chat';
 import { nextStepFor, shareText, type NextStep } from '@/lib/view/next-step';
 
 /** Todo lo que necesita la ficha, ya filtrado para quien la mira. */
@@ -65,6 +66,8 @@ export type MatchDetail = Readonly<{
   savable: ReadonlyArray<Check>;
   absences: Readonly<{ options: ReadonlyArray<Check>; reported: ReadonlyArray<string> }> | null;
   gender: Gender;
+  /** Mensajes entre los jugadores: solo para quien juega. */
+  chat: ChatView | null;
 }>;
 
 type Input = Readonly<{
@@ -77,6 +80,7 @@ type Input = Readonly<{
   repeated: Match | null;
   mutes: ReadonlyArray<string>;
   from: string | null;
+  chat: ChatView | null;
 }>;
 
 const option = (p: Member): Check => ({ value: p.id, label: shortName(p), hint: levelHint(p) });
@@ -136,7 +140,7 @@ export function detailOf(input: Input): MatchDetail {
   const canShare = editable && !m.fixture && heldUntil(m) === null && (inside || m.visibility === 'abierto');
   const until = waiterOf(m, me.id)?.until ?? (inside ? awaiting(m)?.until : undefined);
   return {
-    ...social, from: input.from, expiresIn: until ? until - now : null,
+    ...social, chat: input.chat, from: input.from, expiresIn: until ? until - now : null,
     mustAnswer: isInFixture(m, me.id) && !inside && editable,
     view, tag: view.tag, status: m.status, dayText: dayShort(m.day), step: nextStepFor(m, me.id, now, { join: block, wait: waitBlock, inviter: social.inviter?.name }),
     code, isPlayer: inside, justJoined: now - (mySlot?.joinedAt ?? 0) < JUST_NOW_MS, isOrganizer: m.organizerId === me.id, isBooker: m.bookerId === me.id, isAdmin, editable,
