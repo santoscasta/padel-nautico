@@ -14,10 +14,11 @@ import { CourtBlock } from './CourtBlock';
 import type { MatchDetail } from './detail';
 import { MainAction, MATCH_DAY_ID, MATCH_TIME_ID } from './MainAction';
 import { MatchSheets, type SheetName } from './MatchSheets';
+import { Messages, MESSAGES_ID } from './Messages';
 import { MoreActions } from './MoreActions';
 import { useStepNews } from './useStepNews';
 
-type Props = { detail: MatchDetail; title: string; initialSeat: Seat | null; task: 'pista' | 'responder' | null; alerts: ReactNode; children: ReactNode };
+type Props = { detail: MatchDetail; title: string; initialSeat: Seat | null; task: 'pista' | 'responder' | 'mensajes' | null; alerts: ReactNode; children: ReactNode };
 
 /** Con estos pasos, quien mira puede entrar ahora. */
 const CAN_JOIN: ReadonlyArray<string> = ['unirse', 'turno', 'invitado'];
@@ -32,7 +33,10 @@ export function MatchPanel({ detail: d, title, initialSeat, task, alerts, childr
   const target = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const news = useStepNews(d.step, sheet, heading);
-  useEffect(() => { if (task) target.current?.querySelector<HTMLElement>('h2')?.focus(); }, [task]);
+  useEffect(() => {
+    const goal = task === 'mensajes' ? document.getElementById(MESSAGES_ID) : task && target.current?.querySelector<HTMLElement>('h2');
+    if (goal) goal.focus();
+  }, [task]);
   const [seat, setSeat] = useState<Seat | null>(initialSeat);
   const { run, pending, error } = useAct();
   const { view: m } = d;
@@ -57,7 +61,7 @@ export function MatchPanel({ detail: d, title, initialSeat, task, alerts, childr
   const mainFirst = answerFirst || resultFirst;
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-10">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:grid-rows-[auto_1fr] lg:gap-x-10">
       {/* Siempre está: una zona que nace ya con el texto no se anuncia. */}
       <div id="novedad" role="status" className="sr-only">{news}</div>
       <div className="flex min-w-0 flex-col gap-5">
@@ -73,6 +77,11 @@ export function MatchPanel({ detail: d, title, initialSeat, task, alerts, childr
             <span>{facts}</span>
             {m.court && <CourtLine court={m.court} />}
           </p>
+          {d.chat && (
+            <a href={`#${MESSAGES_ID}`} className="enlace inline-flex min-h-12 items-center gap-2 self-start">
+              {d.chat.isNew && <span className="punto-nuevo size-2.5 flex-none rounded-full bg-rio" aria-hidden="true" />}{d.chat.summary}
+            </a>
+          )}
         </header>
         {/* Quien tiene algo que contestar o una pista que reservar lo ve antes que nada. */}
         {resultFirst && children}
@@ -97,12 +106,13 @@ export function MatchPanel({ detail: d, title, initialSeat, task, alerts, childr
         {alerts}
       </div>
 
-      <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24">
+      <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         {!mainFirst && <MainAction detail={d} open={setSheet} />}
         {d.fixture && d.isPlayer && d.status === 'por_resultado' && <NotPlayed matchId={m.id} />}
         {d.isPlayer && d.editable && !courtFirst && <CourtBlock detail={d} open={setSheet} />}
         <MoreActions detail={d} open={setSheet} />
       </div>
+      {d.chat && <Messages matchId={m.id} chat={d.chat} />}
       <MatchSheets detail={d} sheet={sheet} seat={chosen} onSeat={setSeat} onOpen={setSheet} onClose={() => setSheet(null)} />
     </div>
   );

@@ -115,6 +115,20 @@ export interface SocialStore {
   dismissAbsence(matchId: string, memberId: string): Promise<void>;
 }
 
+export type ChatMessage = Readonly<{ id: string; matchId: string; memberId: string; text: string; at: number }>;
+
+/** Mensajes de cada partido. Quien lo llama ya ha comprobado que quien pide juega en él. */
+export interface ChatStore {
+  /** Los últimos, del más antiguo al más nuevo. */
+  messages(matchId: string, limit: number): Promise<ReadonlyArray<ChatMessage>>;
+  post(message: Omit<ChatMessage, 'id'>): Promise<void>;
+  /** Quién tiene sin leer el aviso de mensajes de ese partido, y desde cuándo. */
+  unread(matchId: string): Promise<ReadonlyArray<Readonly<{ memberId: string; since: number }>>>;
+  /** Quita ese aviso sin leer, porque otro más nuevo ocupa su lugar. */
+  dropUnread(matchId: string, memberIds: ReadonlyArray<string>): Promise<void>;
+  markRead(matchId: string, memberId: string): Promise<void>;
+}
+
 export type CompetitionChange = Readonly<{
   state: CompetitionState;
   /** Versión que se leyó, o null si es nueva. */
@@ -138,6 +152,7 @@ export interface CompetitionStore {
 
 export interface Store extends PushStore {
   readonly social: SocialStore;
+  readonly chat: ChatStore;
   readonly competitions: CompetitionStore;
   getMember(id: string): Promise<Member | null>;
   getMembers(ids: ReadonlyArray<string>): Promise<ReadonlyArray<Member>>;

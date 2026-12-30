@@ -4,13 +4,14 @@ import type { NoticeDraft } from '@/lib/domain/match';
 import type { MemberRole } from '@/lib/domain/roles';
 import type { Db } from './db';
 import { MATCH, MEMBER } from './sql';
+import { PgChat } from './pg-chat';
 import { PgCompetitions } from './pg-competitions';
 import { PgSocial } from './pg-social';
 import { commitPayload, entryFrom, levelFrom, matchFrom, memberFrom, memberPatchRow, memberRow, noticeFrom, noticeRow } from './rows';
 import { searchWords } from './search';
 import {
   DEFAULT_HOURS, PUSH_RETRY_MS,
-  type Commit, type CommitResult, type CompetitionStore, type LevelAdjustment, type MailState, type Member, type MemberPatch, type MemberStatus, type OutgoingMail, type OutgoingPush, type SocialStore, type Store, type VapidKeys,
+  type ChatStore, type Commit, type CommitResult, type CompetitionStore, type LevelAdjustment, type MailState, type Member, type MemberPatch, type MemberStatus, type OutgoingMail, type OutgoingPush, type SocialStore, type Store, type VapidKeys,
 } from './types';
 
 type Row = Record<string, unknown>;
@@ -24,9 +25,11 @@ const isId = (id: string): boolean => z.guid().safeParse(id).success;
 /** Quien lo llama ya ha comprobado quién pide. */
 export class PgStore implements Store {
   readonly social: SocialStore;
+  readonly chat: ChatStore;
   readonly competitions: CompetitionStore;
   constructor(private readonly db: Db, private readonly clock: () => number = Date.now) {
     this.social = new PgSocial(db);
+    this.chat = new PgChat(db);
     this.competitions = new PgCompetitions(db, clock);
   }
 

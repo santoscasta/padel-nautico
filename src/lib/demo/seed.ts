@@ -4,6 +4,7 @@ import { eloOf } from '@/lib/domain/level';
 import type { Gender, Seat } from '@/lib/domain/match';
 import type { MemberRole } from '@/lib/domain/roles';
 import { addDays, dayOf, DAY_MS, HOUR, instant } from '@/lib/domain/time';
+import { sendMessage } from '@/lib/service/chat';
 import * as matches from '@/lib/service/matches';
 import * as members from '@/lib/service/members';
 import * as seats from '@/lib/service/seats';
@@ -111,7 +112,12 @@ async function seed(): Promise<MemoryStore> {
 
   shift = 0;
   await matches.settleDue(deps);
-  await make({ day: 1, time: '19:30', who: [1, 3, 2] });
+  const next = await make({ day: 1, time: '19:30', who: [1, 3, 2] });
+  goTo(Date.now() - 2 * HOUR);
+  await sendMessage(deps, demoId(1), next.id, '¿Alguien puede llevar botes nuevos?');
+  goTo(Date.now() - HOUR);
+  await sendMessage(deps, demoId(3), next.id, 'Yo llevo uno. ¿Quedamos diez minutos antes para calentar?');
+  shift = 0;
   await make({ day: 1, time: '18:00', who: [5, 8, 6, 9] });
   await make({ day: 2, time: '10:30', who: [2, 9, 11] });
   await make({ day: 2, time: '12:00', who: [12, 7], kind: 'femenino' });

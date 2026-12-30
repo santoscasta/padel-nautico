@@ -17,6 +17,7 @@ import type { CommitResult, Member } from '@/lib/store/types';
 import { followFixture, leaveCompetitions, settleCompetitions } from './competitions';
 import { inTurn } from './in-turn';
 import { checkInvitees, repeatInvitees, stopWaitingThatDay } from './seats';
+import { hushLeavers } from './chat';
 import { NotFoundError, shortName, staffFor, TEXT_NO_MATCH, type Deps } from './deps';
 
 const { RuleError } = cmd;
@@ -54,6 +55,7 @@ async function contextFor(deps: Deps, m: Match, extra: ReadonlyArray<string> = [
 /** Guarda el partido y, si es de un cruce, se lo cuenta a su competición. */
 async function save(deps: Deps, before: Match, out: Outcome, actor: string | null): Promise<CommitResult> {
   const result = await deps.store.commit({ ...out, expected: before.version });
+  if (result === 'ok') await hushLeavers(deps, before, out.match);
   if (result === 'ok' && out.match.fixture) await followFixture(deps, out.match, actor);
   return result;
 }
