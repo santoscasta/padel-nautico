@@ -8,10 +8,19 @@ const people = new Map([['b', { id: 'b', firstName: 'Bea', lastName: 'Ruiz' } as
 const line = (memberId: string, clock: string, text = 'Hola', day = SATURDAY): ChatMessage => ({ id: `${memberId}${clock}`, matchId: 'm1', memberId, text, at: at(day, clock) });
 const view = (messages: ReadonlyArray<ChatMessage>, now = at(SATURDAY, '12:00'), isNew = false) => chatView({ match: m, messages, people, viewerId: 'a', now, isNew });
 
-it('dice quién y cuándo; el día, solo si no es hoy', () => {
-  expect(view([line('b', '18:42', 'Hola', '2026-12-25'), line('a', '09:05')])?.lines).toMatchObject([
-    { name: 'Bea R.', mine: false, when: 'viernes 25, 18:42' }, { name: 'Tú', mine: true, when: '09:05' },
+it('dice quién y a qué hora, y separa los días', () => {
+  expect(view([line('b', '18:42', 'Hola', '2026-12-25'), line('a', '09:05'), line('b', '09:06')])?.lines).toMatchObject([
+    { name: 'Bea R.', mine: false, time: '18:42', day: 'Viernes 25', first: true },
+    { name: 'Tú', mine: true, time: '09:05', day: 'Hoy', first: true },
+    { name: 'Bea R.', time: '09:06', day: null, first: true },
   ]);
+});
+it('lo seguido de la misma persona va junto; tras un rato, el nombre y la hora vuelven a salir', () => {
+  expect(view([line('b', '09:00'), line('b', '09:04'), line('b', '09:30')])?.lines.map((l) => l.first)).toEqual([true, false, true]);
+});
+it('adelanta lo último que ha escrito otra persona, nunca lo propio', () => {
+  expect(view([line('b', '09:00', 'Llevo botes'), line('a', '09:01', 'Vale')], undefined, true)?.preview).toBe('Bea R.: Llevo botes');
+  expect(view([line('a', '09:01', 'Vale')])?.preview).toBeNull();
 });
 it('el enlace de arriba resume lo que hay', () => {
   expect(view([])?.summary).toBe('Escribir a los jugadores');

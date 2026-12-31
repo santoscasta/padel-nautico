@@ -10,11 +10,12 @@ import { Tag } from '@/components/match/Tag';
 import { ErrorText } from '@/components/ui/Notice';
 import { useAct } from '@/components/ui/useAct';
 import { seatFits, SEATS, type Seat } from '@/lib/domain/match';
+import { cn } from '@/lib/utils/cn';
 import { CourtBlock } from './CourtBlock';
 import type { MatchDetail } from './detail';
 import { MainAction, MATCH_DAY_ID, MATCH_TIME_ID } from './MainAction';
 import { MatchSheets, type SheetName } from './MatchSheets';
-import { Messages, MESSAGES_ID } from './Messages';
+import { Messages, MESSAGES_ID, MessagesLink } from './Messages';
 import { MoreActions } from './MoreActions';
 import { useStepNews } from './useStepNews';
 
@@ -59,6 +60,13 @@ export function MatchPanel({ detail: d, title, initialSeat, task, alerts, childr
   const resultFirst = RESULTS.includes(d.step.do);
   const courtFirst = d.isPlayer && d.editable && (['reservar-pista', 'cambiar-hora'].includes(d.step.do) || task === 'pista');
   const mainFirst = answerFirst || resultFirst;
+  // Mientras se puede escribir, hablar va antes que la gestión: en el móvil, bajo la pista; en ancho, en su propia columna.
+  const chatUp = d.chat !== null && !d.chat.closed;
+  // Al leerlos, el aviso de arriba se queda hasta salir de la ficha: si desapareciera, la pantalla daría un salto.
+  const [hadNews, setHadNews] = useState(false);
+  if (d.chat?.isNew && !hadNews) setHadNews(true);
+  const showLink = d.chat && (hadNews || !chatUp || mainFirst || courtFirst);
+  const mainAction = !mainFirst && <MainAction detail={d} open={setSheet} />;
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:grid-rows-[auto_1fr] lg:gap-x-10">
@@ -77,11 +85,8 @@ export function MatchPanel({ detail: d, title, initialSeat, task, alerts, childr
             <span>{facts}</span>
             {m.court && <CourtLine court={m.court} />}
           </p>
-          {d.chat && (
-            <a href={`#${MESSAGES_ID}`} className="enlace inline-flex min-h-12 items-center gap-2 self-start">
-              {d.chat.isNew && <span className="punto-nuevo size-2.5 flex-none rounded-full bg-rio" aria-hidden="true" />}{d.chat.summary}
-            </a>
-          )}
+          {/* En ancho, los mensajes abiertos ya están al lado. */}
+          {d.chat && showLink && <MessagesLink chat={d.chat} strong={hadNews} className={cn(chatUp && 'lg:hidden')} />}
         </header>
         {/* Quien tiene algo que contestar o una pista que reservar lo ve antes que nada. */}
         {resultFirst && children}
@@ -96,23 +101,27 @@ export function MatchPanel({ detail: d, title, initialSeat, task, alerts, childr
             label: freeSeatLabel(m.seats, n, d.isPlayer ? 'Pasarme a' : 'Unirme en'),
           } : null) : undefined}
         />
-        {canPick && d.isPlayer && SEATS.some(canTake) && <p className="text-menor text-tinta-suave">Para cambiar de plaza, pulsa una libre.</p>}
-        {m.friendly && d.isPlayer && <p className="text-menor text-tinta-suave">Es amistoso: si apuntáis el resultado, no mueve el nivel.</p>}
-        {m.seats.some((s) => s?.provisional) && <p className="text-menor text-tinta-suave">≈ Nivel provisional: lleva menos de 10 partidos.</p>}
+        <div className="flex flex-col gap-1 empty:hidden">
+          {canPick && d.isPlayer && SEATS.some(canTake) && <p className="text-menor text-tinta-suave">Para cambiar de plaza, pulsa una libre.</p>}
+          {m.friendly && d.isPlayer && <p className="text-menor text-tinta-suave">Es amistoso: si apuntáis el resultado, no mueve el nivel.</p>}
+          {m.seats.some((s) => s?.provisional) && <p className="text-menor text-tinta-suave">≈ Nivel provisional: lleva menos de 10 partidos.</p>}
+        </div>
         {d.waiting && <p className="font-semibold">{d.waiting}</p>}
         {d.invited && <p>{d.invited}</p>}
         <ErrorText>{error}</ErrorText>
         {!resultFirst && children}
-        {alerts}
+        {chatUp ? mainAction : alerts}
       </div>
 
-      <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        {!mainFirst && <MainAction detail={d} open={setSheet} />}
+      {chatUp && d.chat && <Messages matchId={m.id} chat={d.chat} className="lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1" />}
+      <div className={cn('flex min-w-0 flex-col gap-6', !chatUp && 'lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1')}>
+        {!chatUp && mainAction}
         {d.fixture && d.isPlayer && d.status === 'por_resultado' && <NotPlayed matchId={m.id} />}
         {d.isPlayer && d.editable && !courtFirst && <CourtBlock detail={d} open={setSheet} />}
+        {chatUp && alerts}
         <MoreActions detail={d} open={setSheet} />
       </div>
-      {d.chat && <Messages matchId={m.id} chat={d.chat} />}
+      {!chatUp && d.chat && <Messages matchId={m.id} chat={d.chat} />}
       <MatchSheets detail={d} sheet={sheet} seat={chosen} onSeat={setSeat} onOpen={setSheet} onClose={() => setSheet(null)} />
     </div>
   );
