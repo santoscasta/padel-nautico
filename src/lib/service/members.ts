@@ -9,6 +9,7 @@ import { waiterOf } from '@/lib/domain/waitlist';
 import type { Member } from '@/lib/store/types';
 import { activeStaff, NotFoundError, roleOf, staffFor, type Deps } from './deps';
 import { leaveAll } from './matches';
+import { ACCESS_KIND } from './mail';
 import { WELCOME_KIND } from './welcome';
 
 const tidy = (s: string): string => s.trim().replace(/\s+/g, ' ');
@@ -49,6 +50,16 @@ export type Identity = Readonly<{ id: string; email: string | null; googleEmail:
 export const isAdminIdentity = (deps: Deps, who: Identity): boolean =>
   who.googleEmail !== null && deps.adminEmails.includes(who.googleEmail);
 
+/**
+ * Solo la solicitud pendiente más antigua manda correo: mientras quede alguna sin revisar no sale otro.
+ * Se mira después de guardarla, para que dos a la vez no se callen entre sí.
+ */
+async function isOldestPending({ store }: Deps, id: string): Promise<boolean> {
+  const pending = await store.membersByStatus('pendiente');
+  const [oldest] = pending.toSorted((a, b) => a.requestedAt - b.requestedAt || (a.id < b.id ? -1 : 1));
+  return oldest?.id === id;
+}
+
 export async function requestAccess(deps: Deps, who: Identity, input: unknown): Promise<void> {
   const { firstName, lastName, memberNumber, gender } = parse(AltaSchema, input);
   const now = deps.now();
@@ -62,9 +73,10 @@ export async function requestAccess(deps: Deps, who: Identity, input: unknown): 
   const saved = (await deps.store.insertMember(fresh)) || (await deps.store.updateMember(who.id, ['rechazado'], patch));
   if (!saved) throw new RuleError('Tu solicitud ya está enviada.');
   if (admin) return;
-  for (const a of await staffFor(deps, 'altas')) {
+  const [staff, mail] = await Promise.all([staffFor(deps, 'altas'), isOldestPending(deps, who.id)]);
+  for (const a of staff) {
     await deps.store.addNotice({
-      to: a.id, kind: 'alta', text: 'Hay una solicitud de alta por revisar.', mail: true, href: '/app/admin',
+      to: a.id, kind: ACCESS_KIND, text: 'Hay una solicitud de alta por revisar.', mail, href: '/app/admin',
       push: { text: 'Hay una solicitud de alta por revisar.', starts: null },
     }, false);
   }
