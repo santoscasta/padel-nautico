@@ -2,7 +2,7 @@ import type { Absence } from '@/lib/domain/absences';
 import type { Availability, SlotKey } from '@/lib/domain/availability';
 import type { CompetitionState, CompetitionStatus } from '@/lib/domain/competition/types';
 import type { Device } from '@/lib/domain/device';
-import type { Gender, Match, NoticeDraft } from '@/lib/domain/match';
+import type { CourtState, Gender, Match, MatchKind, NoticeDraft } from '@/lib/domain/match';
 import type { LevelChange } from '@/lib/domain/rating';
 import type { MemberRole } from '@/lib/domain/roles';
 import type { Clock, Day } from '@/lib/domain/time';
@@ -32,6 +32,29 @@ export type Member = Readonly<{
 }>;
 
 export type MemberPatch = Partial<Omit<Member, 'id' | 'elo' | 'rated' | 'played' | 'won'>>;
+
+/** Retrato agregado del club. Todo son recuentos; `elos` son los niveles de los aprobados para la media y el reparto. */
+export type ClubStats = Readonly<{
+  /** Socios por estado, incluidos los de baja. */
+  byStatus: Readonly<Record<MemberStatus, number>>;
+  /** Solo sobre socios aprobados. */
+  gender: Readonly<Record<Gender, number>>;
+  withPhoto: number;
+  withMail: number;
+  /** Aprobados con nivel medido (rated ≥ 10), no provisional. */
+  measured: number;
+  /** ELO de cada aprobado que lo tiene; para media y reparto por banda. */
+  elos: ReadonlyArray<number>;
+  /** Partidos por fecha de juego en los últimos 30 y 90 días. */
+  matches30: number;
+  matches90: number;
+  /** De los de 30 días, cuántos acabaron con pista reservada. */
+  reserved30: number;
+  kind30: Readonly<Record<MatchKind, number>>;
+  amistosos30: number;
+  competitivos30: number;
+  court30: Readonly<Record<CourtState, number>>;
+}>;
 
 export type Notice = Readonly<{
   id: string;
@@ -183,6 +206,8 @@ export interface Store extends PushStore {
   listDue(now: number, limit: number): Promise<ReadonlyArray<Match>>;
   courtsTaken(day: Day): Promise<Readonly<Record<Clock, ReadonlyArray<number>>>>;
   commit(change: Commit): Promise<CommitResult>;
+  /** Números agregados del club para el Resumen de Administración (solo lectura). */
+  clubStats(now: number): Promise<ClubStats>;
 
   /** Los últimos cambios de su nivel, también los ajustes. */
   levelsOf(memberId: string, limit: number): Promise<ReadonlyArray<LevelEntry>>;

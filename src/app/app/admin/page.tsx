@@ -6,20 +6,26 @@ import { HoursForm } from '@/components/admin/HoursForm';
 import { Members, TeamSection } from '@/components/admin/Members';
 import { Requests } from '@/components/admin/Requests';
 import { Reviews } from '@/components/admin/Reviews';
+import { Summary } from '@/components/admin/Summary';
 import { can, type Permission } from '@/lib/domain/roles';
 import { freshDeps, pendingFor } from '@/lib/queries';
 import { requireActive } from '@/lib/session';
 
 const SECTIONS = {
+  resumen: { name: 'Resumen', needs: 'socios', heading: 'Resumen del club' },
   solicitudes: { name: 'Solicitudes', needs: 'altas' },
   resultados: { name: 'Resultados', needs: 'resultados' },
   socios: { name: 'Socios', needs: 'socios' },
   equipo: { name: 'Equipo', needs: 'cargos' },
   competiciones: { name: 'Torneos y liga', needs: 'torneos' },
   horas: { name: 'Horas de los turnos', needs: 'horas' },
-} as const satisfies Record<string, { name: string; needs: Permission }>;
+} as const satisfies Record<string, { name: string; needs: Permission; heading?: string }>;
 type Section = keyof typeof SECTIONS;
 const isSection = (id: unknown): id is Section => typeof id === 'string' && Object.hasOwn(SECTIONS, id);
+const headingOf = (id: Section): string => {
+  const s = SECTIONS[id];
+  return 'heading' in s ? s.heading : s.name;
+};
 
 export async function generateMetadata({ searchParams }: PageProps<'/app/admin'>): Promise<Metadata> {
   const { seccion } = await searchParams;
@@ -44,7 +50,8 @@ export default async function AdminPage({ searchParams }: PageProps<'/app/admin'
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-10">
         <AdminTabs selected={section} tabs={allowed.map((id) => ({ id, name: SECTIONS[id].name, count: counts[id] ?? 0 }))} />
         <section aria-labelledby="seccion" className="flex min-w-0 max-w-3xl flex-col gap-5">
-          <h2 id="seccion" className="text-seccion">{SECTIONS[section].name}</h2>
+          <h2 id="seccion" className="text-seccion">{headingOf(section)}</h2>
+          {section === 'resumen' && <Summary deps={deps} />}
           {section === 'solicitudes' && <Requests store={store} requests={pending.requests} />}
           {section === 'resultados' && <Reviews deps={deps} reviews={pending.reviews} me={me.id} />}
           {section === 'socios' && (

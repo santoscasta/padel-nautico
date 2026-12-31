@@ -3,12 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { nextAt } from '@/lib/domain/advance';
 import { pushAt } from '@/lib/domain/notice-push';
 import { MAX_DEVICES, type Device } from '@/lib/domain/device';
-import type { Match } from '@/lib/domain/match';
+import { PROVISIONAL_MATCHES } from '@/lib/domain/level';
+import type { CourtState, Gender, Match, MatchKind } from '@/lib/domain/match';
 import type { MemberRole } from '@/lib/domain/roles';
-import { DAY_MS, HOUR } from '@/lib/domain/time';
+import { addDays, DAY_MS, dayOf, HOUR } from '@/lib/domain/time';
 import {
   DEFAULT_HOURS, PUSH_RETRY_MS,
-  type Commit, type CommitResult, type LevelAdjustment, type LevelEntry, type Member, type MemberStatus, type Notice, type MailState, type OutgoingMail,
+  type ClubStats, type Commit, type CommitResult, type LevelAdjustment, type LevelEntry, type Member, type MemberStatus, type Notice, type MailState, type OutgoingMail,
   type OutgoingPush, type Store, type VapidKeys,
 } from './types';
 import { MemoryChat } from './memory-chat';
@@ -150,6 +151,43 @@ export class MemoryStore implements Store {
     return booked.reduce<Record<string, number[]>>(
       (acc, m) => ({ ...acc, [m.time]: [...(acc[m.time] ?? []), m.court.number as number] }), {},
     );
+  }
+
+  async clubStats(now: number): Promise<ClubStats> {
+    const members = [...this.members.values()];
+    const byStatus: Record<MemberStatus, number> = { pendiente: 0, aprobado: 0, rechazado: 0, suspendido: 0, borrado: 0 };
+    for (const m of members) byStatus[m.status] += 1;
+    const approved = members.filter((m) => m.status === 'aprobado');
+    const gender: Record<Gender, number> = { mujer: 0, hombre: 0, nd: 0 };
+    for (const m of approved) gender[m.gender] += 1;
+
+    const cut30 = addDays(dayOf(now), -30);
+    const cut90 = addDays(dayOf(now), -90);
+    const all = [...this.matches.values()];
+    const within30 = all.filter((m) => m.day >= cut30);
+    const kind30: Record<MatchKind, number> = { todos: 0, femenino: 0, masculino: 0, mixto: 0 };
+    const court30: Record<CourtState, number> = { sin_reservar: 0, reservada: 0, no_conseguida: 0 };
+    let amistosos30 = 0;
+    for (const m of within30) {
+      kind30[m.kind] += 1;
+      court30[m.court.state] += 1;
+      if (m.friendly) amistosos30 += 1;
+    }
+    return {
+      byStatus,
+      gender,
+      withPhoto: approved.filter((m) => m.photo !== null).length,
+      withMail: approved.filter((m) => m.mail).length,
+      measured: approved.filter((m) => m.rated >= PROVISIONAL_MATCHES).length,
+      elos: approved.flatMap((m) => (m.elo === null ? [] : [m.elo])),
+      matches30: within30.length,
+      matches90: all.filter((m) => m.day >= cut90).length,
+      reserved30: within30.filter((m) => m.court.state === 'reservada').length,
+      kind30,
+      amistosos30,
+      competitivos30: within30.length - amistosos30,
+      court30,
+    };
   }
 
   async commit({ match, expected, notices, levels }: Commit): Promise<CommitResult> {
