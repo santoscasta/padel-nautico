@@ -179,7 +179,13 @@ para la v2.
 - **Dirección propia** (`?tarea=mensajes`): un mensaje no tapa en el móvil un cambio de hora o de pista que aún no
   haya sonado, y al abrirlo se va directo a los mensajes.
 - **Leído** cuando se llega al último mensaje, no al abrir la ficha. No hay tabla de lecturas: basta el aviso.
-- **Enlace arriba en la ficha** («3 mensajes», «Mensajes nuevos»), porque la sección queda al final.
+- **Dónde están (31/12/2026, pedido por el dueño):** mientras se puede escribir, en móvil van bajo la pista y la acción
+  principal, antes de gestionar la pista, compartir o darse de baja; en escritorio, en su propia columna a la derecha.
+  Cuando ya no se puede escribir, bajan al final.
+- **Aviso arriba en la ficha** solo si hay mensajes nuevos: dice quién ha escrito y qué. El enlace discreto («3 mensajes»)
+  queda para cuando la sección está lejos: hay algo que contestar, una pista que reservar o la conversación está cerrada.
+- **Lectura:** cara, nombre y hora una vez por grupo (misma persona en menos de 5 minutos), los tuyos a la derecha y un
+  rótulo por día. «Enviar» solo va en verde cuando hay algo escrito, para no competir con la acción principal.
 - **Se borran** con la cuenta y 30 días después del partido, como las invitaciones. Los partidos no se borran, así que
   sin esto los mensajes se habrían quedado para siempre.
 - **Al darse de baja o cancelarse el partido** se retira el aviso pendiente: no suena un mensaje que ya no se puede leer.
