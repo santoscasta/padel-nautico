@@ -4,6 +4,10 @@ import type { Deps } from './deps';
 import { button, escapeHtml, FOOT, frame } from './mail-layout';
 import { WELCOME_KIND, welcomeContent } from './welcome';
 
+/** Aviso de alta por revisar. Va un solo correo mientras quede alguna pendiente, y el propio correo lo dice. */
+export const ACCESS_KIND = 'alta';
+const ACCESS_NOTE = 'No te mandaremos más correos de altas hasta que las hayas revisado todas.';
+
 const BATCH = 20;
 const GAP_MS = 550;
 const MAX_MS = 40_000;
@@ -17,10 +21,11 @@ export function subjectOf(body: string): string {
 export function mailContent(mail: OutgoingMail, origin: string) {
   if (mail.kind === WELCOME_KIND) return welcomeContent(mail, origin);
   const url = `${origin}${mail.href}`;
+  const body = mail.kind === ACCESS_KIND ? `${mail.body} ${ACCESS_NOTE}` : mail.body;
   return {
     subject: subjectOf(mail.body),
-    text: `${mail.body}\n\nAbrir en Pádel Náutico: ${url}\n\n${FOOT}`,
-    html: frame(`<p style="margin:0 0 24px">${escapeHtml(mail.body)}</p>\n${button(url, 'Abrir en Pádel Náutico')}`),
+    text: `${body}\n\nAbrir en Pádel Náutico: ${url}\n\n${FOOT}`,
+    html: frame(`<p style="margin:0 0 24px">${escapeHtml(body)}</p>\n${button(url, 'Abrir en Pádel Náutico')}`),
   };
 }
 

@@ -5,7 +5,7 @@ import { instant } from '@/lib/domain/time';
 import { MemoryStore } from '@/lib/store/memory-store';
 import type { Member } from '@/lib/store/types';
 import { NotFoundError, type Deps } from '../deps';
-import { deliverMail, subjectOf } from '../mail';
+import { deliverMail, mailContent, subjectOf } from '../mail';
 import * as matches from '../matches';
 import * as members from '../members';
 
@@ -166,6 +166,52 @@ describe('alta y cuenta', () => {
     expect(await store.getMember('j')).toMatchObject({ status: 'aprobado', role: 'socio', firstName: 'Nora', lastName: 'De Prueba', memberNumber: 'AB-1' });
     expect((await store.getMember('n'))?.status).toBe('pendiente');
     expect(await texts('admin')).toContain('Hay una solicitud de alta por revisar.');
+  });
+
+  describe('correos de altas por revisar', () => {
+    const ask = (id: string) => members.requestAccess(deps, who(id, `${id}@example.com`), form);
+    const mails = async () => (await store.claimMail(50)).filter((m) => m.kind === 'alta').map((m) => m.email);
+
+    it('manda un solo correo aunque lleguen varias, y las avisa todas en la app', async () => {
+      for (const id of ['n1', 'n2', 'n3']) { await ask(id); now += 60_000; }
+      expect(await mails()).toEqual(['admin@example.com']);
+      expect((await texts('admin')).filter((t) => t === 'Hay una solicitud de alta por revisar.')).toHaveLength(3);
+    });
+
+    it('no manda otro mientras quede una sin revisar', async () => {
+      await ask('n1');
+      now += 60_000;
+      await ask('n2');
+      await mails();
+      await members.approve(deps, 'n1', 'AB-1|n2:pendiente');
+      now += 60_000;
+      await ask('n3');
+      expect(await mails()).toEqual([]);
+    });
+
+    it('vuelve a mandarlo cuando ya estaban todas revisadas', async () => {
+      await ask('n1');
+      await mails();
+      await members.reject(deps, 'n1', 'El número no coincide');
+      now += 60_000;
+      await ask('n2');
+      expect(await mails()).toEqual(['admin@example.com']);
+    });
+
+    it('si dos llegan en el mismo instante, sale exactamente un correo', async () => {
+      await Promise.all([ask('n2'), ask('n1')]);
+      expect(await mails()).toEqual(['admin@example.com']);
+    });
+
+    it('el correo explica que no habrá otro hasta revisarlas', () => {
+      const mail = { id: '1', email: 'x@example.com', firstName: 'X', kind: 'alta', href: '/app/admin', body: 'Hay una solicitud de alta por revisar.' };
+      const { subject, text, html } = mailContent(mail, 'https://example.com');
+      const note = 'No te mandaremos más correos de altas hasta que las hayas revisado todas.';
+      expect(subject).toBe('Hay una solicitud de alta por revisar');
+      expect(text).toContain(note);
+      expect(html).toContain(note);
+      expect(mailContent({ ...mail, kind: 'hora' }, 'https://example.com').text).not.toContain(note);
+    });
   });
 
   it('exige los campos y las casillas', async () => {
