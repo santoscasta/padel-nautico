@@ -3,8 +3,13 @@
 App web para que los socios de un club náutico organicen partidos de pádel acordes a su nivel. Es una iniciativa de
 socios: no es una app oficial del club y **no reserva pistas**, que se siguen reservando en el Área de Socios.
 
-- Diseño de producto: [docs/superpowers/specs/2026-12-24-club-nautico-design.md](docs/superpowers/specs/2026-12-24-club-nautico-design.md)
-- Datos públicos del club y sus fuentes: [docs/club/datos-del-club.md](docs/club/datos-del-club.md)
+- Web: <https://padelnautico.es>
+- **Documentación completa: [docs/README.md](docs/README.md)** (producto, diseño, arquitectura, front, back, calidad y operación)
+- Cómo contribuir: [CONTRIBUTING.md](CONTRIBUTING.md) · Qué ha cambiado: [CHANGELOG.md](CHANGELOG.md)
+
+![Partidos en el ordenador](docs/02-diseno/pantallas/escritorio-partidos.webp)
+
+*Captura con personas inventadas.*
 
 ## Verla en local con datos inventados
 
@@ -20,8 +25,8 @@ Abre `http://localhost:3210` y entra como socia, con cualquiera de los tres carg
 
 ## Comprobaciones
 
-`npm run lint`, `npm run typecheck`, `npm test` (con cobertura mínima del 80 %) y `npm run build`.
-`npm run icons` regenera los iconos y la imagen social.
+`npm run lint`, `npm run typecheck`, `npm test` (con cobertura mínima del 80 %; en ramas, del 75 %) y `npm run build`.
+`npm run icons` regenera los iconos, la imagen social y las imágenes de los correos.
 
 ## Cómo está hecha
 
@@ -41,7 +46,9 @@ Todo está en Railway: la app y su Postgres.
 1. En el servicio de la app, pon las variables de `.env.example`. `DATABASE_URL` es `${{Postgres.DATABASE_URL}}`.
 2. En Google Cloud, crea un cliente de OAuth de tipo «Aplicación web» con la dirección de vuelta `<dirección de la app>/auth/callback`
    y copia su ID y su secreto en `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`.
-3. `railway up`.
+3. Conecta el servicio al repositorio de GitHub. Desde entonces, **cada cambio que se une a `main` se publica solo**.
 
-En Railway el propio servidor lanza cada hora los plazos y los recordatorios (`src/instrumentation.ts`).
+En Railway el propio servidor lanza cada cinco minutos los plazos y los recordatorios (`src/instrumentation.ts`).
 Con una sola copia del servidor no hace falta nada más. Sin base de datos o sin Google, la portada avisa de que aún no está abierta.
+
+Pasos, comprobaciones y cómo volver atrás: [Entornos y despliegue](docs/08-operacion/entornos-y-despliegue.md).
