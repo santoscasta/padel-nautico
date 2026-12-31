@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { MAX_DEVICES, type Device } from '@/lib/domain/device';
+import { PROVISIONAL_MATCHES } from '@/lib/domain/level';
 import type { NoticeDraft } from '@/lib/domain/match';
 import type { MemberRole } from '@/lib/domain/roles';
+import { addDays, dayOf } from '@/lib/domain/time';
 import type { Db } from './db';
 import { MATCH, MEMBER } from './sql';
 import { PgChat } from './pg-chat';
@@ -11,7 +13,7 @@ import { commitPayload, entryFrom, levelFrom, matchFrom, memberFrom, memberPatch
 import { searchWords } from './search';
 import {
   DEFAULT_HOURS, PUSH_RETRY_MS,
-  type ChatStore, type Commit, type CommitResult, type CompetitionStore, type LevelAdjustment, type MailState, type Member, type MemberPatch, type MemberStatus, type OutgoingMail, type OutgoingPush, type SocialStore, type Store, type VapidKeys,
+  type ChatStore, type ClubStats, type Commit, type CommitResult, type CompetitionStore, type LevelAdjustment, type MailState, type Member, type MemberPatch, type MemberStatus, type OutgoingMail, type OutgoingPush, type SocialStore, type Store, type VapidKeys,
 } from './types';
 
 type Row = Record<string, unknown>;
@@ -126,6 +128,54 @@ export class PgStore implements Store {
     const found = await this.all(`select time, array_agg(court_number order by court_number) as courts from club_matches
       where day = $1 and court_state = 'reservada' and status <> 'cancelado' group by time`, day);
     return Object.fromEntries(found.map((r) => [String(r.time), r.courts as number[]]));
+  }
+  async clubStats(now: number): Promise<ClubStats> {
+    const cut30 = addDays(dayOf(now), -30);
+    const cut90 = addDays(dayOf(now), -90);
+    const n = (v: unknown): number => Number(v);
+    const [m] = await this.all(
+      `select
+         count(*) filter (where status = 'pendiente')::int as pendiente,
+         count(*) filter (where status = 'aprobado')::int as aprobado,
+         count(*) filter (where status = 'rechazado')::int as rechazado,
+         count(*) filter (where status = 'suspendido')::int as suspendido,
+         count(*) filter (where status = 'borrado')::int as borrado,
+         count(*) filter (where status = 'aprobado' and gender = 'mujer')::int as mujer,
+         count(*) filter (where status = 'aprobado' and gender = 'hombre')::int as hombre,
+         count(*) filter (where status = 'aprobado' and gender = 'nd')::int as nd,
+         count(*) filter (where status = 'aprobado' and photo is not null)::int as with_photo,
+         count(*) filter (where status = 'aprobado' and mail)::int as with_mail,
+         count(*) filter (where status = 'aprobado' and rated >= $1)::int as measured
+       from club_members`, PROVISIONAL_MATCHES);
+    const elos = await this.all(`select elo from club_members where status = 'aprobado' and elo is not null order by elo`);
+    const [g] = await this.all(
+      `select
+         count(*) filter (where day >= $1::date)::int as m30,
+         count(*) filter (where day >= $2::date)::int as m90,
+         count(*) filter (where day >= $1::date and court_state = 'reservada')::int as reserved30,
+         count(*) filter (where day >= $1::date and kind = 'todos')::int as k_todos,
+         count(*) filter (where day >= $1::date and kind = 'femenino')::int as k_fem,
+         count(*) filter (where day >= $1::date and kind = 'masculino')::int as k_mas,
+         count(*) filter (where day >= $1::date and kind = 'mixto')::int as k_mix,
+         count(*) filter (where day >= $1::date and coalesce((extra ->> 'friendly')::boolean, false))::int as amistosos,
+         count(*) filter (where day >= $1::date and court_state = 'sin_reservar')::int as c_sin,
+         count(*) filter (where day >= $1::date and court_state = 'no_conseguida')::int as c_no
+       from club_matches`, cut30, cut90);
+    return {
+      byStatus: { pendiente: n(m.pendiente), aprobado: n(m.aprobado), rechazado: n(m.rechazado), suspendido: n(m.suspendido), borrado: n(m.borrado) },
+      gender: { mujer: n(m.mujer), hombre: n(m.hombre), nd: n(m.nd) },
+      withPhoto: n(m.with_photo),
+      withMail: n(m.with_mail),
+      measured: n(m.measured),
+      elos: elos.map((r) => Number(r.elo)),
+      matches30: n(g.m30),
+      matches90: n(g.m90),
+      reserved30: n(g.reserved30),
+      kind30: { todos: n(g.k_todos), femenino: n(g.k_fem), masculino: n(g.k_mas), mixto: n(g.k_mix) },
+      amistosos30: n(g.amistosos),
+      competitivos30: n(g.m30) - n(g.amistosos),
+      court30: { sin_reservar: n(g.c_sin), reservada: n(g.reserved30), no_conseguida: n(g.c_no) },
+    };
   }
   async commit(change: Commit) {
     const [row] = await this.all('select club_commit($1::jsonb) as r', JSON.stringify(commitPayload(change, this.clock())));
