@@ -70,7 +70,7 @@ it('isMyTurn: encargado con reserva abierta, y resultado pendiente', () => {
 it('solo el enlace de quien juega lleva el pase', () => {
   const m = match(['a'], { code: 'secreto', range: { min: 30, max: 40 } });
   expect(shareUrl(m, 'https://x', true)).toBe('https://x/p/secreto');
-  expect(shareUrl(m, 'https://x', false)).toBe(`https://x/app/partidos/${m.id}`);
+  expect(shareUrl(m, 'https://x', false)).toBe(`https://x/p/${m.id}`);
   expect(shareHint(m, true)).toContain('no sea de ese nivel');
   expect(shareHint(match(['a'], { kind: 'femenino' }), true)).toContain('no cumpla las condiciones');
   expect([shareHint(m, false), shareHint(match(['a'], { visibility: 'privado' }), true)]).toEqual([null, null]);

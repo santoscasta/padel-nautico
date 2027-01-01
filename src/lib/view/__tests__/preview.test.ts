@@ -1,0 +1,37 @@
+import { expect, it } from 'vitest';
+import { at, FOUR, match, SATURDAY, TEAMS } from '@/lib/domain/__tests__/helpers';
+import type { Member } from '@/lib/store/types';
+import { previewOf } from '../preview';
+
+const person = (id: string, elo: number | null, rated: number): Member => ({
+  id, status: 'aprobado', role: 'socio', firstName: 'Secreta', lastName: 'Secretísima', memberNumber: '1', gender: 'mujer', email: 'secreto@example.com',
+  elo, rated, played: rated, won: 0, mail: true, photo: 'secreta', reason: null, requestedAt: 0, decidedAt: 0,
+});
+const people = new Map([['ana-id', person('ana-id', 1380, 12)], ['bea-id', person('bea-id', 1520, 2)], ['cris-id', person('cris-id', null, 0)]]);
+const now = at('2026-12-24', '10:00');
+const reserved = { state: 'reservada', number: 2, holderId: 'a' } as const;
+
+it('la vista previa dice cuándo es, qué falta y qué plazas quedan, con el nivel de cada uno y sin decir quién juega', () => {
+  const p = previewOf(match(['ana-id', 'bea-id', 'cris-id'], { court: reserved }), people, now);
+  expect(p).toEqual({
+    title: 'Sábado 26 a las 19:30 · Falta 1', details: ['Nivel 2,5–3,5', 'Puntuable', 'Pista 2 reservada'],
+    day: 'Sábado 26', time: '19:30', end: '21:00', tag: { text: 'Falta 1', tone: 'oro' },
+    seats: [{ state: 'ocupada', text: '3,9' }, { state: 'ocupada', text: '≈4,6' }, { state: 'ocupada', text: '' }, { state: 'libre', text: 'Libre' }],
+  });
+  expect(JSON.stringify(p)).not.toMatch(/ana|bea|cris|Secret/i);
+});
+it('en un mixto dice para quién es la plaza, y en uno privado no dice el nivel', () => {
+  expect(previewOf(match(['a'], { kind: 'mixto' }), people, now)?.seats.map((x) => x.text)).toEqual(['', 'Hombre', 'Mujer', 'Hombre']);
+  expect(previewOf(match(['a'], { visibility: 'privado', friendly: true }), people, now)?.details).toEqual(['Amistoso', 'Pista pendiente']);
+});
+it('completo se dice, y una plaza guardada no sale como libre', () => {
+  expect(previewOf(match(FOUR), people, now)?.title).toBe('Sábado 26 a las 19:30 · Completo');
+  const held = match(['a', 'b', 'c'], { waiting: [{ memberId: 'x', since: now, until: now + 3_600_000 }] });
+  expect(previewOf(held, people, now)).toMatchObject({ tag: { text: 'Esperando respuesta' }, seats: [{}, {}, {}, { state: 'guardada' }] });
+});
+it('si ya ha empezado, se canceló o es de un torneo, se queda la imagen de siempre', () => {
+  expect(previewOf(match(FOUR), people, at(SATURDAY, '19:30'))).toBeNull();
+  expect(previewOf(match(['a'], { status: 'cancelado' }), people, now)).toBeNull();
+  const fixture = { competitionId: 'x', fixtureId: 'y', title: 'Liga', decisive: false, teams: TEAMS };
+  expect(previewOf(match(['a'], { fixture }), people, now)).toBeNull();
+});

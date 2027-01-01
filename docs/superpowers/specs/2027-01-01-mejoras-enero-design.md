@@ -52,3 +52,10 @@ Migración 013: `club_members.quiet`, tabla `club_wishes` (se borra al pasar el 
 - **Para el nivel cuentan las parejas con las que se apunta el resultado**, no las del principio.
 - Se guardan las parejas anteriores (`formerPairs`), también las de antes de completarse: quien ha sido compañero de quien apunta el resultado no puede confirmarlo; le toca al otro rival. Si no queda nadie que pueda, se cierra solo a las 48 horas salvo que alguien no esté de acuerdo.
 - Si otra persona las cambia con la hoja abierta, no se pisa su cambio.
+
+### Vista previa al compartir un partido
+
+- El enlace enseña la pista del partido: día, hora, condiciones, pista, plazas libres y el nivel de cada jugador. **Sin nombres, fotos ni iniciales**: la ve cualquiera que reciba el enlace.
+- Si ya ha empezado, se canceló o es de un torneo o liga, sale la imagen de siempre.
+- Quien no juega comparte `/p/<identificador>`, que solo funciona en los abiertos y no da el pase.
+- WhatsApp guarda la imagen al enviar el mensaje: no cambia si después se apunta alguien.

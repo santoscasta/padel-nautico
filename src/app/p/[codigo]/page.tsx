@@ -5,16 +5,47 @@ import { Plain } from '@/components/shell/Plain';
 import { getViewer, isActive } from '@/lib/session';
 import { freshDeps } from '@/lib/queries';
 import { TEXT_NO_MATCH } from '@/lib/service/deps';
+import { sharedMatch } from '@/lib/service/shared';
+import { getDeps } from '@/lib/store';
+import { previewOf, type Preview } from '@/lib/view/preview';
+import { SIZE } from './imagen/PreviewImage';
 
-// La vista previa es siempre la misma: no dice nada del partido.
-export const metadata: Metadata = { title: 'Partido de pádel' };
+/** Sin base de datos no hay vista previa, pero la página se abre igual. */
+async function findPreview(code: string): Promise<{ preview: Preview; version: number } | null> {
+  try {
+    const { store, now } = await getDeps();
+    const shared = await sharedMatch(store, code);
+    const preview = shared && previewOf(shared.match, new Map(), now());
+    return preview && { preview, version: shared.match.version };
+  } catch (e: unknown) {
+    console.error('[vista previa]', e instanceof Error ? e.message : 'desconocido');
+    return null;
+  }
+}
+
+/** Lo que enseña WhatsApp al pegar el enlace. Si el partido ya no se puede jugar, la imagen de siempre. */
+export async function generateMetadata({ params }: PageProps<'/p/[codigo]'>): Promise<Metadata> {
+  const { codigo } = await params;
+  const found = await findPreview(codigo);
+  if (!found) return { title: 'Partido de pádel' };
+  const { preview, version } = found;
+  const { title } = preview;
+  const description = preview.details.join(' · ');
+  // La versión cambia la dirección: si alguien se apunta, quien lo comparta después verá la imagen nueva.
+  const images = [{ url: `/p/${encodeURIComponent(codigo)}/imagen?v=${version}`, ...SIZE, alt: `${title}. ${description}` }];
+  return {
+    title, description,
+    openGraph: { title, description, images, siteName: 'Pádel Náutico', locale: 'es_ES', type: 'website' },
+    twitter: { card: 'summary_large_image', title, description, images },
+  };
+}
 
 export default async function SharedLinkPage({ params }: PageProps<'/p/[codigo]'>) {
   const { codigo } = await params;
   const viewer = await getViewer();
   if (isActive(viewer)) {
-    const match = await (await freshDeps()).store.getMatchByCode(codigo);
-    if (match) redirect(`/app/partidos/${match.id}?c=${encodeURIComponent(codigo)}`);
+    const shared = await sharedMatch((await freshDeps()).store, codigo);
+    if (shared) redirect(`/app/partidos/${shared.match.id}${shared.pass ? `?c=${encodeURIComponent(codigo)}` : ''}`);
     return (
       <Plain session>
         <h1 className="text-pagina">No está aquí</h1>
