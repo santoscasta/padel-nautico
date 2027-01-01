@@ -96,6 +96,9 @@ export const RETRY_MS = 10 * 60_000;
 export type AdminLogDraft = Readonly<{ adminId: string; action: AdminAction; memberId: string | null; detail: string | null }>;
 export type AdminLogEntry = AdminLogDraft & Readonly<{ createdAt: number }>;
 
+/** `stuckMail`: correos de hoy que llevan más de una hora en cola. */
+export type Health = Readonly<{ lastRun: number | null; stuckMail: number }>;
+
 export type VapidKeys = Readonly<{ publicKey: string; privateKey: string }>;
 
 /** Avisos en el móvil. */
@@ -126,6 +129,8 @@ export interface SocialStore {
   addCompanions(memberId: string, ids: ReadonlyArray<string>): Promise<void>;
   removeCompanion(memberId: string, id: string): Promise<void>;
   /** De esas personas, con cuáles ha coincidido en un partido ya empezado. */
+  /** Con quién ha jugado, empezando por lo más reciente. */
+  partners(memberId: string, limit: number): Promise<ReadonlyArray<string>>;
   playedWith(memberId: string, ids: ReadonlyArray<string>): Promise<ReadonlyArray<string>>;
 
   mutes(memberId: string): Promise<ReadonlyArray<string>>;
@@ -256,6 +261,10 @@ export interface Store extends PushStore {
   savePhoto(memberId: string, webp: Uint8Array): Promise<string>;
   readPhoto(memberId: string): Promise<Uint8Array | null>;
   deletePhoto(memberId: string): Promise<void>;
+
+  /** Anota que la tarea de plazos y avisos ha terminado. */
+  recordRun(at: number): Promise<void>;
+  health(now: number): Promise<Health>;
 
   /** Borra lo caducado, copias de seguridad incluidas, y devuelve las cuentas que hay que eliminar. */
   purge(now: number): Promise<ReadonlyArray<string>>;

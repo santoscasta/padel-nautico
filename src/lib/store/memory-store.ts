@@ -55,6 +55,7 @@ export class MemoryStore implements Store {
   private photos = new Map<string, Uint8Array>();
   private devices: ReadonlyArray<Device & Readonly<{ memberId: string }>> = [];
   private vapid: VapidKeys | null = null;
+  private lastRun: number | null = null;
   private hours: ReadonlyArray<string> = DEFAULT_HOURS;
 
   constructor(private readonly clock: () => number = Date.now) {}
@@ -328,6 +329,12 @@ export class MemoryStore implements Store {
   }
   async readPhoto(memberId: string) { return this.photos.get(memberId) ?? null; }
   async deletePhoto(memberId: string) { this.photos.delete(memberId); }
+
+  async recordRun(at: number) { this.lastRun = at; }
+  async health(now: number) {
+    const stuck = (n: StoredNotice) => QUEUED.includes(n.mailState) && n.createdAt < now - HOUR && n.createdAt > now - DAY_MS;
+    return { lastRun: this.lastRun, stuckMail: this.notices.filter(stuck).length };
+  }
 
   async purge(now: number) {
     const limit = now - 90 * DAY_MS;

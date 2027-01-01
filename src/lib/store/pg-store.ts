@@ -287,6 +287,17 @@ export class PgStore implements Store {
     await this.all('delete from club_photos where member_id = $1', memberId);
   }
 
+  async recordRun(at: number) {
+    await this.all(`insert into club_settings (key, value) values ('ultima_tarea', $1::jsonb)
+      on conflict (key) do update set value = excluded.value`, JSON.stringify(at));
+  }
+  async health(now: number) {
+    const [row] = await this.all(`select (select value from club_settings where key = 'ultima_tarea') as run,
+      (select count(*)::int from club_notices where mail_state in ('pendiente', 'enviando')
+        and created_at < $1::timestamptz - interval '1 hour' and created_at > $1::timestamptz - interval '1 day') as stuck`, iso(now));
+    return { lastRun: row.run === null ? null : Number(row.run), stuckMail: Number(row.stuck) };
+  }
+
   async purge(now: number) {
     const expired = (await this.all('select club_purge($1) as id', iso(now))).map((r) => String(r.id));
     await this.farewells.purge(now);

@@ -1,0 +1,27 @@
+# Mejoras de enero
+
+Trece mejoras pedidas el 1 de enero de 2027. Rama `feat/mejoras-enero`. Los números son los de la lista que eligió el dueño.
+
+## Proteger la app
+- **2. Alertas.** `/api/salud` responde 200 si la base contesta, la tarea de plazos ha terminado en los últimos 20 minutos y no hay correos atascados más de una hora; si no, 503. No da más detalle que qué parte falla. Un trabajo programado de GitHub la consulta cada 20 minutos y, si falla tres veces seguidas, acaba en error: GitHub manda un correo. No hace falta ninguna cuenta nueva.
+- **3. GitHub.** Node 26, la misma versión que usa producción, en las comprobaciones y fijada en `engines`; se compila la app antes de dar el visto bueno.
+- **4. Recorridos.** Playwright contra la muestra: alta, unirse, pista y resultado. Corren en GitHub en cada PR.
+
+## Primer partido
+- **6. Calendario.** Quien juega descarga un `.ics` desde la ficha. Solo el jugador puede pedirlo.
+- **7. Compartir.** Si el dispositivo tiene menú de compartir, se usa; si no, WhatsApp como hasta ahora.
+- **8. Invitar.** Además de los compañeros guardados, salen las últimas 30 personas con las que se ha jugado.
+- **9. Sesión.** Caduca a los 90 días sin usar la app. Se alarga al usarla, como mucho una vez al mes en la base; la cookie, al abrir una página.
+
+## Llenar partidos
+- **10. Partidos sin cuatro.** En el Resumen: cancelados de los últimos 30 días con menos de cuatro jugadores, sin contar cruces, sobre el total.
+- **11. Quiero jugar.** Se marcan días concretos de la próxima semana por franjas. Candidatos: quien ha marcado lo mismo y quien tiene esa franja en «Avísame», con nivel parecido y libre ese día. Con tres candidatos o más, quien lo marcó elige la hora y se crea un partido abierto con plaza guardada para tres, por turnos, con las reglas de la lista de espera. Nadie entra sin aceptar. Si aún no hay cuatro, la tarea de plazos avisa una vez cuando los haya. Solo se dice cuántos son, nunca quiénes: «Avísame» es privado. Un solo partido propuesto por persona y día.
+- **13. En pareja.** Al unirse se puede elegir a un compañero: entra quien se apunta y al otro se le guarda la plaza con un turno. Si no contesta o dice que no, la plaza sigue su curso normal.
+
+## Motivos para volver
+- **14. Por qué cambia el nivel.** En la ficha del partido cerrado, una o dos frases para quien mira: si el rival era superior o inferior y si su nivel era provisional.
+- **15. Estadísticas.** En el perfil: victorias, racha actual, mejor racha, mejor nivel y partidos del mes.
+- **16. Qué avisos recibes.** Invitaciones, mensajes y recordatorios se pueden apagar en el móvil y el correo. En la campana salen siempre. Los cambios de un partido propio y lo que hay que contestar no se apagan.
+
+## Datos
+Migración 013: `club_members.quiet`, tabla `club_wishes` (se borra al pasar el día y con la cuenta) y `club_notify`, `club_forget` y `club_purge` al día.

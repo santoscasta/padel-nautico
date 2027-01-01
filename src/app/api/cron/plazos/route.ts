@@ -29,5 +29,6 @@ export async function GET(request: NextRequest) {
     }
   }
   const sent = await sendQueued();
+  await deps.store.recordRun(deps.now());
   return Response.json({ settled, expired: expired.length - failed, failed, ...sent });
 }
