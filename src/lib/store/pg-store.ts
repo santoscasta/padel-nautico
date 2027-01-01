@@ -9,6 +9,7 @@ import type { Db } from './db';
 import { MATCH, MEMBER } from './sql';
 import { PgChat } from './pg-chat';
 import { PgCompetitions } from './pg-competitions';
+import { PgFarewells } from './pg-farewells';
 import { PgSocial } from './pg-social';
 import { adminLogFrom, commitPayload, entryFrom, levelFrom, matchFrom, memberFrom, memberPatchRow, memberRow, noticeFrom, noticeRow } from './rows';
 import { searchWords } from './search';
@@ -30,10 +31,12 @@ export class PgStore implements Store {
   readonly social: SocialStore;
   readonly chat: ChatStore;
   readonly competitions: CompetitionStore;
+  readonly farewells: PgFarewells;
   constructor(private readonly db: Db, private readonly clock: () => number = Date.now) {
     this.social = new PgSocial(db);
     this.chat = new PgChat(db);
     this.competitions = new PgCompetitions(db, clock);
+    this.farewells = new PgFarewells(db, clock);
   }
 
   private async all(sql: string, ...params: unknown[]): Promise<Row[]> {
@@ -210,15 +213,18 @@ export class PgStore implements Store {
     await this.all('select club_notify($1::jsonb, $2)', JSON.stringify([noticeRow(draft, this.clock())]), force);
   }
   async claimMail(limit: number) {
-    return (await this.all(`select c.*, n.kind, m.first_name as "firstName" from club_claim_mail($1) c
+    const notices = (await this.all(`select c.*, n.kind, m.first_name as "firstName" from club_claim_mail($1) c
       join club_notices n on n.id = c.id join club_members m on m.id = n.member_id`, limit)) as unknown as OutgoingMail[];
+    return [...notices, ...await this.farewells.claim(limit - notices.length)];
   }
   async mailDone(id: string, state: MailState) {
     await this.all(`update club_notices set mail_state = $2,
       mail_at = case when $2 = 'pendiente' then now() + $3 * interval '1 millisecond' else mail_at end where id = $1`, id, state, RETRY_MS);
+    await this.farewells.done(id, state);
   }
   async releaseMail(ids: ReadonlyArray<string>) {
     await this.all(`update club_notices set mail_state = 'pendiente', mail_at = now() where id = any($1::uuid[])`, [...ids]);
+    await this.farewells.release(ids);
   }
 
   async logAdmin({ adminId, action, memberId, detail }: AdminLogDraft) {
@@ -283,6 +289,7 @@ export class PgStore implements Store {
 
   async purge(now: number) {
     const expired = (await this.all('select club_purge($1) as id', iso(now))).map((r) => String(r.id));
+    await this.farewells.purge(now);
     try {
       await dropExpired(this.db, now);
     } catch (e: unknown) {

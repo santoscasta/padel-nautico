@@ -102,3 +102,11 @@ it('una copia que no se deja borrar no impide borrar las cuentas caducadas', asy
   expect(await new PgStore(stuck, () => NOW).purge(NOW)).toEqual([eva]);
   expect(error).toHaveBeenCalledWith('[copias]', 'bloqueada');
 });
+
+it('no copia el correo de quien acaba de borrar su cuenta', async () => {
+  const { lite, store } = await clubWith();
+  await store.farewells.add('ana@example.com');
+  const { schema } = await backup(lite, NOW);
+  const { rows } = await lite.query('select 1 from information_schema.tables where table_schema = $1 and table_name = $2', [schema, 'club_farewells']);
+  expect(rows).toEqual([]);
+});
