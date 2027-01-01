@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { membersOf, playersOf } from '@/lib/domain/competition/base';
 import { instant } from '@/lib/domain/time';
-import { demoId, demoStore } from '../seed';
+import { demoStore } from '../seed';
+import { demoId } from '../ids';
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); });
 afterEach(() => { vi.useRealTimers(); });

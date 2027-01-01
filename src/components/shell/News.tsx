@@ -5,6 +5,8 @@ import { Sheet } from '@/components/ui/Sheet';
 import { newsKey, type ReleaseView } from '@/lib/view/news';
 
 type Props = { news: ReadonlyArray<ReleaseView> };
+/** `mail`: a dónde escribir. Sin correo configurado, no se pide nada. */
+type ButtonProps = Props & { mail: string | null };
 
 const SEEN = 'pala-novedades';
 const noChange = () => () => {};
@@ -17,7 +19,7 @@ function remember(key: string): void {
 }
 
 /** Abre las novedades de la app. El punto sale si hay algo que no se ha abierto en este dispositivo. */
-export function NewsButton({ news }: Props) {
+export function NewsButton({ news, mail }: ButtonProps) {
   const key = newsKey(news);
   const isSeen = useSyncExternalStore(noChange, () => lastSeen() === key, () => true);
   const [open, setOpen] = useState(false);
@@ -33,12 +35,20 @@ export function NewsButton({ news }: Props) {
         {!isSeen && <span aria-hidden="true" className="absolute right-2 top-2 size-3 rounded-full border-2 border-cesped-hondo bg-oro" />}
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Novedades">
+        {mail && <Suggestions mail={mail} />}
         <NewsList news={news} />
         <button type="button" className="boton boton-secundario" onClick={() => setOpen(false)}>Cerrar</button>
       </Sheet>
     </>
   );
 }
+
+export const Suggestions = ({ mail }: { mail: string }) => (
+  <p>
+    ¿Tienes sugerencias? Escríbenos a{' '}
+    <a href={`mailto:${mail}?subject=${encodeURIComponent('Sugerencia para Pádel Náutico')}`} className="enlace [overflow-wrap:anywhere]">{mail}</a>.
+  </p>
+);
 
 const Changes = ({ items }: { items: ReadonlyArray<string> }) => (
   <ul className="flex list-disc flex-col gap-1 pl-5">{items.map((text) => <li key={text}>{text}</li>)}</ul>

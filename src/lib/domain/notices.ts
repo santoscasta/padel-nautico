@@ -8,7 +8,7 @@ export const hrefOf = (m: Match): string => `/app/partidos/${m.id}`;
 export const playerIds = (m: Match): ReadonlyArray<string> => m.players.map((p) => p.memberId);
 /** Quienes no juegan pero están pendientes de una plaza: en espera, o invitados que no han contestado. */
 export const hopefulIds = (m: Match): ReadonlyArray<string> => [
-  ...m.waiting.map((w) => w.memberId),
+  ...m.waiting.filter((w) => !w.muted).map((w) => w.memberId),
   ...m.invites.filter((i) => i.answer === null && !i.muted).map((i) => i.memberId),
 ];
 

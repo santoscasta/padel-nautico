@@ -23,8 +23,12 @@ export type Teams = Readonly<{ a: readonly [string, string]; b: readonly [string
 export type Proposal = Readonly<{ by: string; at: number; teams: Teams; sets: ReadonlyArray<SetScore> }>;
 export type Court = Readonly<{ state: CourtState; number: number | null; holderId: string | null }>;
 
-/** `until`: hasta cuándo se le guarda la plaza, si es su turno. `gender`: solo en los mixtos, donde decide qué plazas le valen. */
-export type Waiter = Readonly<{ memberId: string; since: number; until: number | null; gender?: Gender }>;
+/**
+ * `until`: hasta cuándo se le guarda la plaza, si es su turno. `gender`: solo en los mixtos, donde decide qué plazas le valen.
+ * `by`: quién le guarda la plaza de al lado. `muted`: no quiere invitaciones de esa persona; la plaza se guarda igual, para que no
+ * se note, pero no se entera.
+ */
+export type Waiter = Readonly<{ memberId: string; since: number; until: number | null; gender?: Gender; by?: string; muted?: boolean }>;
 /** `muted`: la otra persona no quiere invitaciones de quien la hizo. No la ve, y a quien invita no se le dice. */
 export type Invite = Readonly<{ memberId: string; by: string; at: number; answer: 'si' | 'no' | null; muted: boolean }>;
 /** Partido de un cruce de torneo o liga: solo entran esos cuatro y las parejas no cambian. */
@@ -45,9 +49,11 @@ export type MatchExtra = Readonly<{
   fixture: FixtureRef | null;
   /** Amistoso: su resultado no mueve el nivel. */
   friendly: boolean;
+  /** Quién lo propuso desde «Quiero jugar», guardando plazas: una vez por persona y día. */
+  proposedBy: string | null;
 }>;
 export const NO_EXTRA: MatchExtra = {
-  waiting: [], missed: [], invites: [], barred: [], known: [], announceAt: null, repeatOf: null, fixture: null, friendly: false,
+  waiting: [], missed: [], invites: [], barred: [], known: [], announceAt: null, repeatOf: null, fixture: null, friendly: false, proposedBy: null,
 };
 
 export type Match = MatchExtra & Readonly<{

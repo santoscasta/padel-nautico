@@ -9,13 +9,13 @@ import { answerFarewell } from '@/lib/service/farewell';
 import * as matches from '@/lib/service/matches';
 import * as members from '@/lib/service/members';
 import * as seats from '@/lib/service/seats';
+import * as wishes from '@/lib/service/wishes';
 import * as social from '@/lib/service/social';
+import { demoId } from './ids';
 import { seedCompetitions } from './competitions';
 import { seedHistory } from './history';
 import { MemoryStore } from '@/lib/store/memory-store';
 import type { Member } from '@/lib/store/types';
-
-export const demoId = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 type Seed = readonly [first: string, last: string, gender: Gender, tenths: number, rated: number];
 const PEOPLE: ReadonlyArray<Seed> = [
@@ -107,6 +107,7 @@ async function seed(): Promise<MemoryStore> {
   await social.reportAbsences(deps, demoId(6), disputed.id, [demoId(11)]);
   await social.reportAbsences(deps, demoId(12), disputed.id, [demoId(11)]);
 
+  await make({ day: -1, time: '12:00', who: [13, 14, 17, 18], range: 'cualquiera', friendly: false });
   const yesterday = await make({ day: -1, time: '19:30', who: [2, 6, 1, 12], court: 3 });
   goTo(instant(addDays(today, -1), '21:15'));
   await matches.proposeResult(deps, demoId(2), yesterday.id, teams([2, 6, 1, 12]), [{ a: 6, b: 3 }, { a: 4, b: 6 }, { a: 3, b: 3 }]);
@@ -135,6 +136,7 @@ async function seed(): Promise<MemoryStore> {
     day: addDays(today, 4), time: '19:30', visibility: 'privado', range: 'cualquiera', kind: 'todos', court: null, invite: [demoId(1)],
   });
   await make({ day: 5, time: '19:30', who: [3], range: 'cualquiera' });
+  for (const n of [2, 3, 4, 5, 6, 7, 8]) await wishes.saveWishes(deps, demoId(n), [{ day: addDays(today, 7), band: 'noche' }]);
   await social.setAvailability(deps, demoId(1), { on: true, slots: ['1-noche', '5-manana'] });
   await seedCompetitions({ deps, person: demoId, goTo });
   shift = 0;

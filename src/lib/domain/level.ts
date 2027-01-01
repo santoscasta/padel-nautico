@@ -53,6 +53,13 @@ export function rangeAround(elo: number, kind: RangeKind): LevelRange {
   return { min: Math.max(LEVEL_MIN, t - width), max: Math.min(LEVEL_MAX, t + width) };
 }
 
+/** Con qué opción se eligió ese margen, o null si el nivel de quien organiza ha cambiado desde entonces. */
+export const rangeKindOf = (elo: number, r: LevelRange): RangeKind | null =>
+  (['parecido', 'amplio', 'cualquiera'] as const).find((kind) => {
+    const { min, max } = rangeAround(elo, kind);
+    return min === r.min && max === r.max;
+  }) ?? null;
+
 export const isAnyLevel = (r: LevelRange): boolean => r.min === LEVEL_MIN && r.max === LEVEL_MAX;
 
 export const inRange = (elo: number, r: LevelRange): boolean => {

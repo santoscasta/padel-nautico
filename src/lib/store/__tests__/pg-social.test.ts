@@ -57,6 +57,15 @@ it('admite una sola repetición viva', async () => {
   expect((await social.playedWith(ana, [bea, cloe]))).toEqual([bea]);
 });
 
+it('recuerda con quién se ha jugado, empezando por lo más reciente', async () => {
+  await save(make([dani, bea], { day: '2026-12-08', status: 'cerrado' }));
+  await save(make([dani, cloe], { day: '2026-12-09', status: 'sin_resultado' }));
+  await save(make([dani, ana], { day: '2026-12-07', status: 'cancelado' }));
+  await save(make([dani, ana], { day: '2027-01-02' }));
+  expect(await social.partners(dani, 5)).toEqual([cloe, bea]);
+  expect(await social.partners(dani, 1)).toEqual([cloe]);
+});
+
 it('busca a quien le viene bien y no juega ese día', async () => {
   for (const id of [ana, bea]) await social.setAvailability(id, { on: true, slots: ['5-noche'] });
   expect((await social.seekers('5-noche', SATURDAY, 0)).map((s) => [s.member.id, s.heard])).toEqual([[bea, 0]]);
@@ -121,4 +130,23 @@ it('al llenarse o cancelarse, lo pendiente del móvil no suena, y un fallo se re
   await store.addNotice(invite, false);
   expect(await store.commit({ match: { ...m, status: 'cancelado' }, expected: 1, levels: [], notices: [] })).toBe('ok');
   expect(await store.claimPush(NOW + 1000, 20)).toEqual([]);
+});
+
+it('guarda los días de «Quiero jugar», recuerda de cuáles se avisó y los borra al pasar o con la cuenta', async () => {
+  const [one, two] = [{ day: '2027-01-05', band: 'noche' }, { day: '2027-01-06', band: 'manana' }] as const;
+  await social.setWishes(ana, [two, one]);
+  expect(await social.wishes(ana, '2027-01-01')).toEqual([one, two]);
+  const found = (await social.seekers('1-noche', one.day, NOW)).filter((s) => s.wished);
+  expect(found.map((s) => s.member.id)).toEqual([ana]);
+  expect((await social.seekers('1-tarde', one.day, NOW)).filter((s) => s.wished)).toEqual([]);
+  expect([await social.tellWish(ana, one), await social.tellWish(ana, one)]).toEqual([true, false]);
+  await social.setWishes(ana, [one]);
+  expect(await social.untoldWishes('2027-01-01')).toEqual([]);
+  await social.setWishes(ana, [one, two]);
+  expect(await social.untoldWishes('2027-01-01')).toEqual([{ memberId: ana, ...two }]);
+  await store.purge(at('2027-01-06', '00:30'));
+  expect(await social.wishes(ana, '2027-01-01')).toEqual([two]);
+  await social.setWishes(dani, [two]);
+  await store.forget(dani);
+  expect(await social.wishes(dani, '2027-01-01')).toEqual([]);
 });

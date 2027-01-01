@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { BellRing, ChevronRight, Plus, type LucideIcon } from 'lucide-react';
+import { BellRing, CalendarHeart, ChevronRight, Plus, type LucideIcon } from 'lucide-react';
 import { LevelScale } from '@/components/profile/LevelScale';
 import { formatLevelFine, isProvisional, levelBand } from '@/lib/domain/level';
 import type { Member } from '@/lib/store/types';
@@ -43,6 +43,7 @@ export const Aside = ({ me, when, createHref, alerts, children }: Props) => (
   <aside className="flex min-w-0 flex-col gap-5" aria-label="Más opciones">
     <div className="tarjeta overflow-hidden">
       {createHref && <Row href={createHref} Icon={Plus}>Crear otro partido para {when}</Row>}
+      {me.elo !== null && <Row href="/app/quiero" Icon={CalendarHeart}>Quiero jugar esta semana</Row>}
       {alerts && <Row href="/app/avisame" Icon={BellRing}>{alerts}</Row>}
       {children}
     </div>

@@ -17,9 +17,11 @@ export const DEMO_COOKIE = 'pala_demo';
 
 async function demoIdentity(): Promise<Identity | null> {
   const id = (await cookies()).get(DEMO_COOKIE)?.value;
-  if (!id || !DEMO_LOGINS.some((l) => l.id === id)) return null;
+  if (!id) return null;
   const { store } = await getDeps();
-  const email = (await store.getMember(id))?.email ?? 'nueva@example.com';
+  const member = await store.getMember(id);
+  if (!member && !DEMO_LOGINS.some((l) => l.id === id)) return null;
+  const email = member?.email ?? 'nueva@example.com';
   return { id, email, googleEmail: email, name: 'Nora Prueba' };
 }
 

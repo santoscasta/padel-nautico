@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { inviteFor, joinBlock, waitBlock } from '@/lib/domain/access';
+import { inviteFor, joinBlock, passText, waitBlock } from '@/lib/domain/access';
 import { notFound } from 'next/navigation';
 import { PushPrompt } from '@/components/push/PushPrompt';
 import { ScoreCard } from '@/components/match/ScoreCard';
@@ -11,6 +11,7 @@ import { isPlayer, SEATS } from '@/lib/domain/match';
 import { capital, dayLong } from '@/lib/domain/time';
 import { freshDeps, peopleIn } from '@/lib/queries';
 import { canSee } from '@/lib/service/matches';
+import { invitablePeople } from '@/lib/service/seats';
 import { pushKeys } from '@/lib/service/push';
 import { can } from '@/lib/domain/roles';
 import { requireActive } from '@/lib/session';
@@ -36,10 +37,10 @@ async function backTo(store: Store, de: string | null, day: string): Promise<Ori
 }
 
 export default async function MatchPage({ params, searchParams }: PageProps<'/app/partidos/[id]'>) {
-  const { member: me, role } = await requireActive();
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const { member: me, role } = await requireActive(`/app/partidos/${encodeURIComponent(id)}`);
   const isAdmin = can(role, 'partidos');
   const reviews = can(role, 'resultados');
-  const [{ id }, query] = await Promise.all([params, searchParams]);
   const deps = await freshDeps();
   const { store, now: clock } = deps;
   const match = UUID.test(id) ? await store.getMatch(id) : null;
@@ -55,8 +56,8 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
     peopleIn(store, [match], [...(inviter ? [inviter] : []), ...messages.map((x) => x.memberId), ...match.invites.filter((i) => i.by === me.id).map((i) => i.memberId)]), store.listForMember(me.id), store.getHours(), store.courtsTaken(match.day),
     inside && match.status === 'cerrado' ? store.levelsIn([match.id]) : [],
   ]);
-  const [companions, hopeful, reported, repeated, mutes] = await Promise.all([
-    social.companions(me.id).then((ids) => store.getMembers(ids)), inside ? [] : social.hopefulFor(me.id),
+  const [{ companions, partners }, hopeful, reported, repeated, mutes] = await Promise.all([
+    invitablePeople(deps, me.id), inside ? [] : social.hopefulFor(me.id),
     inside ? social.absencesBy(me.id) : [], inside ? social.repeatOf(match.id) : null,
     inviter ? social.mutes(me.id) : [],
   ]);
@@ -64,8 +65,8 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
   const opts = { now, busyThatDay: mine.some((m) => m.day === match.day && m.id !== match.id), hasLink: code === match.code };
   const block = inside ? null : joinBlock(match, who, opts);
   const detail = detailOf({
-    match, people, me, isAdmin, now, block, waitBlock: inside ? null : waitBlock(match, who, opts), code, hours, taken,
-    companions: companions.filter((p) => p.status === 'aprobado'), hopeful, reported, repeated, mutes, from: one(query.de),
+    match, people, me, isAdmin, now, block, waitBlock: inside ? null : waitBlock(match, who, opts), pass: inside ? null : passText(match, who, opts), code, hours, taken,
+    companions, partners, hopeful, reported, repeated, mutes, from: one(query.de),
     chat: inside ? chatView({ match, messages, people, viewerId: me.id, now, isNew: unread.some((u) => u.memberId === me.id) }) : null,
   });
   const back = await backTo(store, one(query.de), match.day);

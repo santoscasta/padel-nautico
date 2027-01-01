@@ -17,7 +17,7 @@ describe('lista de espera', () => {
     const first = leave(waiting(['e', 'f']), 'b', ctx(THU));
     expect(first.notices.filter((n) => n.kind === 'turno').map((n) => n.to)).toEqual(['e']);
     expect(heldUntil(first.match)).toBe(at('2026-12-24', '14:00'));
-    expect(joinBlock(first.match, joiner('g'), opts(THU))).toBe('La plaza está guardada para la lista de espera hasta las 14:00.');
+    expect(joinBlock(first.match, joiner('g'), opts(THU))).toBe('La plaza está guardada para otra persona hasta las 14:00.');
     expect(() => join(first.match, 'g', 2, ctx(THU))).toThrow('guardada');
     expect(joinBlock(first.match, joiner('e'), opts(THU))).toBeNull();
 
@@ -133,9 +133,9 @@ describe('invitaciones', () => {
     expect(joinBlock({ ...again.match, visibility: 'privado' }, joiner('x'), opts(THU))).toBeNull();
     expect(() => invite(muted, 'a', ['x'], ['x'], ctx(THU))).toThrow('ya están invitadas');
   });
-  it('no invita a una plaza guardada para la lista de espera', () => {
+  it('no invita a una plaza guardada para otra persona', () => {
     const held = leave(waiting(['e']), 'b', ctx(THU)).match;
-    expect(() => invite(held, 'a', ['x'], [], ctx(THU))).toThrow('guardada para la lista');
+    expect(() => invite(held, 'a', ['x'], [], ctx(THU))).toThrow('guardada para otra persona');
   });
   it('tiene un máximo por partido y una por persona', () => {
     const ids = Array.from({ length: 8 }, (_, i) => `x${i}`);

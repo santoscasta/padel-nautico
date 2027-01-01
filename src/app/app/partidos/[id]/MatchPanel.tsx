@@ -9,7 +9,7 @@ import { factsOf } from '@/lib/view/facts';
 import { Tag } from '@/components/match/Tag';
 import { ErrorText } from '@/components/ui/Notice';
 import { useAct } from '@/components/ui/useAct';
-import { seatFits, SEATS, type Seat } from '@/lib/domain/match';
+import { partnerSeat, seatFits, SEATS, type Seat } from '@/lib/domain/match';
 import { cn } from '@/lib/utils/cn';
 import { CourtBlock } from './CourtBlock';
 import type { MatchDetail } from './detail';
@@ -41,8 +41,11 @@ export function MatchPanel({ detail: d, title, initialSeat, task, alerts, childr
   const [seat, setSeat] = useState<Seat | null>(initialSeat);
   const { run, pending, error } = useAct();
   const { view: m } = d;
-  const canTake = (n: Seat) => !m.seats[n - 1] && (!m.mixed || seatFits('mixto', n, d.gender));
-  const chosen = seat && canTake(seat) ? seat : SEATS.find(canTake) ?? 1;
+  const canTake = (n: Seat) => !m.seats[n - 1] && !d.kept.includes(n) && (!m.mixed || seatFits('mixto', n, d.gender));
+  // A quien le guardan plaza como pareja se le propone la de al lado.
+  const host = d.step.do === 'turno' ? m.seats.findIndex((s) => s?.memberId === d.inviter?.id) : -1;
+  const beside = host >= 0 ? partnerSeat(SEATS[host]) : null;
+  const chosen = [seat, beside].find((n) => n && canTake(n)) ?? SEATS.find(canTake) ?? 1;
   // En un cruce cada uno tiene su sitio.
   const canPick = !d.fixture
     && (['unirse', 'turno'].includes(d.step.do) || (d.step.do === 'invitado' && !d.step.block) || (d.editable && d.isPlayer));

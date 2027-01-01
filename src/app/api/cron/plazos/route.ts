@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { NextRequest } from 'next/server';
 import { sendQueued } from '@/lib/outbox';
 import { settleDue } from '@/lib/service/matches';
+import { settleWishes } from '@/lib/service/wishes';
 import { getDeps } from '@/lib/store';
 
 export const maxDuration = 60;
@@ -17,6 +18,7 @@ export async function GET(request: NextRequest) {
   if (!allowed(request)) return new Response(null, { status: 404 });
   const deps = await getDeps();
   const settled = await settleDue(deps);
+  await settleWishes(deps);
   const expired = await deps.store.purge(deps.now());
   let failed = 0;
   for (const id of expired) {
@@ -29,5 +31,6 @@ export async function GET(request: NextRequest) {
     }
   }
   const sent = await sendQueued();
+  await deps.store.recordRun(deps.now());
   return Response.json({ settled, expired: expired.length - failed, failed, ...sent });
 }

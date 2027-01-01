@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { SESSION_COOKIE } from '@/lib/auth/cookies';
+import { SESSION_COOKIE, sessionOptions } from '@/lib/auth/cookies';
+import { SESSION_DAYS } from '@/lib/auth/session-days';
 import { canSignIn, isDemo } from '@/lib/env';
 
 function generateNonce(): string {
@@ -25,10 +26,22 @@ function contentPolicy(nonce: string): string {
   ].join('; ');
 }
 
+const inApp = (pathname: string): boolean => pathname === '/app' || pathname.startsWith('/app/');
+
+/**
+ * Al abrir una página de la app, la cookie vuelve a durar lo mismo que el primer día. No se toca en las acciones ni en las
+ * cargas de fondo: su respuesta podría llegar después de un «Salir» y deshacerlo.
+ */
+function keepSession(request: NextRequest, response: NextResponse): void {
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const opensPage = request.method === 'GET' && (request.headers.get('accept') ?? '').includes('text/html');
+  if (token && opensPage && inApp(request.nextUrl.pathname)) response.cookies.set(SESSION_COOKIE, token, sessionOptions(SESSION_DAYS));
+}
+
 /** Primer filtro, sin consultar la base de datos: cada página vuelve a comprobar la sesión por su cuenta. */
 function toLogin(request: NextRequest): NextResponse | null {
   const { pathname, search } = request.nextUrl;
-  if (pathname !== '/app' && !pathname.startsWith('/app/')) return null;
+  if (!inApp(pathname)) return null;
   if (!isDemo() && !canSignIn()) return null;
   if (request.cookies.has(isDemo() ? 'pala_demo' : SESSION_COOKIE)) return null;
   const url = request.nextUrl.clone();
@@ -47,6 +60,7 @@ export function proxy(request: NextRequest): NextResponse {
 
   const response = toLogin(request) ?? NextResponse.next({ request: { headers } });
   response.headers.set('content-security-policy', policy);
+  keepSession(request, response);
   return response;
 }
 

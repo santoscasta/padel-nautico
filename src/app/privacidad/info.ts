@@ -12,6 +12,12 @@ export type PrivacyInfo = Readonly<{
 
 const read = (value: string | undefined): string | null => value?.trim() || null;
 export const privacyContact = (): string | null => read(process.env.PRIVACY_CONTACT);
+/** A dónde van las sugerencias: al contacto publicado, si es un correo. */
+export function suggestionsMail(): string | null {
+  if (isDemo()) return 'sugerencias@example.com';
+  const contact = privacyContact();
+  return contact && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact) ? contact : null;
+}
 /** A quién se pide revisar una suspensión. Lo decide el club: el contacto de privacidad no vale en su lugar. */
 export const reviewContact = (): string | null => read(process.env.REVIEW_CONTACT);
 

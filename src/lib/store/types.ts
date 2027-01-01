@@ -1,11 +1,12 @@
 import type { Absence } from '@/lib/domain/absences';
-import type { Availability, SlotKey } from '@/lib/domain/availability';
+import type { Availability, SlotKey, Wish } from '@/lib/domain/availability';
 import type { CompetitionState, CompetitionStatus } from '@/lib/domain/competition/types';
 import type { Device } from '@/lib/domain/device';
 import type { LeaveReason } from '@/lib/domain/farewell';
 import type { CourtState, Gender, Match, MatchKind, NoticeDraft } from '@/lib/domain/match';
 import type { LevelChange } from '@/lib/domain/rating';
 import type { AdminAction, MemberRole } from '@/lib/domain/roles';
+import type { Topic } from '@/lib/domain/notice-topic';
 import type { Clock, Day } from '@/lib/domain/time';
 
 export type MemberStatus = 'pendiente' | 'aprobado' | 'rechazado' | 'suspendido' | 'borrado';
@@ -32,6 +33,8 @@ export type Member = Readonly<{
   decidedAt: number | null;
   /** Cuándo aceptó la política de privacidad y dijo ser mayor de edad. En las altas antiguas no consta. */
   privacyAt?: number;
+  /** Temas que no quiere en el móvil ni en el correo. Falta si no ha apagado ninguno. */
+  quiet?: ReadonlyArray<Topic>;
 }>;
 
 export type MemberPatch = Partial<Omit<Member, 'id' | 'elo' | 'rated' | 'played' | 'won'>>;
@@ -53,6 +56,8 @@ export type ClubStats = Readonly<{
   matches90: number;
   /** De los de 30 días, cuántos acabaron con pista reservada. */
   reserved30: number;
+  /** Cancelados de los últimos 30 días, hasta hoy, a los que les faltaba gente. Sin contar los cruces. */
+  short30: number;
   kind30: Readonly<Record<MatchKind, number>>;
   amistosos30: number;
   competitivos30: number;
@@ -96,6 +101,9 @@ export const RETRY_MS = 10 * 60_000;
 export type AdminLogDraft = Readonly<{ adminId: string; action: AdminAction; memberId: string | null; detail: string | null }>;
 export type AdminLogEntry = AdminLogDraft & Readonly<{ createdAt: number }>;
 
+/** `stuckMail`: correos de hoy que llevan más de una hora en cola. */
+export type Health = Readonly<{ lastRun: number | null; stuckMail: number }>;
+
 export type VapidKeys = Readonly<{ publicKey: string; privateKey: string }>;
 
 /** Avisos en el móvil. */
@@ -113,19 +121,33 @@ export interface PushStore {
 }
 
 /** Quien quiere que le avisen a esa hora, y cuántas propuestas le han sonado desde un momento dado. */
-export type Seeker = Readonly<{ member: Member; heard: number }>;
+export type Seeker = Readonly<{ member: Member; heard: number; /** Ha marcado ese día en «Quiero jugar», no solo en «Avísame». */ wished: boolean }>;
 
 /** Lo que una persona guarda sobre otras, y lo que busca. Nada de esto lo ve la otra persona. */
 export interface SocialStore {
   getAvailability(memberId: string): Promise<Availability>;
   setAvailability(memberId: string, value: Availability): Promise<void>;
-  /** Socios aprobados y con nivel que buscan en esa franja y no juegan ese día. */
+  /** Lo marcado en «Quiero jugar» desde ese día, por orden. */
+  wishes(memberId: string, from: Day): Promise<ReadonlyArray<Wish>>;
+  /** Sustituye lo marcado. De lo que sigue igual se recuerda si ya se avisó. */
+  setWishes(memberId: string, wishes: ReadonlyArray<Wish>): Promise<void>;
+  /** Lo marcado desde ese día a lo que aún no se ha avisado de que hay gente. */
+  untoldWishes(from: Day): Promise<ReadonlyArray<Wish & Readonly<{ memberId: string }>>>;
+  /** Cierto si no se había avisado ya. */
+  tellWish(memberId: string, wish: Wish): Promise<boolean>;
+  /** Socios aprobados y con nivel que buscan en esa franja, siempre o solo ese día, y no juegan ese día. */
   seekers(slot: SlotKey, day: Day, since: number): Promise<ReadonlyArray<Seeker>>;
+  /** A quién se le guarda una plaza ese día, en cualquier partido. */
+  heldOn(day: Day): Promise<ReadonlyArray<string>>;
+  /** Si ya propuso un partido para ese día desde «Quiero jugar», siga vivo o no. */
+  hasProposed(memberId: string, day: Day): Promise<boolean>;
 
   companions(memberId: string): Promise<ReadonlyArray<string>>;
   addCompanions(memberId: string, ids: ReadonlyArray<string>): Promise<void>;
   removeCompanion(memberId: string, id: string): Promise<void>;
   /** De esas personas, con cuáles ha coincidido en un partido ya empezado. */
+  /** Con quién ha jugado, empezando por lo más reciente. */
+  partners(memberId: string, limit: number): Promise<ReadonlyArray<string>>;
   playedWith(memberId: string, ids: ReadonlyArray<string>): Promise<ReadonlyArray<string>>;
 
   mutes(memberId: string): Promise<ReadonlyArray<string>>;
@@ -256,6 +278,10 @@ export interface Store extends PushStore {
   savePhoto(memberId: string, webp: Uint8Array): Promise<string>;
   readPhoto(memberId: string): Promise<Uint8Array | null>;
   deletePhoto(memberId: string): Promise<void>;
+
+  /** Anota que la tarea de plazos y avisos ha terminado. */
+  recordRun(at: number): Promise<void>;
+  health(now: number): Promise<Health>;
 
   /** Borra lo caducado, copias de seguridad incluidas, y devuelve las cuentas que hay que eliminar. */
   purge(now: number): Promise<ReadonlyArray<string>>;

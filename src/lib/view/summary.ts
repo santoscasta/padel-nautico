@@ -11,6 +11,8 @@ export type SummaryView = Readonly<{
   nivel: Readonly<{ hasData: boolean; medio: string; bandas: ReadonlyArray<Bar>; medido: string }>;
   actividad: Readonly<{
     hasData: boolean; d30: number; d90: number;
+    /** Cancelados con menos de cuatro, sobre ellos más los jugados. */
+    sinCuatro: string;
     modalidad: ReadonlyArray<Bar>; amistoso: ReadonlyArray<Bar>; pista: ReadonlyArray<Bar>;
   }>;
 }>;
@@ -68,9 +70,10 @@ export function summarize(stats: ClubStats): SummaryView {
       medido: pct(stats.measured, approved),
     },
     actividad: {
-      hasData: stats.matches90 > 0,
+      hasData: stats.matches90 + stats.short30 > 0,
       d30: stats.matches30,
       d90: stats.matches90,
+      sinCuatro: stats.short30 === 0 ? '0' : `${stats.short30} de ${stats.matches30 + stats.short30} (${pct(stats.short30, stats.matches30 + stats.short30)})`,
       modalidad: bars([
         ['Todos', stats.kind30.todos],
         ['Femenino', stats.kind30.femenino],

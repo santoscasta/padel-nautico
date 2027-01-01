@@ -1,5 +1,5 @@
 /** Espera, invitaciones y repetir: todo lo que lleva gente a un partido. */
-import { inviteFor, isLinked, waitBlock } from '@/lib/domain/access';
+import { inviteFor, isLinked, joinBlock, waitBlock } from '@/lib/domain/access';
 import * as cmd from '@/lib/domain/commands';
 import { inRange, levelOf } from '@/lib/domain/level';
 import { isPlayer, kindFits, type Match } from '@/lib/domain/match';
@@ -59,11 +59,25 @@ async function assertQuota(deps: Deps, actor: string, adding: number): Promise<v
   }
 }
 
+const MAX_PARTNERS = 30;
+export type Invitable = Readonly<{ companions: ReadonlyArray<Member>; partners: ReadonlyArray<Member> }>;
+
+/** A quién puede invitar: sus compañeros guardados y las últimas personas con las que ha jugado. */
+export async function invitablePeople({ store }: Deps, actor: string): Promise<Invitable> {
+  const [saved, played] = await Promise.all([store.social.companions(actor), store.social.partners(actor, MAX_PARTNERS)]);
+  const people = new Map((await store.getMembers([...new Set([...saved, ...played])])).map((p) => [p.id, p]));
+  const active = (ids: ReadonlyArray<string>) => ids.flatMap((id) => people.get(id) ?? []).filter((p) => p.status === 'aprobado');
+  return { companions: active(saved), partners: active(played.filter((id) => !saved.includes(id))) };
+}
+export async function invitableIds({ store }: Deps, actor: string): Promise<ReadonlyArray<string>> {
+  return (await Promise.all([store.social.companions(actor), store.social.partners(actor, MAX_PARTNERS)])).flat();
+}
+
 /** Comprueba a quién se puede invitar y devuelve quiénes han silenciado a quien invita. */
 export async function checkInvitees(
   deps: Deps, actor: string, m: Match, ids: ReadonlyArray<string>, allowed: ReadonlyArray<string>,
 ): Promise<ReadonlyArray<string>> {
-  if (ids.some((id) => !allowed.includes(id))) throw new RuleError('Solo puedes invitar a tus compañeros.');
+  if (ids.some((id) => !allowed.includes(id))) throw new RuleError('Solo puedes invitar a tus compañeros o a gente con quien hayas jugado.');
   const people = await deps.store.getMembers(ids);
   if (people.length !== new Set(ids).size || people.some((p) => p.status !== 'aprobado')) {
     throw new RuleError('Una de esas personas ya no puede jugar.');
@@ -74,8 +88,22 @@ export async function checkInvitees(
   return deps.store.social.mutedBy(actor, ids);
 }
 
+/** Comprueba que esa persona puede ser la pareja de quien se une, sin decir por qué no. Devuelve si le ha silenciado. */
+export async function checkMate(deps: Deps, actor: string, m: Match, mateId: string): Promise<boolean> {
+  const [allowed, mate, muted, busy] = await Promise.all([
+    invitableIds(deps, actor), deps.store.getMember(mateId), deps.store.social.mutedBy(actor, [mateId]), busyOn(deps, mateId, m.day, m.id),
+  ]);
+  if (!mate || !allowed.includes(mateId)) throw new RuleError('Solo puedes unirte con tus compañeros o con gente con quien hayas jugado.');
+  const who = { id: mate.id, elo: mate.elo, level: mate.elo === null ? null : levelOf(mate.elo), gender: mate.gender };
+  const block = mate.status !== 'aprobado' || m.barred.includes(mateId)
+    || joinBlock(m, who, { now: deps.now(), busyThatDay: busy, hasLink: m.visibility === 'privado' }) !== null;
+  if (block) throw new RuleError(`No podemos guardarle plaza a ${shortName(mate)} en este partido. Únete sin pareja o elige a otra persona.`);
+  await assertQuota(deps, actor, 1);
+  return muted.length > 0;
+}
+
 export async function inviteCompanions(deps: Deps, actor: string, id: string, ids: ReadonlyArray<string>): Promise<Match> {
-  const allowed = await deps.store.social.companions(actor);
+  const allowed = await invitableIds(deps, actor);
   return inTurn(`invitar:${actor}`, () => asPlayer(deps, id, actor, async (m, ctx) =>
     cmd.invite(m, actor, ids, await checkInvitees(deps, actor, m, ids, allowed), ctx)));
 }

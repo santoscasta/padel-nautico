@@ -1,6 +1,7 @@
 /** Almacén en memoria con las mismas reglas que la base de datos. Para pruebas y para el modo demo local. */
 import { randomUUID } from 'node:crypto';
 import { nextAt } from '@/lib/domain/advance';
+import { topicOf } from '@/lib/domain/notice-topic';
 import { pushAt } from '@/lib/domain/notice-push';
 import { MAX_DEVICES, type Device } from '@/lib/domain/device';
 import { PROVISIONAL_MATCHES } from '@/lib/domain/level';
@@ -55,6 +56,7 @@ export class MemoryStore implements Store {
   private photos = new Map<string, Uint8Array>();
   private devices: ReadonlyArray<Device & Readonly<{ memberId: string }>> = [];
   private vapid: VapidKeys | null = null;
+  private lastRun: number | null = null;
   private hours: ReadonlyArray<string> = DEFAULT_HOURS;
 
   constructor(private readonly clock: () => number = Date.now) {}
@@ -133,7 +135,7 @@ export class MemoryStore implements Store {
     if (!m) return;
     this.members.set(id, {
       ...m, status: 'borrado', role: 'socio', firstName: null, lastName: null, memberNumber: null, gender: 'nd', email: null,
-      elo: null, rated: 0, played: 0, won: 0, mail: false, photo: null, reason: null, privacyAt: undefined,
+      elo: null, rated: 0, played: 0, won: 0, mail: false, photo: null, reason: null, privacyAt: undefined, quiet: undefined,
     });
   }
 
@@ -182,6 +184,8 @@ export class MemoryStore implements Store {
       court30[m.court.state] += 1;
       if (m.friendly) amistosos30 += 1;
     }
+    const short = [...this.matches.values()].filter((m) => m.status === 'cancelado' && m.players.length < 4 && !m.fixture
+      && m.day >= cut30 && m.day <= dayOf(now));
     return {
       byStatus,
       gender,
@@ -192,6 +196,7 @@ export class MemoryStore implements Store {
       matches30: within30.length,
       matches90: all.filter((m) => m.day >= cut90).length,
       reserved30: within30.filter((m) => m.court.state === 'reservada').length,
+      short30: short.length,
       kind30,
       amistosos30,
       competitivos30: within30.length - amistosos30,
@@ -252,13 +257,15 @@ export class MemoryStore implements Store {
     const m = this.members.get(draft.to);
     if (!m || m.status === 'borrado') return;
     const hasDevice = this.devices.some((d) => d.memberId === m.id);
-    const wantsMail = draft.mail && (force || (m.mail && !hasDevice)) && Boolean(m.email);
+    const topic = topicOf(draft.kind);
+    const hushed = topic !== null && (m.quiet ?? []).includes(topic);
+    const wantsMail = draft.mail && (force || (m.mail && !hasDevice && !hushed)) && Boolean(m.email);
     const { push = null } = draft;
-    const older = (n: StoredNotice) => push && n.memberId === m.id && n.href === draft.href && QUEUED.includes(n.pushState);
+    const older = (n: StoredNotice) => push && !hushed && n.memberId === m.id && n.href === draft.href && QUEUED.includes(n.pushState);
     this.notices = [...this.notices.map((n) => (older(n) ? { ...n, pushState: 'no' } : n)), {
       id: randomUUID(), memberId: m.id, kind: draft.kind, text: draft.text, href: draft.href,
       readAt: null, createdAt: this.clock(), mailState: wantsMail ? 'pendiente' : 'no', mailAt: this.clock(),
-      pushText: push?.text ?? null, pushState: push && hasDevice ? 'pendiente' : 'no', pushAt: push && pushAt(push, this.clock()),
+      pushText: push?.text ?? null, pushState: push && hasDevice && !hushed ? 'pendiente' : 'no', pushAt: push && pushAt(push, this.clock()),
     }];
   }
   async claimMail(limit: number): Promise<ReadonlyArray<OutgoingMail>> {
@@ -328,6 +335,12 @@ export class MemoryStore implements Store {
   }
   async readPhoto(memberId: string) { return this.photos.get(memberId) ?? null; }
   async deletePhoto(memberId: string) { this.photos.delete(memberId); }
+
+  async recordRun(at: number) { this.lastRun = at; }
+  async health(now: number) {
+    const stuck = (n: StoredNotice) => QUEUED.includes(n.mailState) && n.createdAt < now - HOUR && n.createdAt > now - DAY_MS;
+    return { lastRun: this.lastRun, stuckMail: this.notices.filter(stuck).length };
+  }
 
   async purge(now: number) {
     const limit = now - 90 * DAY_MS;

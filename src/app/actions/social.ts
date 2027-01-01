@@ -1,13 +1,15 @@
 'use server';
 import { z } from 'zod';
-import { isSlot, type SlotKey } from '@/lib/domain/availability';
+import { BAND_IDS, isSlot, type SlotKey, type Wish } from '@/lib/domain/availability';
 import * as seats from '@/lib/service/seats';
 import * as social from '@/lib/service/social';
+import * as wishes from '@/lib/service/wishes';
 import { asMember, asStaff, type Result } from './run';
 
 const Id = z.uuid();
 const Ids = z.array(Id).max(30);
 const Slots = z.array(z.string().refine((s): s is SlotKey => isSlot(s))).max(21);
+const Wishes = z.array(z.object({ day: z.iso.date(), band: z.enum(BAND_IDS) })).max(21);
 
 export async function waitForSeat(id: string, code: string | null): Promise<Result> {
   return asMember(async ({ member }, deps) => {
@@ -35,8 +37,8 @@ export async function inviteCompanions(id: string, ids: ReadonlyArray<string>): 
   });
 }
 export async function setMute(id: string, on: boolean): Promise<Result> {
-  return asMember(async ({ member }, { store }) => {
-    await store.social.setMute(member.id, Id.parse(id), z.boolean().parse(on));
+  return asMember(async ({ member }, deps) => {
+    await social.setMute(deps, member.id, Id.parse(id), z.boolean().parse(on));
     return { message: on ? 'No recibirás más invitaciones suyas.' : 'Podrá volver a invitarte.' };
   });
 }
@@ -59,6 +61,21 @@ export async function saveAvailability(on: boolean, slots: ReadonlyArray<string>
     const value = { on: z.boolean().parse(on), slots: Slots.parse(slots) };
     await social.setAvailability(deps, member.id, value);
     return { message: value.on ? 'Guardado. Te avisaremos.' : 'Avisos de partidos apagados.' };
+  });
+}
+
+export async function saveWishes(input: ReadonlyArray<Wish>): Promise<Result> {
+  return asMember(async ({ member }, deps) => {
+    const ready = await wishes.saveWishes(deps, member.id, Wishes.parse(input));
+    return ready > 0
+      ? { message: 'Ya hay gente. Elige la hora.', href: '/app/quiero#tus-dias' }
+      : { message: 'Guardado. Te avisamos cuando haya gente.' };
+  });
+}
+export async function proposeMatch(day: string, time: string): Promise<Result> {
+  return asMember(async ({ member }, deps) => {
+    const m = await wishes.propose(deps, member.id, z.iso.date().parse(day), z.string().regex(/^\d{2}:\d{2}$/).parse(time));
+    return { message: 'Partido creado. Hemos guardado plaza a tres personas.', href: `/app/partidos/${m.id}` };
   });
 }
 

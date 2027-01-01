@@ -5,6 +5,7 @@ import type { LevelChange } from '@/lib/domain/rating';
 import { isFinishedSet, winnerOf } from '@/lib/domain/score';
 import { fullName, shortName } from '@/lib/service/deps';
 import { cn } from '@/lib/utils/cn';
+import { whyLevel } from '@/lib/view/level-why';
 import type { People } from '@/lib/view/match-view';
 import type { Mismatch } from '@/lib/view/review';
 
@@ -18,6 +19,7 @@ export function ScoreCard({ title, proposal: p, people, viewerId, full, friendly
   const name = (id: string) => (id === viewerId ? 'Tú' : (full ? fullName : shortName)(people.get(id)));
   const winner = winnerOf(p.sets);
   const differs = (i: number): boolean => mismatch?.sets.includes(i) ?? false;
+  const why = whyLevel(levels, p.teams, viewerId);
   const unfinished = p.sets.some((s) => !isFinishedSet(s));
   return (
     <section className="tarjeta flex flex-col gap-4 p-4">
@@ -54,6 +56,7 @@ export function ScoreCard({ title, proposal: p, people, viewerId, full, friendly
               </li>
             ))}
           </ul>
+          {why && <p className="mt-2 text-menor">{why}</p>}
         </div>
       )}
     </section>

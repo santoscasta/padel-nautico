@@ -165,6 +165,10 @@ export class PgStore implements Store {
          count(*) filter (where day >= $1::date and court_state = 'sin_reservar')::int as c_sin,
          count(*) filter (where day >= $1::date and court_state = 'no_conseguida')::int as c_no
        from club_matches where status not in ('programado', 'cancelado')`, cut30, cut90);
+    const [s] = await this.all(
+      `select count(*)::int as short from club_matches m
+       where m.status = 'cancelado' and m.day between $1::date and $2::date and coalesce(m.extra -> 'fixture', 'null') = 'null'
+         and (select count(*) from club_match_players p where p.match_id = m.id) < 4`, cut30, dayOf(now));
     return {
       byStatus: { pendiente: n(m.pendiente), aprobado: n(m.aprobado), rechazado: n(m.rechazado), suspendido: n(m.suspendido), borrado: n(m.borrado) },
       gender: { mujer: n(m.mujer), hombre: n(m.hombre), nd: n(m.nd) },
@@ -175,6 +179,7 @@ export class PgStore implements Store {
       matches30: n(g.m30),
       matches90: n(g.m90),
       reserved30: n(g.reserved30),
+      short30: n(s.short),
       kind30: { todos: n(g.k_todos), femenino: n(g.k_fem), masculino: n(g.k_mas), mixto: n(g.k_mix) },
       amistosos30: n(g.amistosos),
       competitivos30: n(g.m30) - n(g.amistosos),
@@ -285,6 +290,17 @@ export class PgStore implements Store {
   }
   async deletePhoto(memberId: string) {
     await this.all('delete from club_photos where member_id = $1', memberId);
+  }
+
+  async recordRun(at: number) {
+    await this.all(`insert into club_settings (key, value) values ('ultima_tarea', $1::jsonb)
+      on conflict (key) do update set value = excluded.value`, JSON.stringify(at));
+  }
+  async health(now: number) {
+    const [row] = await this.all(`select (select value from club_settings where key = 'ultima_tarea') as run,
+      (select count(*)::int from club_notices where mail_state in ('pendiente', 'enviando')
+        and created_at < $1::timestamptz - interval '1 hour' and created_at > $1::timestamptz - interval '1 day') as stuck`, iso(now));
+    return { lastRun: row.run === null ? null : Number(row.run), stuckMail: Number(row.stuck) };
   }
 
   async purge(now: number) {
