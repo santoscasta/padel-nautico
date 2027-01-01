@@ -2,18 +2,25 @@
 import { can, type Permission, type Role } from '@/lib/domain/roles';
 import { dateNumber, monthOf, type Day } from '@/lib/domain/time';
 
-/** `needs`: solo lo lee quien tiene ese permiso. */
-type Item = string | Readonly<{ text: string; needs: Permission }>;
-type Release = Readonly<{ day: Day; title: string; items: ReadonlyArray<Item> }>;
-export type ReleaseView = Readonly<{ day: Day; date: string; title: string; items: ReadonlyArray<string> }>;
+/**
+ * `items`: lo que le sirve a cualquier socio; lo leen todos. `staff`: cómo funciona la app por dentro y lo de Administración;
+ * lo lee quien tiene el permiso `needs`, en un bloque aparte. El título es para todos: que no hable de lo interno.
+ */
+type StaffItem = Readonly<{ text: string; needs: Permission }>;
+type Release = Readonly<{ day: Day; title: string; items: ReadonlyArray<string>; staff?: ReadonlyArray<StaffItem> }>;
+export type ReleaseView = Readonly<{ day: Day; date: string; title: string; items: ReadonlyArray<string>; staff: ReadonlyArray<string> }>;
 
 export const NEWS: ReadonlyArray<Release> = [
   {
-    day: '2027-01-01', title: 'Avisos más fiables', items: [
-      'Si un correo o un aviso al móvil falla por un corte, la app vuelve a probar.',
-      'La página de privacidad explica mejor qué se guarda y durante cuánto tiempo.',
-      { text: 'En Administración, el Resumen solo cuenta los partidos jugados.', needs: 'socios' },
-      { text: 'El Resumen muestra también por qué se van quienes borran su cuenta.', needs: 'socios' },
+    day: '2027-01-01', title: 'Novedades a mano', items: [
+      'Con el megáfono, junto a la campana, ves qué ha cambiado en la app.',
+      'La página de privacidad explica mejor qué datos tuyos se guardan y durante cuánto tiempo.',
+      'Si algún día borras tu cuenta, podrás contarnos por qué.',
+    ],
+    staff: [
+      { text: 'El Resumen muestra por qué se van quienes borran su cuenta, sin nombres.', needs: 'socios' },
+      { text: 'El Resumen solo cuenta los partidos jugados.', needs: 'socios' },
+      { text: 'Si un correo o un aviso al móvil falla por un corte, la app vuelve a probar.', needs: 'socios' },
       { text: 'Nueva sección Historial: quién hizo cada cambio en Administración y cuándo.', needs: 'cargos' },
     ],
   },
@@ -21,7 +28,9 @@ export const NEWS: ReadonlyArray<Release> = [
     day: '2026-12-31', title: 'Mensajes en los partidos', items: [
       'Habla con los demás jugadores desde la ficha del partido, hasta una hora después de acabar.',
       'Si te escriben, te avisamos en la campana y, si lo tienes activado, en el móvil.',
-      { text: 'En Administración, nueva pestaña Resumen con las cifras del club.', needs: 'socios' },
+    ],
+    staff: [
+      { text: 'Nueva pestaña Resumen con las cifras del club.', needs: 'socios' },
       { text: 'Las altas por revisar llegan en un solo correo.', needs: 'altas' },
     ],
   },
@@ -46,11 +55,13 @@ const dateOf = (day: Day): string => `${dateNumber(day)} de ${monthOf(day)} de $
 
 /** Lo que puede leer cada cargo, sin versiones vacías. */
 export function newsFor(role: Role): ReadonlyArray<ReleaseView> {
-  return NEWS.map(({ day, title, items }) => ({
-    day, title, date: dateOf(day),
-    items: items.flatMap((i) => (typeof i === 'string' ? [i] : can(role, i.needs) ? [i.text] : [])),
-  })).filter((r) => r.items.length > 0);
+  return NEWS.map(({ day, title, items, staff = [] }) => ({
+    day, title, date: dateOf(day), items,
+    staff: staff.filter((i) => can(role, i.needs)).map((i) => i.text),
+  })).filter((r) => r.items.length + r.staff.length > 0);
 }
 
 /** Cambia cuando hay algo nuevo que leer: es lo que se recuerda como visto. */
-export const newsKey = (news: ReadonlyArray<ReleaseView>): string => (news.length > 0 ? `${news[0].day}:${news[0].items.length}` : '');
+export function newsKey([last]: ReadonlyArray<ReleaseView>): string {
+  return last ? `${last.day}:${last.items.length}:${last.staff.length}` : '';
+}
