@@ -8,6 +8,7 @@ import { DeleteAccount } from '@/components/profile/DeleteAccount';
 import { InstallApp } from '@/components/profile/InstallApp';
 import { LevelTrend } from '@/components/profile/LevelTrend';
 import { MailSwitch } from '@/components/profile/MailSwitch';
+import { MyStats } from '@/components/profile/MyStats';
 import { PlayerCard } from '@/components/profile/PlayerCard';
 import { PushSwitch } from '@/components/push/PushSwitch';
 import { Empty } from '@/components/ui/Notice';
@@ -19,6 +20,7 @@ import { freshDeps, pendingFor } from '@/lib/queries';
 import { pushKeys } from '@/lib/service/push';
 import { requireActive } from '@/lib/session';
 import { faceOf, matchView } from '@/lib/view/match-view';
+import { myStats } from '@/lib/view/my-stats';
 import { withOrigin } from '@/lib/view/origin';
 
 export const metadata: Metadata = { title: 'Mi perfil' };
@@ -58,6 +60,8 @@ function Upcoming({ matches, me }: { matches: ReadonlyArray<Match>; me: string }
 
 const HOW = 'Va de 1,0 a 7,0. Sube si ganas y baja si pierdes, y se mueve más cuando el resultado sorprende. Los primeros 10 partidos es provisional y cambia más deprisa. Solo cuentan los resultados confirmados, y los amistosos no lo mueven. Un administrador puede ajustarlo si no encaja contigo; en ese caso te avisamos con el motivo.';
 const HISTORY = 20;
+/** Para la mejor racha y el mejor nivel hace falta el historial entero, no solo lo que se dibuja. */
+const ALL_ENTRIES = 1000;
 const NEXT_SHOWN = 3;
 const FACES = 5;
 
@@ -65,12 +69,14 @@ export default async function ProfilePage() {
   const { member: me, role } = await requireActive();
   const deps = await freshDeps();
   const { store } = deps;
-  const [entries, pending, { publicKey }, all, companionIds] = await Promise.all([
-    store.levelsOf(me.id, HISTORY), isStaff(role) ? pendingFor(role) : null, pushKeys(deps), store.listForMember(me.id), store.social.companions(me.id),
+  const [history, pending, { publicKey }, all, companionIds] = await Promise.all([
+    store.levelsOf(me.id, ALL_ENTRIES), isStaff(role) ? pendingFor(role) : null, pushKeys(deps), store.listForMember(me.id), store.social.companions(me.id),
   ]);
+  const entries = history.slice(0, HISTORY);
+  const stats = myStats(me, history, all, deps.now());
   const companions = (await store.getMembers(companionIds.slice(0, FACES))).filter((p) => p.status === 'aprobado');
   const next = all.filter((m) => m.status === 'programado').slice(0, NEXT_SHOWN);
-  const canRetake = me.rated === 0 && me.elo !== null && !entries.some((l) => l.outcome === 'ajuste');
+  const canRetake = me.rated === 0 && me.elo !== null && !history.some((l) => l.outcome === 'ajuste');
 
   return (
     <div className="mx-auto grid max-w-xl items-start gap-6 lg:max-w-none lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
@@ -78,6 +84,7 @@ export default async function ProfilePage() {
       <div className="flex min-w-0 flex-col gap-6">
         <PlayerCard me={me} />
         {me.elo === null && <Empty actions={<Link href="/nivel" className="boton boton-principal">Contestar cinco preguntas</Link>}>Te falta el nivel para poder jugar.</Empty>}
+        {stats && <MyStats stats={stats} />}
         {entries.length > 0 && <LevelTrend entries={entries} />}
       </div>
 

@@ -53,6 +53,8 @@ export type ClubStats = Readonly<{
   matches90: number;
   /** De los de 30 días, cuántos acabaron con pista reservada. */
   reserved30: number;
+  /** Cancelados de los últimos 30 días, hasta hoy, a los que les faltaba gente. Sin contar los cruces. */
+  short30: number;
   kind30: Readonly<Record<MatchKind, number>>;
   amistosos30: number;
   competitivos30: number;

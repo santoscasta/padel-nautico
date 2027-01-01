@@ -110,7 +110,9 @@ export async function Summary({ deps }: { deps: Deps }) {
         <dl className="flex flex-wrap gap-x-10 gap-y-2">
           <Rate label="Últimos 30 días" value={String(v.actividad.d30)} />
           <Rate label="Últimos 90 días" value={String(v.actividad.d90)} />
+          <Rate label="Sin llegar a cuatro, 30 días" value={v.actividad.sinCuatro} />
         </dl>
+        <p className="text-menor text-tinta-suave">«Sin llegar a cuatro» son los partidos cancelados a los que les faltaba gente.</p>
         <div className="grid gap-5 lg:grid-cols-3">
           <Bars title="Por modalidad" bars={v.actividad.modalidad} />
           <Bars title="Amistosos y competitivos" bars={v.actividad.amistoso} />

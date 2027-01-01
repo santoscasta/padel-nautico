@@ -183,6 +183,8 @@ export class MemoryStore implements Store {
       court30[m.court.state] += 1;
       if (m.friendly) amistosos30 += 1;
     }
+    const short = [...this.matches.values()].filter((m) => m.status === 'cancelado' && m.players.length < 4 && !m.fixture
+      && m.day >= cut30 && m.day <= dayOf(now));
     return {
       byStatus,
       gender,
@@ -193,6 +195,7 @@ export class MemoryStore implements Store {
       matches30: within30.length,
       matches90: all.filter((m) => m.day >= cut90).length,
       reserved30: within30.filter((m) => m.court.state === 'reservada').length,
+      short30: short.length,
       kind30,
       amistosos30,
       competitivos30: within30.length - amistosos30,
