@@ -100,7 +100,10 @@ export function moveSeat(m: Match, actor: string, seat: Seat, ctx: Ctx): Outcome
   fitsSeat(m, actor, seat, ctx);
   need(freeSeats(m).includes(seat), 'Esa plaza se acaba de ocupar. Elige otra.');
   notKept(m, actor, seat);
-  return only({ ...m, players: m.players.map((p) => (p.memberId === actor ? { ...p, seat } : p)) });
+  const match: Match = { ...m, players: m.players.map((p) => (p.memberId === actor ? { ...p, seat } : p)) };
+  const isHosting = m.waiting.some((w) => w.by === actor && w.until !== null);
+  need(!isHosting || freeSeats(match).includes(partnerSeat(seat)), 'Guardas plaza a tu pareja. Elige un sitio con la plaza de al lado libre.');
+  return only(match);
 }
 
 const oldest = (players: ReadonlyArray<Slot>): Slot =>

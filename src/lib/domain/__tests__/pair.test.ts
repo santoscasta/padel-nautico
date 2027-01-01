@@ -35,6 +35,13 @@ describe('unirse en pareja', () => {
     expect(join(held, 'x', 2, ctx(now)).match.players).toHaveLength(3);
     expect(() => joinPair(one, 'b', 2, 'c', ctx(now))).toThrow('de al lado');
   });
+  it('quien la guarda no puede cambiarse al lado de otra persona, pero sí de lado', () => {
+    const held = joinPair(one, 'b', 3, 'c', ctx(now)).match;
+    expect(() => moveSeat(held, 'b', 2, ctx(now))).toThrow('Guardas plaza a tu pareja');
+    const swapped = moveSeat(held, 'b', 4, ctx(now)).match;
+    expect(() => join(swapped, 'x', 3, ctx(now))).toThrow('guardada para la pareja');
+    expect(join(swapped, 'c', 3, ctx(now)).match.players).toHaveLength(3);
+  });
   it('si quien la guarda se da de baja, la plaza se libera y se le dice', () => {
     const out = leave(joinPair(one, 'b', 3, 'c', ctx(now)).match, 'b', ctx(now));
     expect(out.match.waiting).toEqual([]);

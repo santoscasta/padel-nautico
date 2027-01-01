@@ -19,9 +19,9 @@ type Change = Readonly<{ match: Match; notices: ReadonlyArray<NoticeDraft> }>;
 
 export const waiterOf = (m: Match, id: string): Waiter | null => m.waiting.find((w) => w.memberId === id && !w.muted) ?? null;
 const offers = (m: Match): ReadonlyArray<Waiter> => m.waiting.filter((w) => w.until !== null);
-/** Si esa plaza se guarda para la pareja de quien está al lado. */
+/** Si esa plaza se guarda para la pareja de quien está al lado. Ellos dos sí pueden usarla: quien la guarda, para cambiar de lado. */
 export const isKept = (m: Match, seat: Seat, id: string): boolean => offers(m).some((w) => {
-  const host = w.by && w.memberId !== id ? m.players.find((p) => p.memberId === w.by) : undefined;
+  const host = w.by && w.by !== id && w.memberId !== id ? m.players.find((p) => p.memberId === w.by) : undefined;
   return host !== undefined && partnerSeat(host.seat) === seat;
 });
 /** Una plaza guardada a quien no va a enterarse no sobrevive a un cambio de turnos. */
