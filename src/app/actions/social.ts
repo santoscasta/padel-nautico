@@ -71,6 +71,6 @@ export async function reportAbsences(id: string, ids: ReadonlyArray<string>): Pr
 export async function dismissAbsence(matchId: string, memberId: string): Promise<Result> {
   return asStaff('socios', async ({ member }, deps) => {
     await social.dismissAbsence(deps, member.id, Id.parse(matchId), Id.parse(memberId));
-    return { message: 'Ausencia descartada.' };
+    return { message: 'Ausencia descartada.', log: { action: 'ausencia_descartada', memberId, detail: null } };
   });
 }

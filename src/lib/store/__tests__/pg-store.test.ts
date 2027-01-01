@@ -47,6 +47,17 @@ describe('socios', () => {
     expect([await store.getMembers([]), await store.membersByEmail([]), await store.levelsIn([])]).toEqual([[], [], []]);
   });
 
+  it('guarda cuándo se aceptó la privacidad; en las altas antiguas no consta', async () => {
+    const eva = member('Eva', { privacyAt: NOW });
+    await store.insertMember(eva);
+    expect((await store.getMember(eva.id))?.privacyAt).toBe(NOW);
+    await store.updateMember(eva.id, ['aprobado'], { privacyAt: NOW + 1000 });
+    expect((await store.getMember(eva.id))?.privacyAt).toBe(NOW + 1000);
+    expect((await store.getMember(ana.id))?.privacyAt).toBeUndefined();
+    await store.forget(eva.id);
+    expect((await store.getMember(eva.id))?.privacyAt).toBeUndefined();
+  });
+
   it('guarda los cargos, no acepta otros y los quita al borrar la cuenta', async () => {
     const eva = member('Eva', { memberNumber: 'E-1' });
     await store.insertMember(eva);

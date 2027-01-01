@@ -10,7 +10,7 @@ export const MATCH_MINUTES = 90;
 export const MAX_DAYS_AHEAD = 7;
 export const MIN_LEAD_MINUTES = 60;
 
-const ZONE = 'Europe/Madrid';
+export const ZONE = 'Europe/Madrid';
 
 const partsFormat = new Intl.DateTimeFormat('en-CA', {
   timeZone: ZONE,

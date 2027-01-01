@@ -1,5 +1,7 @@
 'use server';
 import { z } from 'zod';
+import type { CompetitionState } from '@/lib/domain/competition/types';
+import type { AdminAction } from '@/lib/domain/roles';
 import { isDay } from '@/lib/domain/time';
 import * as admin from '@/lib/service/competition-admin';
 import * as dates from '@/lib/service/fixtures';
@@ -102,39 +104,43 @@ export async function reportNotPlayed(matchId: string): Promise<Result> {
 
 /* Administración */
 
+/** Lo que se anota: siempre con el nombre de la competición. */
+const about = (action: AdminAction, { competition }: CompetitionState, more = '') =>
+  ({ action, memberId: null, detail: `${competition.name}${more}` });
+
 export async function createCompetition(input: unknown): Promise<Result> {
   return asStaff('torneos', async ({ member }, deps) => {
-    await admin.createCompetition(deps, member.id, NewCompetition.parse(input));
-    return { message: 'Competición creada. La inscripción está abierta.' };
+    const s = await admin.createCompetition(deps, member.id, NewCompetition.parse(input));
+    return { message: 'Competición creada. La inscripción está abierta.', log: about('competicion_creada', s) };
   });
 }
 export async function extendRegistration(id: string, closesOn: string): Promise<Result> {
   return asStaff('torneos', async (_, deps) => {
-    await admin.extend(deps, Id.parse(id), DayText.parse(closesOn));
-    return { message: 'Inscripción ampliada.' };
+    const s = await admin.extend(deps, Id.parse(id), DayText.parse(closesOn));
+    return { message: 'Inscripción ampliada.', log: about('inscripcion_ampliada', s, `, hasta el ${closesOn}`) };
   });
 }
 export async function publishCompetition(id: string): Promise<Result> {
   return asStaff('torneos', async ({ member }, deps) => {
-    await admin.publish(deps, member.id, Id.parse(id));
-    return { message: 'Cruces publicados.' };
+    const s = await admin.publish(deps, member.id, Id.parse(id));
+    return { message: 'Cruces publicados.', log: about('cruces_publicados', s) };
   });
 }
 export async function decideFixture(id: string, fixtureId: string, decision: unknown): Promise<Result> {
   return asStaff('torneos', async ({ member }, deps) => {
-    await admin.decide(deps, member.id, Id.parse(id), FixtureId.parse(fixtureId), DecisionInput.parse(decision));
-    return { message: 'Hecho.' };
+    const s = await admin.decide(deps, member.id, Id.parse(id), FixtureId.parse(fixtureId), DecisionInput.parse(decision));
+    return { message: 'Hecho.', log: about('cruce_decidido', s) };
   });
 }
 export async function adminWithdrawPair(id: string, pairId: string): Promise<Result> {
   return asStaff('torneos', async ({ member }, deps) => {
-    await pairs.withdraw(deps, member.id, Id.parse(id), Id.parse(pairId));
-    return { message: 'Pareja retirada.' };
+    const s = await pairs.withdraw(deps, member.id, Id.parse(id), Id.parse(pairId));
+    return { message: 'Pareja retirada.', log: about('pareja_retirada', s) };
   });
 }
 export async function cancelCompetition(id: string, reason: string): Promise<Result> {
   return asStaff('torneos', async ({ member }, deps) => {
-    await admin.cancelAll(deps, member.id, Id.parse(id), Reason.parse(reason));
-    return { message: 'Competición cancelada.' };
+    const s = await admin.cancelAll(deps, member.id, Id.parse(id), Reason.parse(reason));
+    return { message: 'Competición cancelada.', log: about('competicion_cancelada', s, `. Motivo: ${reason}`) };
   });
 }

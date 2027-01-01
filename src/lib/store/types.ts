@@ -4,7 +4,7 @@ import type { CompetitionState, CompetitionStatus } from '@/lib/domain/competiti
 import type { Device } from '@/lib/domain/device';
 import type { CourtState, Gender, Match, MatchKind, NoticeDraft } from '@/lib/domain/match';
 import type { LevelChange } from '@/lib/domain/rating';
-import type { MemberRole } from '@/lib/domain/roles';
+import type { AdminAction, MemberRole } from '@/lib/domain/roles';
 import type { Clock, Day } from '@/lib/domain/time';
 
 export type MemberStatus = 'pendiente' | 'aprobado' | 'rechazado' | 'suspendido' | 'borrado';
@@ -29,6 +29,8 @@ export type Member = Readonly<{
   reason: string | null;
   requestedAt: number;
   decidedAt: number | null;
+  /** Cuándo aceptó la política de privacidad y dijo ser mayor de edad. En las altas antiguas no consta. */
+  privacyAt?: number;
 }>;
 
 export type MemberPatch = Partial<Omit<Member, 'id' | 'elo' | 'rated' | 'played' | 'won'>>;
@@ -45,7 +47,7 @@ export type ClubStats = Readonly<{
   measured: number;
   /** ELO de cada aprobado que lo tiene; para media y reparto por banda. */
   elos: ReadonlyArray<number>;
-  /** Partidos por fecha de juego en los últimos 30 y 90 días. */
+  /** Partidos jugados en los últimos 30 y 90 días: ni los cancelados ni los que están por jugar. */
   matches30: number;
   matches90: number;
   /** De los de 30 días, cuántos acabaron con pista reservada. */
@@ -84,8 +86,12 @@ export type OutgoingMail = Readonly<{
   id: string; email: string; body: string; href: string; kind: string; firstName: string | null;
 }>;
 export type OutgoingPush = Readonly<{ id: string; body: string; tag: string; devices: ReadonlyArray<Device> }>;
-/** Tras un fallo pasajero, cuánto se espera para volver a intentar un aviso. */
-export const PUSH_RETRY_MS = 10 * 60_000;
+/** Tras un fallo pasajero, cuánto se espera para volver a intentar un correo o un aviso. */
+export const RETRY_MS = 10 * 60_000;
+
+/** Algo que ha hecho el equipo. `memberId`: sobre quién, si es sobre una persona. */
+export type AdminLogDraft = Readonly<{ adminId: string; action: AdminAction; memberId: string | null; detail: string | null }>;
+export type AdminLogEntry = AdminLogDraft & Readonly<{ createdAt: number }>;
 
 export type VapidKeys = Readonly<{ publicKey: string; privateKey: string }>;
 
@@ -194,7 +200,7 @@ export interface Store extends PushStore {
   setInitialElo(id: string, elo: number): Promise<boolean>;
   /** Cambia el nivel de un socio aprobado y lo anota. Falso si ya no era `before`. */
   adjustElo(change: LevelAdjustment): Promise<boolean>;
-  /** Borra sus datos y su acceso. */
+  /** Borra sus datos y su acceso, también de las copias de seguridad. */
   forget(id: string): Promise<void>;
 
   getMatch(id: string): Promise<Match | null>;
@@ -218,8 +224,16 @@ export interface Store extends PushStore {
   markRead(memberId: string, id: string | 'todos'): Promise<void>;
   /** `force`, para los avisos de cuenta: van por correo aunque el socio lo tenga apagado o reciba avisos en el móvil. */
   addNotice(draft: NoticeDraft, force: boolean): Promise<void>;
+  /** Los coge para enviarlos. Si nadie dice cómo han acabado en un cuarto de hora, vuelven a la cola. */
   claimMail(limit: number): Promise<ReadonlyArray<OutgoingMail>>;
+  /** Uno que falla por algo pasajero espera un rato, para no tapar a los demás. */
   mailDone(id: string, state: MailState): Promise<void>;
+  /** Devuelve a la cola, sin espera, los que no se han llegado a intentar. */
+  releaseMail(ids: ReadonlyArray<string>): Promise<void>;
+
+  logAdmin(entry: AdminLogDraft): Promise<void>;
+  /** Lo último que ha hecho el equipo, de lo más nuevo a lo más antiguo. */
+  adminLog(limit: number): Promise<ReadonlyArray<AdminLogEntry>>;
 
   getHours(): Promise<ReadonlyArray<Clock>>;
   setHours(hours: ReadonlyArray<Clock>): Promise<void>;
@@ -228,7 +242,7 @@ export interface Store extends PushStore {
   readPhoto(memberId: string): Promise<Uint8Array | null>;
   deletePhoto(memberId: string): Promise<void>;
 
-  /** Borra lo caducado y devuelve las cuentas que hay que eliminar. */
+  /** Borra lo caducado, copias de seguridad incluidas, y devuelve las cuentas que hay que eliminar. */
   purge(now: number): Promise<ReadonlyArray<string>>;
 }
 

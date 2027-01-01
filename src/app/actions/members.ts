@@ -2,7 +2,7 @@
 import sharp from 'sharp';
 import { z } from 'zod';
 import { RuleError } from '@/lib/domain/commands';
-import { MEMBER_ROLES } from '@/lib/domain/roles';
+import { MEMBER_ROLES, ROLE_NAMES } from '@/lib/domain/roles';
 import * as members from '@/lib/service/members';
 import { signOut } from './session';
 import { asMember, asStaff, asViewer, type Result } from './run';
@@ -80,52 +80,55 @@ export async function openNotice(id: string): Promise<Result> {
   return asMember(async ({ member }, deps) => deps.store.markRead(member.id, z.union([Id, z.literal('todos')]).parse(id)));
 }
 
+const because = (reason: string): string => `Motivo: ${members.parseReason(reason)}`;
+
 /** `reviewed`: con cuántas personas del mismo número se ha comparado antes de aprobar. */
 export async function approve(id: string, compared = ''): Promise<Result> {
   return asStaff('altas', async (_, deps) => {
     await members.approve(deps, Id.parse(id), Compared.parse(compared));
-    return { message: 'Alta aprobada.' };
+    return { message: 'Alta aprobada.', log: { action: 'alta_aprobada', memberId: id, detail: null } };
   });
 }
 export async function reject(id: string, reason: string): Promise<Result> {
   return asStaff('altas', async (_, deps) => {
     await members.reject(deps, Id.parse(id), z.string().parse(reason));
-    return { message: 'Alta rechazada.' };
+    return { message: 'Alta rechazada.', log: { action: 'alta_rechazada', memberId: id, detail: because(reason) } };
   });
 }
 export async function suspend(id: string, reason: string): Promise<Result> {
   return asStaff('socios', async (_, deps) => {
     await members.suspend(deps, Id.parse(id), z.string().parse(reason));
-    return { message: 'Acceso suspendido.' };
+    return { message: 'Acceso suspendido.', log: { action: 'suspendido', memberId: id, detail: because(reason) } };
   });
 }
 export async function readmit(id: string): Promise<Result> {
   return asStaff('socios', async (_, deps) => {
     await members.readmit(deps, Id.parse(id));
-    return { message: 'Vuelve a tener acceso.' };
+    return { message: 'Vuelve a tener acceso.', log: { action: 'readmitido', memberId: id, detail: null } };
   });
 }
 export async function correctMember(id: string, input: Record<string, unknown>): Promise<Result> {
   return asStaff('socios', async (_, deps) => {
     await members.correctMember(deps, Id.parse(id), input);
-    return { message: 'Datos corregidos.' };
+    return { message: 'Datos corregidos.', log: { action: 'datos_corregidos', memberId: id, detail: null } };
   });
 }
 export async function adjustLevel(id: string, level: string, reason: string): Promise<Result> {
   return asStaff('socios', async ({ member }, deps) => {
     await members.adjustLevel(deps, member.id, Id.parse(id), z.string().max(5).parse(level), z.string().parse(reason));
-    return { message: 'Nivel ajustado.' };
+    return { message: 'Nivel ajustado.', log: { action: 'nivel_ajustado', memberId: id, detail: `Nivel ${level}. ${because(reason)}` } };
   });
 }
 export async function saveHours(hours: string[]): Promise<Result> {
   return asStaff('horas', async (_, deps) => {
-    await members.saveHours(deps, z.array(z.string().max(5)).max(20).parse(hours));
-    return { message: 'Horas guardadas.' };
+    const saved = await members.saveHours(deps, z.array(z.string().max(5)).max(20).parse(hours));
+    return { message: 'Horas guardadas.', log: { action: 'horas_guardadas', memberId: null, detail: saved.join(', ') } };
   });
 }
 export async function setRole(id: string, role: string): Promise<Result> {
   return asStaff('cargos', async (_, deps) => {
-    await members.setRole(deps, Id.parse(id), z.enum(MEMBER_ROLES).parse(role));
-    return { message: 'Cargo guardado.' };
+    const chosen = z.enum(MEMBER_ROLES).parse(role);
+    const changed = await members.setRole(deps, Id.parse(id), chosen);
+    return { message: 'Cargo guardado.', log: changed ? { action: 'cargo_cambiado', memberId: id, detail: ROLE_NAMES[chosen] } : null };
   });
 }

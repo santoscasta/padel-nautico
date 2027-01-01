@@ -1,5 +1,7 @@
 // Guarda solo archivos de la app. Nunca páginas, respuestas ni fotos: ahí hay datos de socios.
-const CACHE = 'padel-nautico-v2';
+const CACHE = 'padel-nautico-v3';
+// Cada versión de la app trae unos 50 archivos con nombre nuevo: caben las últimas y se tiran las anteriores.
+const MAX_FILES = 150;
 const OFFLINE = '/offline';
 
 self.addEventListener('install', (event) => {
@@ -14,12 +16,23 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+const isBuildFile = (url) => new URL(url).pathname.startsWith('/_next/static/');
+
+// La caché los devuelve por orden de llegada: los primeros son los más antiguos.
+async function dropOldest(cache) {
+  const files = (await cache.keys()).filter(({ url }) => isBuildFile(url));
+  await Promise.all(files.slice(0, Math.max(0, files.length - MAX_FILES)).map((file) => cache.delete(file)));
+}
+
 async function fromCacheFirst(request) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(request);
   if (cached) return cached;
   const response = await fetch(request);
-  if (response.ok) await cache.put(request, response.clone());
+  if (response.ok) {
+    await cache.put(request, response.clone());
+    await dropOldest(cache);
+  }
   return response;
 }
 
@@ -31,7 +44,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(fetch(request).catch(async () => (await caches.match(OFFLINE)) ?? Response.error()));
     return;
   }
-  if (url.pathname.startsWith('/_next/static/')) event.respondWith(fromCacheFirst(request));
+  if (isBuildFile(url)) event.respondWith(fromCacheFirst(request));
 });
 
 // Avisos en el móvil. El contenido llega cifrado y solo se abre dentro de la app.

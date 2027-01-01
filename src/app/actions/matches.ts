@@ -1,6 +1,7 @@
 'use server';
 import { z } from 'zod';
 import type { Teams } from '@/lib/domain/match';
+import { when } from '@/lib/domain/notices';
 import * as matches from '@/lib/service/matches';
 import { parseReason } from '@/lib/service/members';
 import { asMember, asStaff, type Result } from './run';
@@ -119,23 +120,28 @@ export async function answerResult(id: string, answer: string): Promise<Result> 
   });
 }
 
+const VERDICTS = { primera: 'Vale la primera versión.', segunda: 'Vale la segunda versión.', anular: 'Queda sin resultado.' } as const;
+
 export async function adminCancel(id: string, reason: string): Promise<Result> {
   return asStaff('partidos', async ({ member }, deps) => {
-    await matches.adminCancel(deps, member.id, Id.parse(id), parseReason(reason));
-    return { message: 'Partido cancelado.' };
+    const why = parseReason(reason);
+    const m = await matches.adminCancel(deps, member.id, Id.parse(id), why);
+    return { message: 'Partido cancelado.', log: { action: 'partido_cancelado', memberId: null, detail: `${when(m)}. Motivo: ${why}` } };
   });
 }
 
 export async function adminRemove(id: string, target: string, reason: string): Promise<Result> {
   return asStaff('partidos', async ({ member }, deps) => {
-    await matches.adminRemove(deps, member.id, Id.parse(id), Id.parse(target), parseReason(reason));
-    return { message: 'Jugador quitado.' };
+    const why = parseReason(reason);
+    const m = await matches.adminRemove(deps, member.id, Id.parse(id), Id.parse(target), why);
+    return { message: 'Jugador quitado.', log: { action: 'jugador_quitado', memberId: target, detail: `${when(m)}. Motivo: ${why}` } };
   });
 }
 
 export async function adminDecide(id: string, verdict: string): Promise<Result> {
   return asStaff('resultados', async ({ member }, deps) => {
-    await matches.adminDecide(deps, member.id, Id.parse(id), z.enum(['primera', 'segunda', 'anular']).parse(verdict));
-    return { message: 'Resultado decidido.' };
+    const chosen = z.enum(['primera', 'segunda', 'anular']).parse(verdict);
+    const m = await matches.adminDecide(deps, member.id, Id.parse(id), chosen);
+    return { message: 'Resultado decidido.', log: { action: 'resultado_decidido', memberId: null, detail: `${when(m)}. ${VERDICTS[chosen]}` } };
   });
 }

@@ -33,6 +33,11 @@ export async function dropExpired(client, now) {
     const at = NAME.exec(name)?.[1];
     return at !== undefined && now - Number(at) > KEEP_DAYS * DAY_MS;
   });
-  for (const name of expired) await client.query(`drop schema ${quoted(name)} cascade`);
+  for (const name of expired) await client.query(`drop schema if exists ${quoted(name)} cascade`);
   return expired;
+}
+
+/** Quien borró su cuenta mientras se hacía la copia pudo quedar dentro: se borra también de ahí. */
+export async function forgetDeleted(client) {
+  await client.query("select public.club_forget_copies(id) from public.club_members where status = 'borrado'");
 }

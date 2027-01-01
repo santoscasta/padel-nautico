@@ -32,15 +32,18 @@ const MEMBERS: ReadonlyArray<Member> = [
 // Una pista reservada necesita número y titular; las demás van en blanco.
 const court = (state: CourtState): Court =>
   state === 'reservada' ? { state, number: 1, holderId: ids.A } : { state, number: null, holderId: null };
-const game = (day: string, kind: MatchKind, state: CourtState, friendly: boolean): Match =>
-  match([ids.A], { id: uid(), code: uid().replaceAll('-', '').slice(0, 16), day, kind, court: court(state), friendly });
+const game = (day: string, kind: MatchKind, state: CourtState, friendly: boolean, status: Match['status'] = 'cerrado'): Match =>
+  match([ids.A], { id: uid(), code: uid().replaceAll('-', '').slice(0, 16), day, kind, court: court(state), friendly, status });
 
-// Un socio (A) organiza cuatro partidos en días distintos: no chocan entre sí.
+// Un socio (A) organiza varios partidos en días distintos: no chocan entre sí.
 const GAMES: ReadonlyArray<Match> = [
   game('2026-12-20', 'todos', 'reservada', false), // dentro de 30
   game('2026-12-05', 'mixto', 'sin_reservar', true), // dentro de 30, amistoso
   game('2026-10-15', 'femenino', 'no_conseguida', false), // dentro de 90, no de 30
   game('2026-05-01', 'todos', 'reservada', false), // fuera de 90
+  game('2026-12-10', 'todos', 'sin_reservar', false, 'cancelado'), // no se jugó
+  game('2026-12-24', 'mixto', 'reservada', true, 'programado'), // hoy, pero más tarde
+  game('2026-12-28', 'femenino', 'no_conseguida', false, 'programado'), // por jugar
 ];
 
 async function seed(store: Store): Promise<void> {
