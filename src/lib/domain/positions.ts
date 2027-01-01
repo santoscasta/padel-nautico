@@ -1,7 +1,7 @@
 /** Recolocar en la pista a quienes ya juegan, hasta que alguien apunta el resultado. */
 import type { Ctx } from './advance';
 import { TEXT_FIXTURE } from './fixture-match';
-import { freeSeats, isPlayer, pairsFit, partnerSeat, SEATS, slotAt, teamsFromSeats, type Gender, type Match, type Outcome, type Slot, type Teams } from './match';
+import { freeSeats, inTeam, isPlayer, pairsFit, pairsOf, partnerSeat, SEATS, slotAt, teamsFromSeats, type Gender, type Match, type Outcome, type Slot } from './match';
 import { notify, playerIds, when } from './notices';
 import { need } from './rule';
 
@@ -30,9 +30,6 @@ const partnerOf = (m: Match, { seat }: Slot): string | null => slotAt(m, partner
 const samePairs = (a: Match, b: Match): boolean =>
   a.players.every((p) => b.players.some((q) => q.memberId === p.memberId && partnerOf(a, p) === partnerOf(b, q)));
 
-/** Las mismas dos parejas dan la misma clave, estén en el lado que estén. */
-const pairKey = (t: Teams): string => [t.a, t.b].map((pair) => pair.toSorted().join()).toSorted().join('|');
-
 function changeText(m: Match, actor: string, ctx: Ctx): string {
   const nameOf = (id: string) => ctx.person(id).name.replace(/\.$/, '');
   const teams = teamsFromSeats(m);
@@ -53,10 +50,9 @@ export function arrangeSeats(m: Match, actor: string, next: Positions, ctx: Ctx,
   if (players.every((p) => slotAt(m, p.seat)?.memberId === p.memberId)) return { match: m, notices: [], levels: [] };
   need(pairsFit(m.kind, next.map((id): Gender | null => (id === null ? null : ctx.person(id).gender))), 'En un mixto, cada pareja es de una mujer y un hombre.');
   const moved: Match = { ...m, players };
-  const teams = teamsFromSeats(m);
   const isSame = samePairs(m, moved);
-  const isKnown = m.formerTeams.some((t) => teams && pairKey(t) === pairKey(teams));
-  const match: Match = isSame || isKnown || !teams ? moved : { ...moved, formerTeams: [...m.formerTeams, teams] };
+  const gone = isSame ? [] : pairsOf(m).filter(([x, y]) => !m.formerPairs.some((pair) => inTeam(pair, x) && inTeam(pair, y)));
+  const match: Match = { ...moved, formerPairs: [...m.formerPairs, ...gone] };
   const hosts = m.waiting.filter((w) => w.by && w.until !== null).flatMap((w) => players.find((p) => p.memberId === w.by) ?? []);
   need(hosts.every((h) => freeSeats(match).includes(partnerSeat(h.seat))), 'Hay una plaza guardada para la pareja de uno de vosotros. Déjala libre a su lado.');
   const others = isSame ? [] : playerIds(m).filter((id) => id !== actor);

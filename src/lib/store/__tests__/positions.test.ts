@@ -41,14 +41,14 @@ describe.each<[string, () => Store]>([
     await matches.arrangeSeats({ store, now: () => startOf(game) - 1000, adminEmails: [] }, b, game.id, [a, c, b, d]);
     const before = await store.getMatch(game.id);
     expect(before && teamsFromSeats(before)).toEqual({ a: [a, c], b: [b, d] });
-    expect(before?.formerTeams).toEqual([{ a: [a, b], b: [c, d] }]);
+    expect(before?.formerPairs).toEqual([[a, b], [c, d]]);
     expect((await store.listNotices(d, 5)).map((n) => n.kind)).toEqual(['posiciones']);
     expect((await store.listNotices(b, 5)).length).toBe(0);
 
     const later = { store, now: () => startOf(game) + 3_600_000, adminEmails: [] };
     await matches.arrangeSeats(later, a, game.id, [a, b, c, d]);
     const after = await store.getMatch(game.id);
-    expect(after).toMatchObject({ status: 'por_resultado', formerTeams: [{ a: [a, b], b: [c, d] }, { a: [a, c], b: [b, d] }] });
+    expect(after).toMatchObject({ status: 'por_resultado', formerPairs: [[a, b], [c, d], [a, c], [b, d]] });
     expect(after && teamsFromSeats(after)).toEqual({ a: [a, b], b: [c, d] });
     await expect(matches.arrangeSeats(later, randomUUID(), game.id, [a, c, b, d])).rejects.toThrow();
   });

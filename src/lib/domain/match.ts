@@ -52,11 +52,11 @@ export type MatchExtra = Readonly<{
   /** Quién lo propuso desde «Quiero jugar», guardando plazas: una vez por persona y día. */
   proposedBy: string | null;
   /** Parejas que había antes de cada cambio de posiciones: de ellas depende quién puede confirmar el resultado. */
-  formerTeams: ReadonlyArray<Teams>;
+  formerPairs: ReadonlyArray<readonly [string, string]>;
 }>;
 export const NO_EXTRA: MatchExtra = {
   waiting: [], missed: [], invites: [], barred: [], known: [], announceAt: null, repeatOf: null, fixture: null, friendly: false, proposedBy: null,
-  formerTeams: [],
+  formerPairs: [],
 };
 
 export type Match = MatchExtra & Readonly<{
@@ -128,8 +128,8 @@ export function awaiting(m: Match): Readonly<{ ids: readonly [string, string]; u
 export function canSeal(m: Match, id: string): boolean {
   const version = m.status === 'discutido' ? m.counter : m.proposal;
   if (!version || !awaiting(m)?.ids.includes(id)) return false;
-  const together = (t: Teams) => [t.a, t.b].some((pair) => inTeam(pair, version.by) && inTeam(pair, id));
-  return ![version.teams, teamsFromSeats(m), ...m.formerTeams].some((t) => t && together(t));
+  const pairs = [version.teams.a, version.teams.b, ...pairsOf(m), ...m.formerPairs];
+  return !pairs.some((pair) => inTeam(pair, version.by) && inTeam(pair, id));
 }
 
 /** A quién le toca responder de verdad. Si nadie puede aceptar, a los dos: solo queda no estar de acuerdo. */
@@ -144,6 +144,13 @@ export const canBookCourt = (m: Match, now: number): boolean =>
 
 export const resultOpensAt = (m: Match): number => startOf(m) + RESULT_FROM_MS;
 export const resultClosesAt = (m: Match): number => startOf(m) + RESULT_WINDOW_MS;
+
+/** Las parejas ya formadas, aunque falte gente. */
+export const pairsOf = (m: Match): ReadonlyArray<readonly [string, string]> =>
+  ([[1, 2], [3, 4]] as const).flatMap(([x, y]) => {
+    const [one, other] = [slotAt(m, x), slotAt(m, y)];
+    return one && other ? [[one.memberId, other.memberId] as const] : [];
+  });
 
 export function teamsFromSeats(m: Match): Teams | null {
   const ids = SEATS.map((s) => slotAt(m, s)?.memberId);

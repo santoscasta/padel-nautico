@@ -18,7 +18,7 @@ describe('cambiar las posiciones', () => {
     expect(seatsOf(out.match)).toEqual(['a', 'c', 'b', 'd']);
     expect(out.notices.map((n) => n.to).toSorted()).toEqual(['a', 'c', 'd']);
     expect(out.notices[0]).toMatchObject({ kind: 'posiciones', mail: false });
-    expect(out.match.formerTeams).toEqual([TEAMS]);
+    expect(out.match.formerPairs).toEqual([['a', 'b'], ['c', 'd']]);
   });
   it('cambiar de lado dentro de la pareja no avisa a nadie, y dejarlo igual no cambia nada', () => {
     expect(arrangeSeats(full, 'a', ['b', 'a', 'd', 'c'], ctx(now)).notices).toEqual([]);
@@ -35,7 +35,7 @@ describe('cambiar las posiciones', () => {
   it('moverlas después de jugar no deja que dos compañeros cierren un resultado entre ellos', () => {
     const once = arrangeSeats(played, 'a', ['a', 'c', 'b', 'd'], ctx(start + HOUR)).match;
     const twice = arrangeSeats(once, 'a', ['c', 'a', 'd', 'b'], ctx(start + HOUR)).match;
-    expect(twice.formerTeams).toEqual([TEAMS]);
+    expect(twice.formerPairs).toEqual([['a', 'b'], ['c', 'd']]);
     const proposed = c.propose(twice, 'a', CROSSED, WIN, ctx(start + 2 * HOUR)).match;
     expect([canSeal(proposed, 'b'), canSeal(proposed, 'd')]).toEqual([false, true]);
   });
@@ -56,6 +56,13 @@ describe('cambiar las posiciones', () => {
     const fake = { a: ['a', 'd'], b: ['b', 'c'] } as const;
     const proposed = c.propose({ ...moved, status: 'por_resultado' }, 'a', fake, WIN, ctx(start + 2 * HOUR)).match;
     expect(canSeal(proposed, 'b')).toBe(false);
+  });
+  it('tampoco si las parejas se cambiaron cuando aún faltaba gente', () => {
+    const three = arrangeSeats(match(['a', 'b', 'c']), 'a', ['a', 'c', 'b', null], ctx(now)).match;
+    expect(three.formerPairs).toEqual([['a', 'b']]);
+    const four = c.join(three, 'd', 4, ctx(now)).match;
+    const proposed = c.propose({ ...four, status: 'por_resultado' }, 'a', CROSSED, WIN, ctx(start + 2 * HOUR)).match;
+    expect([canSeal(proposed, 'b'), canSeal(proposed, 'd')]).toEqual([false, true]);
   });
   it('para el nivel cuenta la formación del resultado, no la del principio', () => {
     const moved = arrangeSeats(played, 'b', ['a', 'c', 'b', 'd'], ctx(start + HOUR)).match;

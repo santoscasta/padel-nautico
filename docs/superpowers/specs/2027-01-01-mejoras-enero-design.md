@@ -50,5 +50,5 @@ Migración 013: `club_members.quiet`, tabla `club_wishes` (se borra al pasar el 
 - En un mixto, cada pareja sigue siendo de una mujer y un hombre, en el lado que quieran: revés o derecha. Si uno se va, el otro vuelve a la plaza de su género. La plaza guardada a una pareja tiene que seguir libre a su lado.
 - Si cambian las parejas, los demás reciben un aviso en la campana y en el móvil, sin correo. Cambiar solo de lado no avisa.
 - **Para el nivel cuentan las parejas con las que se apunta el resultado**, no las del principio.
-- Se guardan las parejas anteriores (`formerTeams`): quien ha sido compañero de quien apunta el resultado no puede confirmarlo; le toca al otro rival. Si no queda nadie que pueda, se cierra solo a las 48 horas salvo que alguien no esté de acuerdo.
+- Se guardan las parejas anteriores (`formerPairs`), también las de antes de completarse: quien ha sido compañero de quien apunta el resultado no puede confirmarlo; le toca al otro rival. Si no queda nadie que pueda, se cierra solo a las 48 horas salvo que alguien no esté de acuerdo.
 - Si otra persona las cambia con la hoja abierta, no se pisa su cambio.
