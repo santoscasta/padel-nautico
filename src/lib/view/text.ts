@@ -14,3 +14,5 @@ export function leavesText(times: ReadonlyArray<string>): string | null {
 
 export const levelHint = ({ elo, rated }: Readonly<{ elo: number | null; rated: number }>): string | undefined =>
   (elo === null ? undefined : `Nivel ${isProvisional(rated) ? '≈' : ''}${formatLevel(elo)}`);
+
+export const playedHint = (p: Readonly<{ elo: number | null; rated: number }>): string => ['Habéis jugado juntos', levelHint(p)].filter(Boolean).join(' · ');

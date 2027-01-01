@@ -57,6 +57,15 @@ it('admite una sola repetición viva', async () => {
   expect((await social.playedWith(ana, [bea, cloe]))).toEqual([bea]);
 });
 
+it('recuerda con quién se ha jugado, empezando por lo más reciente', async () => {
+  await save(make([dani, bea], { day: '2026-12-08', status: 'cerrado' }));
+  await save(make([dani, cloe], { day: '2026-12-09', status: 'sin_resultado' }));
+  await save(make([dani, ana], { day: '2026-12-07', status: 'cancelado' }));
+  await save(make([dani, ana], { day: '2027-01-02' }));
+  expect(await social.partners(dani, 5)).toEqual([cloe, bea]);
+  expect(await social.partners(dani, 1)).toEqual([cloe]);
+});
+
 it('busca a quien le viene bien y no juega ese día', async () => {
   for (const id of [ana, bea]) await social.setAvailability(id, { on: true, slots: ['5-noche'] });
   expect((await social.seekers('5-noche', SATURDAY, 0)).map((s) => [s.member.id, s.heard])).toEqual([[bea, 0]]);

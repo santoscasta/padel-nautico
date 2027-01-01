@@ -1,9 +1,10 @@
 'use client';
 import Link from 'next/link';
+import { CalendarPlus } from 'lucide-react';
 import { reportAbsences } from '@/app/actions/social';
 import { ErrorText } from '@/components/ui/Notice';
 import { useAct } from '@/components/ui/useAct';
-import { CopyLink, WhatsappLink } from '@/components/match/Share';
+import { CopyLink, ShareButton } from '@/components/match/Share';
 import type { MatchDetail } from './detail';
 import type { SheetName } from './MatchSheets';
 
@@ -25,10 +26,13 @@ export function MoreActions({ detail: d, open }: Props) {
         <section aria-labelledby="compartir" className="flex flex-col gap-3">
           <h2 id="compartir" className="text-seccion">Compartir</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            {d.step.do !== 'compartir' && <WhatsappLink text={d.share.text}>WhatsApp</WhatsappLink>}
+            {d.step.do !== 'compartir' && <ShareButton text={d.share.text} />}
             <CopyLink url={d.share.url} />
           </div>
         </section>
+      )}
+      {d.isPlayer && d.editable && (
+        <a href={`/app/partidos/${d.view.id}/calendario`} className="boton boton-secundario"><CalendarPlus aria-hidden="true" size={22} />Añadir al calendario</a>
       )}
       {d.canInvite && link('Invitar a compañeros', 'invitar')}
       {(d.repeat || d.savable.length > 0 || d.absences) && (

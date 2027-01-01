@@ -11,6 +11,7 @@ import { isPlayer, SEATS } from '@/lib/domain/match';
 import { capital, dayLong } from '@/lib/domain/time';
 import { freshDeps, peopleIn } from '@/lib/queries';
 import { canSee } from '@/lib/service/matches';
+import { invitablePeople } from '@/lib/service/seats';
 import { pushKeys } from '@/lib/service/push';
 import { can } from '@/lib/domain/roles';
 import { requireActive } from '@/lib/session';
@@ -55,8 +56,8 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
     peopleIn(store, [match], [...(inviter ? [inviter] : []), ...messages.map((x) => x.memberId), ...match.invites.filter((i) => i.by === me.id).map((i) => i.memberId)]), store.listForMember(me.id), store.getHours(), store.courtsTaken(match.day),
     inside && match.status === 'cerrado' ? store.levelsIn([match.id]) : [],
   ]);
-  const [companions, hopeful, reported, repeated, mutes] = await Promise.all([
-    social.companions(me.id).then((ids) => store.getMembers(ids)), inside ? [] : social.hopefulFor(me.id),
+  const [{ companions, partners }, hopeful, reported, repeated, mutes] = await Promise.all([
+    invitablePeople(deps, me.id), inside ? [] : social.hopefulFor(me.id),
     inside ? social.absencesBy(me.id) : [], inside ? social.repeatOf(match.id) : null,
     inviter ? social.mutes(me.id) : [],
   ]);
@@ -65,7 +66,7 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
   const block = inside ? null : joinBlock(match, who, opts);
   const detail = detailOf({
     match, people, me, isAdmin, now, block, waitBlock: inside ? null : waitBlock(match, who, opts), code, hours, taken,
-    companions: companions.filter((p) => p.status === 'aprobado'), hopeful, reported, repeated, mutes, from: one(query.de),
+    companions, partners, hopeful, reported, repeated, mutes, from: one(query.de),
     chat: inside ? chatView({ match, messages, people, viewerId: me.id, now, isNew: unread.some((u) => u.memberId === me.id) }) : null,
   });
   const back = await backTo(store, one(query.de), match.day);

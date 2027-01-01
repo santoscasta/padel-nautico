@@ -10,7 +10,7 @@ import { appUrl } from '@/lib/env';
 import { shortName } from '@/lib/service/deps';
 import { canSee } from '@/lib/service/matches';
 import { canRepeat, fitsMatch } from '@/lib/service/seats';
-import { joinNames, leavesText, levelHint } from '@/lib/view/text';
+import { joinNames, leavesText, levelHint, playedHint } from '@/lib/view/text';
 import type { Check } from '@/components/ui/Checks';
 import type { Member } from '@/lib/store/types';
 import { bookingSteps } from '@/lib/view/booking-guide';
@@ -58,7 +58,7 @@ export type MatchDetail = Readonly<{
   /** Partido de ese día cuya lista de espera dejaría al unirse. */
   leavesList: string | null;
   inviter: Readonly<{ id: string; name: string; muted: boolean }> | null;
-  /** Compañeros a los que se puede invitar ahora. */
+  /** Compañeros, guardados o no, a los que se puede invitar ahora. */
   invitable: ReadonlyArray<Check>;
   canInvite: boolean;
   repeat: Readonly<{ href: string; done: boolean }> | null;
@@ -75,6 +75,8 @@ type Input = Readonly<{
   hours: ReadonlyArray<string>; taken: Readonly<Record<string, ReadonlyArray<number>>>;
   waitBlock: string | null;
   companions: ReadonlyArray<Member>;
+  /** Con quién ha jugado y no tiene guardado. */
+  partners: ReadonlyArray<Member>;
   hopeful: ReadonlyArray<Match>;
   reported: ReadonlyArray<Absence>;
   repeated: Match | null;
@@ -84,6 +86,8 @@ type Input = Readonly<{
 }>;
 
 const option = (p: Member): Check => ({ value: p.id, label: shortName(p), hint: levelHint(p) });
+
+const playedOption = (p: Member): Check => ({ ...option(p), hint: playedHint(p) });
 
 function waitingText(m: Match): string | null {
   if (m.waiting.length === 0 || heldUntil(m) !== null) return null;
@@ -100,7 +104,7 @@ function invitedText(m: Match, me: string, people: People): string | null {
 }
 
 /** Compañeros, repetir y ausencias: solo para quien juega el partido. */
-function socialOf({ match: m, people, me, isAdmin, now, companions, hopeful, reported, repeated, mutes }: Input) {
+function socialOf({ match: m, people, me, isAdmin, now, companions, partners, hopeful, reported, repeated, mutes }: Input) {
   const inside = isPlayer(m, me.id);
   const others = inside ? m.players.filter((p) => p.memberId !== me.id).flatMap((p) => people.get(p.memberId) ?? []) : [];
   const alive = others.filter((p) => p.status === 'aprobado');
@@ -109,6 +113,7 @@ function socialOf({ match: m, people, me, isAdmin, now, companions, hopeful, rep
   const invite = inviteFor(m, me.id);
   const free = inside && !isFull(m) && !m.fixture && heldUntil(m) === null && m.status === 'programado' && now < startOf(m);
   const taken = [...m.players.map((p) => p.memberId), ...m.invites.filter((i) => !i.muted || i.by === me.id).map((i) => i.memberId)];
+  const canCome = (p: Member) => !taken.includes(p.id) && fitsMatch(m, p);
   return {
     fixture: m.fixture?.title ?? null,
     waiting: inside ? waitingText(m) : null,
@@ -116,7 +121,7 @@ function socialOf({ match: m, people, me, isAdmin, now, companions, hopeful, rep
     invited: inside ? invitedText(m, me.id, people) : null,
     inviter: invite && !inside ? { id: invite.by, name: shortName(people.get(invite.by)), muted: mutes.includes(invite.by) } : null,
     canInvite: free,
-    invitable: free ? companions.filter((p) => !taken.includes(p.id) && fitsMatch(m, p)).map(option) : [],
+    invitable: free ? [...companions.filter(canCome).map(option), ...partners.filter(canCome).map(playedOption)] : [],
     repeat: canRepeat(m, me.id) && (!repeated || canSee(repeated, { id: me.id, seesAll: isAdmin })) ? { href: repeated ? `/app/partidos/${repeated.id}` : `/app/partidos/nuevo?repetir=${m.id}`, done: repeated !== null } : null,
     savable: m.status === 'cerrado' ? alive.filter((p) => !saved.includes(p.id)).map(option) : [],
     absences: m.players.length === 4 && canReportAbsence(m, me.id, now)

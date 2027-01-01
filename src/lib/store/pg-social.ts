@@ -50,6 +50,12 @@ export class PgSocial implements SocialStore {
   async removeCompanion(memberId: string, id: string) {
     await this.all('delete from club_companions where member_id = $1 and other_id = $2', memberId, id);
   }
+  partners(memberId: string, limit: number) {
+    return this.ids(`select o.member_id as id from club_match_players me
+      join club_match_players o on o.match_id = me.match_id and o.member_id <> me.member_id
+      join club_matches m on m.id = me.match_id and m.status not in ('programado', 'cancelado')
+      where me.member_id = $1 group by o.member_id order by max(m.day) desc, o.member_id limit $2`, memberId, limit);
+  }
   playedWith(memberId: string, ids: ReadonlyArray<string>) {
     return this.ids(`select distinct o.member_id as id from club_match_players me
       join club_match_players o on o.match_id = me.match_id and o.member_id <> me.member_id

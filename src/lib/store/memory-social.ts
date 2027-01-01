@@ -35,6 +35,11 @@ export class MemorySocial implements SocialStore {
     this.saved = [...this.saved, ...ids.filter((to) => !mine.includes(to)).map((to) => ({ from: id, to }))];
   }
   async removeCompanion(id: string, other: string) { this.saved = without(this.saved, id, other); }
+  async partners(id: string, limit: number) {
+    const played = this.source.matches().filter((m) => !['programado', 'cancelado'].includes(m.status) && isPlayer(m, id));
+    const others = played.toSorted((a, b) => b.day.localeCompare(a.day)).flatMap((m) => m.players.map((p) => p.memberId));
+    return [...new Set(others)].filter((other) => other !== id).slice(0, limit);
+  }
   async playedWith(id: string, ids: ReadonlyArray<string>) {
     const played = this.source.matches().filter((m) => !['programado', 'cancelado'].includes(m.status) && isPlayer(m, id));
     return ids.filter((other) => other !== id && played.some((m) => isPlayer(m, other)));

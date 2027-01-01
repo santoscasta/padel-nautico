@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { answerResult } from '@/app/actions/matches';
 import { declineInvite, setMute, stopWaiting, waitForSeat } from '@/app/actions/social';
 import { FixtureAnswer } from '@/components/competition/FixtureAnswer';
-import { WhatsappLink } from '@/components/match/Share';
+import { ShareButton } from '@/components/match/Share';
 import { ErrorText } from '@/components/ui/Notice';
 import { useAct } from '@/components/ui/useAct';
 import type { MatchDetail } from './detail';
@@ -73,7 +73,7 @@ function Step({ detail: d, open, run, pending }: Props & Pick<ReturnType<typeof 
     case 'reservar-pista':
     case 'cambiar-hora': return null;
     case 'apuntar-pista': return main('Apuntar la pista', 'pista');
-    case 'compartir': return d.share && <WhatsappLink main text={d.share.text}>Compartir por WhatsApp</WhatsappLink>;
+    case 'compartir': return d.share && <ShareButton main text={d.share.text} />;
     case 'resultado': return <Link href={resultUrl} className="boton boton-principal">Apuntar resultado</Link>;
     case 'bloqueado': return (
       <div className="flex flex-col gap-2">

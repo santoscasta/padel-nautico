@@ -16,7 +16,7 @@ import { addDays, bookingOpensAt, dayOf, instant, isDay, MAX_DAYS_AHEAD, momentT
 import type { CommitResult, Member } from '@/lib/store/types';
 import { followFixture, leaveCompetitions, settleCompetitions } from './competitions';
 import { inTurn } from './in-turn';
-import { checkInvitees, repeatInvitees, stopWaitingThatDay } from './seats';
+import { checkInvitees, invitableIds, repeatInvitees, stopWaitingThatDay } from './seats';
 import { hushLeavers } from './chat';
 import { NotFoundError, shortName, staffFor, TEXT_NO_MATCH, type Deps } from './deps';
 
@@ -154,7 +154,7 @@ async function withInvites(deps: Deps, actor: string, m: Match, { repeatOf, invi
   const repeated = repeatOf ? (await repeatInvitees(deps, actor, repeatOf)).map((p) => p.id) : [];
   const ids = repeatOf ? repeated : invite;
   if (ids.length === 0) return { match: m, notices: [], levels: [] };
-  const allowed = repeatOf ? repeated : await deps.store.social.companions(actor);
+  const allowed = repeatOf ? repeated : await invitableIds(deps, actor);
   const muted = await checkInvitees(deps, actor, m, ids, allowed);
   return cmd.invite(m, actor, ids, muted, await contextFor(deps, m));
 }

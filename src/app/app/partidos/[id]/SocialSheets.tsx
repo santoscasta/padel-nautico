@@ -22,7 +22,7 @@ export function SocialSheets({ detail: d, sheet, onClose }: Props) {
       >
         {d.view.visibility === 'abierto' && <p>Solo salen los que encajan con el nivel y el tipo del partido.</p>}
         {d.invitable.length === 0
-          ? <p>Ahora no tienes a nadie más a quien invitar. Cuando juegues con alguien, podrás guardarlo desde su perfil.</p>
+          ? <p>Ahora no tienes a nadie más a quien invitar. Aquí saldrán tus compañeros y la gente con la que juegues.</p>
           : <Checks name="invitar" legend="Compañeros" hideLegend options={d.invitable} value={ids} onChange={setIds} />}
       </Confirm>
       <Confirm {...on('guardar')} title="Guardar compañeros" yes="Guardar" no="Ahora no" action={() => saveCompanions(ids)}>
