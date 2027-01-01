@@ -17,16 +17,7 @@ const FACE = 104;
 /** Con una etiqueta más larga que «Completo», el día y la hora se encogen para caber al lado. */
 const LONG_TAG = 10;
 
-function Person() {
-  return (
-    <svg width="60" height="60" viewBox="0 0 24 24" fill={COLOR.tinta}>
-      <circle cx="12" cy="7.5" r="4.5" />
-      <path d="M3 21c0-4.6 4-7.5 9-7.5s9 2.9 9 7.5z" />
-    </svg>
-  );
-}
-
-function Spot({ seat: { state, text }, right }: { seat: PreviewSeat; right: boolean }) {
+function Spot({ seat: { state, text, initials }, right }: { seat: PreviewSeat; right: boolean }) {
   const isTaken = state === 'ocupada';
   const isFree = state === 'libre';
   return (
@@ -35,7 +26,7 @@ function Spot({ seat: { state, text }, right }: { seat: PreviewSeat; right: bool
         display: 'flex', alignItems: 'center', justifyContent: 'center', width: FACE, height: FACE, borderRadius: FACE, fontSize: 76,
         background: isTaken ? COLOR.cieloSuave : isFree ? COLOR.oro : COLOR.cesped, border: `4px ${isTaken || isFree ? 'solid' : 'dashed'} ${COLOR.blanco}`,
       }}>
-        {isTaken && <Person />}
+        {initials && <div style={{ display: 'flex', fontSize: 44, ...bold(COLOR.tinta) }}>{initials}</div>}
         {isFree && (
           <svg width="56" height="56" viewBox="0 0 24 24" stroke={COLOR.tinta} strokeWidth="3.5" strokeLinecap="round"><path d="M12 4v16M4 12h16" /></svg>
         )}
@@ -63,7 +54,7 @@ function Court({ seats }: { seats: ReadonlyArray<PreviewSeat> }) {
   );
 }
 
-/** El partido, como en su tarjeta de la app pero sin nombres. */
+/** El partido, como en su tarjeta de la app pero con iniciales en vez de nombres. */
 export function PreviewImage({ preview: p }: { preview: Preview }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: '100%', height: '100%', padding: '38px 48px 44px', background: COLOR.blanco }}>

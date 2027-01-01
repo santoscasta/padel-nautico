@@ -55,7 +55,7 @@ Migración 013: `club_members.quiet`, tabla `club_wishes` (se borra al pasar el 
 
 ### Vista previa al compartir un partido
 
-- El enlace enseña la pista del partido: día, hora, condiciones, pista, plazas libres y el nivel de cada jugador. **Sin nombres, fotos ni iniciales**: la ve cualquiera que reciba el enlace.
+- El enlace enseña la pista del partido: día, hora, condiciones, pista, plazas libres y guardadas, y las iniciales y el nivel de cada jugador. **Sin nombres ni fotos**: la ve cualquiera que reciba el enlace.
 - Si ya ha empezado, se canceló o es de un torneo o liga, sale la imagen de siempre.
 - Quien no juega comparte `/p/<identificador>`, que solo funciona en los abiertos y no da el pase.
 - WhatsApp guarda la imagen al enviar el mensaje: no cambia si después se apunta alguien.
