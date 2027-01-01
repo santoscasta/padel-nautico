@@ -1,5 +1,6 @@
 import { ABSENCE_KEPT_MS, type Absence } from '@/lib/domain/absences';
-import type { Availability, SlotKey } from '@/lib/domain/availability';
+import { BAND_IDS, type Availability, type SlotKey, type Wish } from '@/lib/domain/availability';
+import { dayOf, type Day } from '@/lib/domain/time';
 import { isPlayer, type Match } from '@/lib/domain/match';
 import type { Member, SocialStore } from './types';
 
@@ -13,6 +14,7 @@ const without = (list: ReadonlyArray<Pair>, from: string, to: string) => list.fi
 
 export class MemorySocial implements SocialStore {
   private availability: Readonly<Record<string, Availability>> = {};
+  private wished: ReadonlyArray<Wish & Readonly<{ memberId: string; told: boolean }>> = [];
   private saved: ReadonlyArray<Pair> = [];
   private muted: ReadonlyArray<Pair> = [];
   private absences: ReadonlyArray<Absence> = [];
@@ -25,8 +27,29 @@ export class MemorySocial implements SocialStore {
     const busy = (id: string) => this.source.matches().some((m) => m.day === day && m.status !== 'cancelado' && isPlayer(m, id));
     return this.source.members()
       .filter((m) => m.status === 'aprobado' && m.elo !== null && !busy(m.id))
-      .filter((m) => this.availability[m.id]?.on && this.availability[m.id].slots.includes(slot))
-      .map((member) => ({ member, heard: this.source.heard(member.id, since) }));
+      .map((member) => ({
+        member, heard: this.source.heard(member.id, since),
+        wished: this.wished.some((w) => w.memberId === member.id && w.day === day && slot.endsWith(`-${w.band}`)),
+      }))
+      .filter(({ member: { id }, wished }) => wished || (this.availability[id]?.on && this.availability[id].slots.includes(slot)));
+  }
+  async wishes(id: string, from: string) {
+    return this.wished.filter((w) => w.memberId === id && w.day >= from)
+      .toSorted((a, b) => a.day.localeCompare(b.day) || BAND_IDS.indexOf(a.band) - BAND_IDS.indexOf(b.band)).map(({ day, band }) => ({ day, band }));
+  }
+  async setWishes(id: string, wishes: ReadonlyArray<Wish>) {
+    const before = this.wished.filter((w) => w.memberId === id);
+    const told = (w: Wish) => before.some((b) => b.day === w.day && b.band === w.band && b.told);
+    this.wished = [...this.wished.filter((w) => w.memberId !== id), ...wishes.map(({ day, band }) => ({ memberId: id, day, band, told: told({ day, band }) }))];
+  }
+  async untoldWishes(from: string) {
+    return this.wished.filter((w) => !w.told && w.day >= from).toSorted((a, b) => a.day.localeCompare(b.day)).map(({ memberId, day, band }) => ({ memberId, day, band }));
+  }
+  async tellWish(id: string, { day, band }: Wish) {
+    const isIt = (w: (typeof this.wished)[number]) => w.memberId === id && w.day === day && w.band === band && !w.told;
+    const fresh = this.wished.some(isIt);
+    this.wished = this.wished.map((w) => (isIt(w) ? { ...w, told: true } : w));
+    return fresh;
   }
 
   async companions(id: string) { return this.saved.filter((p) => p.from === id).map((p) => p.to); }
@@ -56,10 +79,17 @@ export class MemorySocial implements SocialStore {
     return this.source.matches().flatMap((m) => m.invites).filter((i) => i.by === id && i.at >= since).length;
   }
 
+  async heldOn(day: Day) {
+    return [...new Set(this.source.matches().filter((m) => m.status === 'programado' && m.day === day)
+      .flatMap((m) => m.waiting.filter((w) => w.until !== null).map((w) => w.memberId)))];
+  }
+  async hasProposed(id: string, day: Day) {
+    return this.source.matches().some((m) => m.day === day && m.proposedBy === id);
+  }
   async hopefulFor(id: string) {
     return this.source.matches()
       .filter((m) => m.status === 'programado')
-      .filter((m) => m.waiting.some((w) => w.memberId === id) || m.invites.some((i) => i.memberId === id && !i.muted))
+      .filter((m) => m.waiting.some((w) => w.memberId === id && !w.muted) || m.invites.some((i) => i.memberId === id && !i.muted))
       .sort((a, b) => `${a.day}${a.time}`.localeCompare(`${b.day}${b.time}`));
   }
   async repeatOf(matchId: string) {
@@ -83,12 +113,14 @@ export class MemorySocial implements SocialStore {
   }
 
   forget(id: string): void {
+    this.wished = this.wished.filter((w) => w.memberId !== id);
     this.availability = Object.fromEntries(Object.entries(this.availability).filter(([key]) => key !== id));
     this.saved = this.saved.filter((p) => p.from !== id && p.to !== id);
     this.muted = this.muted.filter((p) => p.from !== id && p.to !== id);
     this.absences = this.absences.filter((a) => a.memberId !== id && a.by !== id);
   }
   purge(now: number): void {
+    this.wished = this.wished.filter((w) => w.day >= dayOf(now));
     this.absences = this.absences.filter((a) => a.matchStart >= now - ABSENCE_KEPT_MS);
   }
 }

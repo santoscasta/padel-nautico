@@ -1,6 +1,7 @@
 /** Traducción entre las filas de la base de datos y el dominio. */
 import { nextAt } from '@/lib/domain/advance';
 import { NO_EXTRA, type Match, type MatchExtra, type NoticeDraft, type Proposal, type Seat } from '@/lib/domain/match';
+import { topicOf, type Topic } from '@/lib/domain/notice-topic';
 import { pushAt } from '@/lib/domain/notice-push';
 import type { AdminLogEntry, Commit, LevelEntry, MatchLevel, Member, MemberPatch, Notice } from './types';
 
@@ -29,6 +30,7 @@ export function memberFrom(r: Row): Member {
     reason: text(r.reason),
     requestedAt: ms(r.requested_at),
     decidedAt: msOrNull(r.decided_at),
+    ...((r.quiet as Topic[] | undefined)?.length ? { quiet: r.quiet as Topic[] } : {}),
     ...(r.privacy_at ? { privacyAt: ms(r.privacy_at) } : {}),
   };
 }
@@ -37,7 +39,7 @@ const MOMENTS: ReadonlyArray<string> = ['requestedAt', 'decidedAt', 'privacyAt']
 const COLUMNS: Record<keyof MemberPatch, string> = {
   status: 'status', role: 'role', firstName: 'first_name', lastName: 'last_name', memberNumber: 'member_number', gender: 'gender',
   email: 'email', mail: 'mail', photo: 'photo', reason: 'reason', requestedAt: 'requested_at', decidedAt: 'decided_at',
-  privacyAt: 'privacy_at',
+  privacyAt: 'privacy_at', quiet: 'quiet',
 };
 
 export function memberPatchRow(patch: MemberPatch): Row {
@@ -90,12 +92,12 @@ export function matchFrom(r: Row): Match {
 }
 
 export const noticeRow = (n: NoticeDraft, now: number): Row => ({
-  to: n.to, kind: n.kind, text: n.text, href: n.href, mail: n.mail,
+  to: n.to, kind: n.kind, text: n.text, href: n.href, mail: n.mail, topic: topicOf(n.kind),
   push_text: n.push?.text ?? null, push_at: n.push ? iso(pushAt(n.push, now)) : null,
 });
 
-const extraRow = ({ waiting, missed, invites, barred, known, announceAt, fixture, friendly }: MatchExtra): Row =>
-  ({ waiting, missed, invites, barred, known, announceAt, fixture, friendly });
+const extraRow = ({ waiting, missed, invites, barred, known, announceAt, fixture, friendly, proposedBy }: MatchExtra): Row =>
+  ({ waiting, missed, invites, barred, known, announceAt, fixture, friendly, proposedBy });
 
 export function commitPayload({ match: m, expected, notices, levels }: Commit, now: number): Row {
   return {

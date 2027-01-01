@@ -57,6 +57,7 @@ export function MoreActions({ detail: d, open }: Props) {
       {d.editable && (d.isPlayer || d.isAdmin) && (
         <section aria-label="Más opciones" className={BLOCK}>
           {d.isOrganizer && d.court.state !== 'reservada' && d.step.do !== 'cambiar-hora' && link('Cambiar la hora', 'hora')}
+          {d.conditions && link('Cambiar las condiciones', 'condiciones')}
           {d.isOrganizer && d.view.visibility === 'privado' && free && !d.fixture && link('Abrir a todos los socios', 'abrir')}
           {/* En un cruce, para quien propuso la fecha las dos cosas son la misma. */}
           {d.isPlayer && !(d.fixture && d.isOrganizer) && link('Darme de baja', 'baja', true)}

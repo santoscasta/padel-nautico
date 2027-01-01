@@ -1,8 +1,9 @@
-import type { Gender, Match, MatchStatus, StatusTag } from '@/lib/domain/match';
+import { rangeKindOf, type RangeKind } from '@/lib/domain/level';
+import type { Gender, Match, MatchKind, MatchStatus, Seat, StatusTag } from '@/lib/domain/match';
 import { canReportAbsence, type Absence } from '@/lib/domain/absences';
 import { inviteFor } from '@/lib/domain/access';
-import { heldUntil, waiterOf } from '@/lib/domain/waitlist';
-import { awaiting, canBookCourt, isFull, isPlayer } from '@/lib/domain/match';
+import { canHold, heldUntil, isKept, seatsFor, waiterOf } from '@/lib/domain/waitlist';
+import { awaiting, canBookCourt, isFull, isPlayer, SEATS } from '@/lib/domain/match';
 import { isInFixture } from '@/lib/domain/fixture-match';
 import { hasLead } from '@/lib/domain/commands';
 import { bookingOpensAt, dayShort, momentText, startOf } from '@/lib/domain/time';
@@ -61,11 +62,17 @@ export type MatchDetail = Readonly<{
   /** Compañeros, guardados o no, a los que se puede invitar ahora. */
   invitable: ReadonlyArray<Check>;
   canInvite: boolean;
+  /** Con quién puede unirse en pareja, guardándole plaza. Vacío si no da tiempo o no hay sitio para dos. */
+  mates: ReadonlyArray<Check>;
+  /** Plazas guardadas para la pareja de quien está al lado. */
+  kept: ReadonlyArray<Seat>;
   repeat: Readonly<{ href: string; done: boolean }> | null;
   /** Los otros tres, para guardarlos. */
   savable: ReadonlyArray<Check>;
   absences: Readonly<{ options: ReadonlyArray<Check>; reported: ReadonlyArray<string> }> | null;
   gender: Gender;
+  /** Lo que puede cambiar quien organiza. `range` es null si su nivel se ha movido y ya no coincide con ninguna opción. */
+  conditions: Readonly<{ open: boolean; range: RangeKind | null; kind: MatchKind; friendly: boolean }> | null;
   /** Mensajes entre los jugadores: solo para quien juega. */
   chat: ChatView | null;
 }>;
@@ -112,6 +119,8 @@ function socialOf({ match: m, people, me, isAdmin, now, companions, partners, ho
   const sameDay = hopeful.filter((x) => x.day === m.day && x.id !== m.id && waiterOf(x, me.id));
   const invite = inviteFor(m, me.id);
   const free = inside && !isFull(m) && !m.fixture && heldUntil(m) === null && m.status === 'programado' && now < startOf(m);
+  // Una plaza para quien mira y otra sin guardar para su pareja.
+  const pairFits = !inside && !m.fixture && canHold(m, now) && seatsFor(m, null) - (waiterOf(m, me.id)?.until ? 0 : 1) > 0;
   const taken = [...m.players.map((p) => p.memberId), ...m.invites.filter((i) => !i.muted || i.by === me.id).map((i) => i.memberId)];
   const canCome = (p: Member) => !taken.includes(p.id) && fitsMatch(m, p);
   return {
@@ -122,6 +131,8 @@ function socialOf({ match: m, people, me, isAdmin, now, companions, partners, ho
     inviter: invite && !inside ? { id: invite.by, name: shortName(people.get(invite.by)), muted: mutes.includes(invite.by) } : null,
     canInvite: free,
     invitable: free ? [...companions.filter(canCome).map(option), ...partners.filter(canCome).map(playedOption)] : [],
+    mates: pairFits ? [...companions.filter(canCome).map(option), ...partners.filter(canCome).map(playedOption)] : [],
+    kept: SEATS.filter((s) => isKept(m, s, me.id)),
     repeat: canRepeat(m, me.id) && (!repeated || canSee(repeated, { id: me.id, seesAll: isAdmin })) ? { href: repeated ? `/app/partidos/${repeated.id}` : `/app/partidos/nuevo?repetir=${m.id}`, done: repeated !== null } : null,
     savable: m.status === 'cerrado' ? alive.filter((p) => !saved.includes(p.id)).map(option) : [],
     absences: m.players.length === 4 && canReportAbsence(m, me.id, now)
@@ -158,5 +169,7 @@ export function detailOf(input: Input): MatchDetail {
     otherCourts: (taken[m.time] ?? []).filter((n) => n !== m.court.number),
     hours: hours.filter((h) => h !== m.time && hasLead(m.day, h, now) && (taken[h] ?? []).length < 4),
     share: canShare ? { text: shareText(m, dayShort(m.day), url), url } : null, elo: me.elo, gender: me.gender,
+    conditions: editable && !m.fixture && m.organizerId === me.id && inside && me.elo !== null
+      ? { open: m.visibility === 'abierto', range: rangeKindOf(me.elo, m.range), kind: m.kind, friendly: m.friendly } : null,
   };
 }

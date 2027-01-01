@@ -1,6 +1,7 @@
 /** Almacén en memoria con las mismas reglas que la base de datos. Para pruebas y para el modo demo local. */
 import { randomUUID } from 'node:crypto';
 import { nextAt } from '@/lib/domain/advance';
+import { topicOf } from '@/lib/domain/notice-topic';
 import { pushAt } from '@/lib/domain/notice-push';
 import { MAX_DEVICES, type Device } from '@/lib/domain/device';
 import { PROVISIONAL_MATCHES } from '@/lib/domain/level';
@@ -134,7 +135,7 @@ export class MemoryStore implements Store {
     if (!m) return;
     this.members.set(id, {
       ...m, status: 'borrado', role: 'socio', firstName: null, lastName: null, memberNumber: null, gender: 'nd', email: null,
-      elo: null, rated: 0, played: 0, won: 0, mail: false, photo: null, reason: null, privacyAt: undefined,
+      elo: null, rated: 0, played: 0, won: 0, mail: false, photo: null, reason: null, privacyAt: undefined, quiet: undefined,
     });
   }
 
@@ -256,13 +257,15 @@ export class MemoryStore implements Store {
     const m = this.members.get(draft.to);
     if (!m || m.status === 'borrado') return;
     const hasDevice = this.devices.some((d) => d.memberId === m.id);
-    const wantsMail = draft.mail && (force || (m.mail && !hasDevice)) && Boolean(m.email);
+    const topic = topicOf(draft.kind);
+    const hushed = topic !== null && (m.quiet ?? []).includes(topic);
+    const wantsMail = draft.mail && (force || (m.mail && !hasDevice && !hushed)) && Boolean(m.email);
     const { push = null } = draft;
-    const older = (n: StoredNotice) => push && n.memberId === m.id && n.href === draft.href && QUEUED.includes(n.pushState);
+    const older = (n: StoredNotice) => push && !hushed && n.memberId === m.id && n.href === draft.href && QUEUED.includes(n.pushState);
     this.notices = [...this.notices.map((n) => (older(n) ? { ...n, pushState: 'no' } : n)), {
       id: randomUUID(), memberId: m.id, kind: draft.kind, text: draft.text, href: draft.href,
       readAt: null, createdAt: this.clock(), mailState: wantsMail ? 'pendiente' : 'no', mailAt: this.clock(),
-      pushText: push?.text ?? null, pushState: push && hasDevice ? 'pendiente' : 'no', pushAt: push && pushAt(push, this.clock()),
+      pushText: push?.text ?? null, pushState: push && hasDevice && !hushed ? 'pendiente' : 'no', pushAt: push && pushAt(push, this.clock()),
     }];
   }
   async claimMail(limit: number): Promise<ReadonlyArray<OutgoingMail>> {

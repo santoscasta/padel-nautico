@@ -131,3 +131,22 @@ it('al llenarse o cancelarse, lo pendiente del móvil no suena, y un fallo se re
   expect(await store.commit({ match: { ...m, status: 'cancelado' }, expected: 1, levels: [], notices: [] })).toBe('ok');
   expect(await store.claimPush(NOW + 1000, 20)).toEqual([]);
 });
+
+it('guarda los días de «Quiero jugar», recuerda de cuáles se avisó y los borra al pasar o con la cuenta', async () => {
+  const [one, two] = [{ day: '2027-01-05', band: 'noche' }, { day: '2027-01-06', band: 'manana' }] as const;
+  await social.setWishes(ana, [two, one]);
+  expect(await social.wishes(ana, '2027-01-01')).toEqual([one, two]);
+  const found = (await social.seekers('1-noche', one.day, NOW)).filter((s) => s.wished);
+  expect(found.map((s) => s.member.id)).toEqual([ana]);
+  expect((await social.seekers('1-tarde', one.day, NOW)).filter((s) => s.wished)).toEqual([]);
+  expect([await social.tellWish(ana, one), await social.tellWish(ana, one)]).toEqual([true, false]);
+  await social.setWishes(ana, [one]);
+  expect(await social.untoldWishes('2027-01-01')).toEqual([]);
+  await social.setWishes(ana, [one, two]);
+  expect(await social.untoldWishes('2027-01-01')).toEqual([{ memberId: ana, ...two }]);
+  await store.purge(at('2027-01-06', '00:30'));
+  expect(await social.wishes(ana, '2027-01-01')).toEqual([two]);
+  await social.setWishes(dani, [two]);
+  await store.forget(dani);
+  expect(await social.wishes(dani, '2027-01-01')).toEqual([]);
+});

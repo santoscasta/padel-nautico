@@ -52,7 +52,7 @@ function outside(m: Match, me: string, now: number, { join, wait = join, inviter
 function scheduled(m: Match, me: string, now: number, gate: Gate): NextStep {
   if (!isPlayer(m, me)) return outside(m, me, now, gate);
   if (m.court.state === 'no_conseguida' && m.organizerId === me) return { do: 'cambiar-hora' };
-  if (heldUntil(m) !== null) return say('Estamos avisando a la lista de espera.');
+  if (heldUntil(m) !== null) return say('Hay plazas guardadas. Estamos esperando a que contesten.');
   if (!isFull(m)) return m.fixture ? say('Esperando a que contesten los demás.') : { do: 'compartir' };
   if (m.court.state === 'reservada') {
     return say('Todo listo. Llegad con tiempo: si el titular no aparece en 10 minutos, se anula la pista.');

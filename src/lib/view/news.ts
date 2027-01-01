@@ -12,6 +12,22 @@ export type ReleaseView = Readonly<{ day: Day; date: string; title: string; item
 
 export const NEWS: ReadonlyArray<Release> = [
   {
+    day: '2027-01-02', title: 'Encuentra gente para jugar', items: [
+      'En «Quiero jugar» marcas tus días libres. Si hay tres personas más de tu nivel, eliges la hora y les guardamos plaza.',
+      'Únete en pareja: entras tú y le guardamos la otra plaza a quien elijas hasta que conteste.',
+      'Si organizas un partido, puedes cambiar el nivel, quién juega o si cuenta para el nivel. Nadie pierde su plaza.',
+      'Invita también a gente con la que ya has jugado, aunque no la tengas guardada.',
+      'Añade el partido a tu calendario y compártelo desde cualquier app de tu móvil.',
+      'Después de cada resultado ves por qué ha cambiado tu nivel, y en tu perfil, tus estadísticas.',
+      'En tu perfil eliges si te llegan las invitaciones, los mensajes y los recordatorios.',
+      'Si usas la app, ya no tendrás que volver a entrar cada tres meses.',
+    ],
+    staff: [
+      { text: 'El Resumen dice cuántos partidos se cancelan porque no llegan a cuatro.', needs: 'socios' },
+      { text: 'Si la app se cae o deja de enviar correos, GitHub avisa por correo.', needs: 'cargos' },
+    ],
+  },
+  {
     day: '2027-01-01', title: 'Novedades a mano', items: [
       'Con el megáfono, junto a la campana, ves qué ha cambiado en la app.',
       'La página de privacidad explica mejor qué datos tuyos se guardan y durante cuánto tiempo.',

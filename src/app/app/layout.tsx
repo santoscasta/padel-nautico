@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Brand, River } from '@/components/brand/Brand';
 import { PushSync } from '@/components/push/PushSync';
 import { BottomNav, NoticesLink, TopNav } from '@/components/shell/Nav';
+import { suggestionsMail } from '@/app/privacidad/info';
 import { NewsButton } from '@/components/shell/News';
 import { ToastProvider } from '@/components/ui/Toast';
 import { isStaff } from '@/lib/domain/roles';
@@ -24,7 +25,7 @@ export default async function AppLayout({ children }: LayoutProps<'/app'>) {
           <Link href="/app" aria-label="Pádel Náutico, ver partidos" className="cabecera-marca"><Brand /></Link>
           <TopNav admin={admin} />
           <div className="ml-auto flex items-center lg:ml-0">
-            <NewsButton news={newsFor(role)} />
+            <NewsButton news={newsFor(role)} mail={suggestionsMail()} />
             <NoticesLink unread={unread} />
           </div>
         </div>

@@ -25,3 +25,17 @@ Trece mejoras pedidas el 1 de enero de 2027. Rama `feat/mejoras-enero`. Los núm
 
 ## Datos
 Migración 013: `club_members.quiet`, tabla `club_wishes` (se borra al pasar el día y con la cuenta) y `club_notify`, `club_forget` y `club_purge` al día.
+
+## Añadido el 1 de enero, a petición del dueño
+
+- **Sugerencias:** la ventana de Novedades empieza con el correo de contacto (`PRIVACY_CONTACT`, si es un correo).
+- **Cambiar las condiciones** de un partido creado: nivel, quién juega y si cuenta para el nivel. Solo quien organiza, antes de empezar y fuera de torneos.
+  - Quien tiene plaza la conserva aunque ya no encaje. Lo nuevo vale para quien entre después, y se avisa a los demás.
+  - Para pasar a mixto, cada uno puede cambiar de lado dentro de su pareja; si una pareja no es de mujer y hombre, no se permite.
+  - Quien espera y ya no puede entrar por el tipo de partido sale de la lista con aviso. Con una plaza guardada no se cambia el tipo.
+
+## Tras la revisión
+
+- La plaza de la pareja es la de al lado y nadie más puede ocuparla. Si quien la guarda se da de baja, se libera.
+- Un silencio no se nota al unirse en pareja. Solo se silencia a quien te ha invitado.
+- «Quiero jugar» permite una propuesta por persona y día, aunque se cancele.

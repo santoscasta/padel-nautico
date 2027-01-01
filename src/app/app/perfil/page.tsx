@@ -9,6 +9,7 @@ import { InstallApp } from '@/components/profile/InstallApp';
 import { LevelTrend } from '@/components/profile/LevelTrend';
 import { MailSwitch } from '@/components/profile/MailSwitch';
 import { MyStats } from '@/components/profile/MyStats';
+import { NoticeTopics } from '@/components/profile/NoticeTopics';
 import { PlayerCard } from '@/components/profile/PlayerCard';
 import { PushSwitch } from '@/components/push/PushSwitch';
 import { Empty } from '@/components/ui/Notice';
@@ -108,6 +109,7 @@ export default async function ProfilePage() {
           <Go href={withOrigin('/app/avisame', 'perfil')}>Avísame si sale un partido</Go>
           <PushSwitch memberId={me.id} publicKey={publicKey} className="fila" />
           {(canSendMail() || isDemo()) && <MailSwitch on={me.mail} className="fila" />}
+          <NoticeTopics quiet={me.quiet ?? []} />
           <InstallApp className="fila" />
           <Go href="/privacidad">Privacidad</Go>
         </Group>

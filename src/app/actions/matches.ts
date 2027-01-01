@@ -18,6 +18,7 @@ const NewMatch = z.object({
   court: Court.nullable(), friendly: z.boolean().optional(),
   repeatOf: Id.nullish(), invite: z.array(Id).max(30).optional(),
 });
+const Conditions = z.object({ range: Range.nullable(), kind: Kind.nullable(), friendly: z.boolean() });
 const Pair = z.tuple([Id, Id]);
 const Score = z.object({
   teams: z.object({ a: Pair, b: Pair }),
@@ -32,10 +33,10 @@ export async function createMatch(input: matches.NewMatch): Promise<Result> {
   });
 }
 
-export async function joinMatch(id: string, seat: number, code: string | null): Promise<Result> {
+export async function joinMatch(id: string, seat: number, code: string | null, mate: string | null = null): Promise<Result> {
   return asMember(async ({ member }, deps) => {
-    await matches.joinMatch(deps, member.id, Id.parse(id), SeatNumber.parse(seat), z.string().max(32).nullable().parse(code));
-    return { message: 'Ya estás en el partido.' };
+    await matches.joinMatch(deps, member.id, Id.parse(id), SeatNumber.parse(seat), z.string().max(32).nullable().parse(code), Id.nullable().parse(mate));
+    return { message: mate ? 'Ya estás en el partido. Le hemos guardado plaza a tu pareja.' : 'Ya estás en el partido.' };
   });
 }
 
@@ -92,6 +93,13 @@ export async function openToAll(id: string, range: string, kind: string): Promis
   return asMember(async ({ member }, deps) => {
     await matches.openToAll(deps, member.id, Id.parse(id), Range.parse(range), SameKind.parse(kind));
     return { message: 'Ahora lo ven todos los socios.' };
+  });
+}
+
+export async function editConditions(id: string, input: matches.ConditionsInput): Promise<Result> {
+  return asMember(async ({ member }, deps) => {
+    await matches.editConditions(deps, member.id, Id.parse(id), Conditions.parse(input));
+    return { message: 'Condiciones guardadas. Nadie pierde su plaza.' };
   });
 }
 

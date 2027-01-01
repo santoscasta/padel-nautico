@@ -56,7 +56,7 @@ export function seatView(m: Member | undefined, memberId: string, seat: Seat, vi
 /** Mientras la plaza está guardada, solo la ve libre quien tiene el turno. */
 function tagFor(m: Match, viewerId: string): StatusTag {
   if (m.status !== 'programado') return statusTag(m);
-  if (heldUntil(m) !== null && !waiterOf(m, viewerId)?.until) return { text: 'Avisando a la lista', tone: 'cielo' };
+  if (heldUntil(m) !== null && !waiterOf(m, viewerId)?.until) return { text: 'Esperando respuesta', tone: 'cielo' };
   if (m.fixture && !isFull(m)) {
     const left = 4 - m.players.length;
     return { text: left === 1 ? 'Falta 1 respuesta' : `Faltan ${left} respuestas`, tone: 'oro' };

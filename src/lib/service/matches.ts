@@ -5,18 +5,21 @@ import * as cmd from '@/lib/domain/commands';
 import { isLinked, joinBlock } from '@/lib/domain/access';
 import { seatInFixture } from '@/lib/domain/fixture-match';
 import { slotOf } from '@/lib/domain/availability';
+import * as conditions from '@/lib/domain/conditions';
 import { ELO_MIN, inRange, levelOf, rangeAround, type RangeKind } from '@/lib/domain/level';
 import {
   isPlayer, kindFits, NO_EXTRA, SEATS, seatFits, TEXT_DAY_TAKEN, TEXT_NO_LEVEL,
   type FixtureRef, type Match, type MatchKind, type Outcome, type Seat, type Teams, type Visibility,
 } from '@/lib/domain/match';
+import { turnLimit } from '@/lib/domain/notice-push';
+import { notify, when } from '@/lib/domain/notices';
 import type { SetScore } from '@/lib/domain/score';
-import { ANNOUNCE_DELAY_MS, seatsFor } from '@/lib/domain/waitlist';
+import { ANNOUNCE_DELAY_MS, canHold, holdSeats, seatsFor } from '@/lib/domain/waitlist';
 import { addDays, bookingOpensAt, dayOf, instant, isDay, MAX_DAYS_AHEAD, momentText, type Clock, type Day } from '@/lib/domain/time';
 import type { CommitResult, Member } from '@/lib/store/types';
 import { followFixture, leaveCompetitions, settleCompetitions } from './competitions';
 import { inTurn } from './in-turn';
-import { checkInvitees, invitableIds, repeatInvitees, stopWaitingThatDay } from './seats';
+import { checkInvitees, checkMate, invitableIds, repeatInvitees, stopWaitingThatDay } from './seats';
 import { hushLeavers } from './chat';
 import { NotFoundError, shortName, staffFor, TEXT_NO_MATCH, type Deps } from './deps';
 
@@ -179,8 +182,21 @@ function draftOf(me: Member & { elo: number }, input: NewMatch, fixture: Fixture
   };
 }
 
-/** `fixture` lo pone el servidor, nunca el navegador: es el partido de un cruce. */
-export async function createMatch(deps: Deps, actor: string, input: NewMatch, fixture: FixtureRef | null = null): Promise<Match> {
+/** Guarda plaza a quienes buscaban ese día y se lo dice. */
+async function withHeld(deps: Deps, out: Outcome, ids: ReadonlyArray<string>): Promise<Outcome> {
+  if (ids.length === 0) return out;
+  const now = deps.now();
+  if (!canHold(out.match, now)) throw new RuleError(`${cmd.TEXT_TOO_LATE_TO_HOLD} Crea el partido y comparte el enlace.`);
+  const people = await deps.store.getMembers(ids);
+  const match: Match = { ...holdSeats(out.match, people, now), proposedBy: out.match.organizerId };
+  const text = `Sale un partido para ti el ${when(match)} y te guardamos una plaza. Contesta antes ${turnLimit(match.waiting[0].until ?? 0)}.`;
+  return { ...out, match, notices: [...out.notices, ...notify(match, people.map((p) => p.id), 'turno', text, true)] };
+}
+
+/** `fixture` y `hold` los pone el servidor, nunca el navegador: el cruce, y a quién se le guarda plaza. */
+export async function createMatch(
+  deps: Deps, actor: string, input: NewMatch, fixture: FixtureRef | null = null, hold: ReadonlyArray<string> = [],
+): Promise<Match> {
   const me = await playable(deps, actor);
   const now = deps.now();
   const today = dayOf(now);
@@ -194,7 +210,7 @@ export async function createMatch(deps: Deps, actor: string, input: NewMatch, fi
     throw new RuleError(`La reserva se abre el ${momentText(bookingOpensAt(input.day))}.`);
   }
   const { match, result } = await inTurn(`invitar:${actor}`, async () => {
-    const out = await withInvites(deps, actor, draftOf(me, input, fixture, now), input);
+    const out = await withHeld(deps, await withInvites(deps, actor, draftOf(me, input, fixture, now), input), hold);
     return { match: out.match, result: await deps.store.commit({ ...out, expected: null, levels: [] }) };
   });
   if (result !== 'ok') return explain(result, match);
@@ -202,9 +218,9 @@ export async function createMatch(deps: Deps, actor: string, input: NewMatch, fi
   return match;
 }
 
-export async function joinMatch(deps: Deps, actor: string, matchId: string, seat: Seat, code: string | null) {
+export async function joinMatch(deps: Deps, actor: string, matchId: string, seat: Seat, code: string | null, mate: string | null = null): Promise<Match> {
   const me = await playable(deps, actor);
-  const joined = await command(deps, matchId, actor, async (m, ctx) => {
+  const join = () => command(deps, matchId, actor, async (m, ctx) => {
     if (!canSee(m, { id: actor, seesAll: false }, code)) throw new NotFoundError(TEXT_NO_MATCH);
     if (!isPlayer(m, actor)) {
       const block = joinBlock(m, { id: actor, elo: me.elo, level: levelOf(me.elo), gender: me.gender }, {
@@ -212,8 +228,12 @@ export async function joinMatch(deps: Deps, actor: string, matchId: string, seat
       });
       if (block) throw new RuleError(block);
     }
-    return cmd.join(m, actor, seat, ctx);
+    if (!mate) return cmd.join(m, actor, seat, ctx);
+    const muted = await checkMate(deps, actor, m, mate);
+    return cmd.joinPair(m, actor, seat, mate, await contextFor(deps, m, [actor, mate]), muted);
   });
+  // Con pareja cuenta como una invitación: de una en una, para no pasarse del máximo diario.
+  const joined = mate ? await inTurn(`invitar:${actor}`, join) : await join();
   await stopWaitingThatDay(deps, actor, joined);
   return joined;
 }
@@ -244,6 +264,18 @@ export async function openToAll(deps: Deps, actor: string, id: string, range: Ra
   const me = await playable(deps, actor);
   if (!kindFits(kind, me.gender)) throw new RuleError('No puedes abrir un partido de ese tipo.');
   return asPlayer(deps, id, actor, (m, ctx) => cmd.openToAll(m, actor, rangeAround(me.elo, range), kind, ctx));
+}
+
+/** `range` o `kind` en null: se quedan como están. */
+export type ConditionsInput = Readonly<{ range: RangeKind | null; kind: MatchKind | null; friendly: boolean }>;
+
+export async function editConditions(deps: Deps, actor: string, id: string, { range, kind, friendly }: ConditionsInput): Promise<Match> {
+  const me = await playable(deps, actor);
+  return asPlayer(deps, id, actor, async (m) => {
+    if (kind && kind !== m.kind && !kindFits(kind, me.gender)) throw new RuleError('No puedes organizar un partido de ese tipo.');
+    const next = { range: range ? rangeAround(me.elo, range) : m.range, kind: kind ?? m.kind, friendly };
+    return conditions.editConditions(m, actor, next, await contextFor(deps, m, [actor, ...m.waiting.map((w) => w.memberId)]));
+  });
 }
 
 export const proposeResult = (deps: Deps, actor: string, id: string, teams: Teams, sets: ReadonlyArray<SetScore>) =>

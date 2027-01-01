@@ -40,6 +40,7 @@ const TEXTS: Readonly<Record<string, (m: Match, to: string) => string>> = {
   pista: (m) => `Pista ${m.court.number} para el ${on(m)}.`,
   sin_pista: (m) => `El ${on(m)} está sin pista.`,
   hora: (m) => `El partido del ${dayShort(m.day)} pasa a las ${m.time}.`,
+  condiciones: (m) => `Cambian las condiciones de tu partido del ${on(m)}. Conservas tu plaza.`,
   listo: (m) => `Mañana juegas a las ${m.time} en la pista ${m.court.number}.`,
   falta_pista: (m) => `Mañana jugáis a las ${m.time} y no hay ninguna pista apuntada.`,
   falta_gente: (m) => `Para mañana a las ${m.time} aún falta gente.${m.fixture ? '' : ' Comparte el partido.'}`,

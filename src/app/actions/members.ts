@@ -2,6 +2,7 @@
 import sharp from 'sharp';
 import { z } from 'zod';
 import { RuleError } from '@/lib/domain/commands';
+import { TOPIC_IDS } from '@/lib/domain/notice-topic';
 import { MEMBER_ROLES, ROLE_NAMES } from '@/lib/domain/roles';
 import { canSendMail } from '@/lib/env';
 import * as members from '@/lib/service/members';
@@ -37,6 +38,14 @@ export async function setMail(on: boolean): Promise<Result> {
   return asMember(async ({ member }, deps) => {
     await deps.store.updateMember(member.id, ['aprobado'], { mail: z.boolean().parse(on) });
     return { message: on ? 'Recibirás avisos por correo.' : 'Ya no recibirás avisos por correo.' };
+  });
+}
+
+export async function setQuiet(topics: ReadonlyArray<string>): Promise<Result> {
+  return asMember(async ({ member }, deps) => {
+    const quiet = [...new Set(z.array(z.enum(TOPIC_IDS)).max(TOPIC_IDS.length).parse(topics))];
+    await deps.store.updateMember(member.id, ['aprobado'], { quiet });
+    return { message: 'Guardado.' };
   });
 }
 

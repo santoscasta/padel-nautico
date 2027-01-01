@@ -106,7 +106,7 @@ describe('turnos a través del servicio', () => {
     const m = await four();
     await seats.waitForSeat(deps, 'e', m.id, null);
     await matches.leaveMatch(deps, 'b', m.id);
-    await expect(matches.joinMatch(deps, 'f', m.id, 2, null)).rejects.toThrow('guardada para la lista de espera');
+    await expect(matches.joinMatch(deps, 'f', m.id, 2, null)).rejects.toThrow('guardada para otra persona');
     now += 3 * 3_600_000;
     await expect(matches.joinMatch(deps, 'e', m.id, 2, null)).resolves.toBeDefined();
   });
