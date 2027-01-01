@@ -83,7 +83,7 @@ export function NoticesLink({ unread }: { unread: number }) {
   return (
     <Link
       href="/app/avisos" aria-current={active ? 'page' : undefined} title={label} aria-label={label}
-      className={cn('relative ml-auto grid size-12 place-items-center border-y-3 border-transparent text-blanco lg:ml-0', active ? 'border-b-oro' : 'rounded-campo hover:bg-cesped')}
+      className={cn('relative grid size-12 place-items-center border-y-3 border-transparent text-blanco', active ? 'border-b-oro' : 'rounded-campo hover:bg-cesped')}
     >
       <Bell aria-hidden="true" size={26} />
       {unread > 0 && <span className="absolute right-0 top-0"><Count n={unread} label="sin leer" /></span>}
