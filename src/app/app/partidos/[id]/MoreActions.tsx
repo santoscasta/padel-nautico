@@ -1,9 +1,10 @@
 'use client';
 import Link from 'next/link';
+import { CalendarPlus } from 'lucide-react';
 import { reportAbsences } from '@/app/actions/social';
 import { ErrorText } from '@/components/ui/Notice';
 import { useAct } from '@/components/ui/useAct';
-import { CopyLink, WhatsappLink } from '@/components/match/Share';
+import { CopyLink, ShareButton } from '@/components/match/Share';
 import type { MatchDetail } from './detail';
 import type { SheetName } from './MatchSheets';
 
@@ -25,10 +26,14 @@ export function MoreActions({ detail: d, open }: Props) {
         <section aria-labelledby="compartir" className="flex flex-col gap-3">
           <h2 id="compartir" className="text-seccion">Compartir</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            {d.step.do !== 'compartir' && <WhatsappLink text={d.share.text}>WhatsApp</WhatsappLink>}
+            {d.step.do !== 'compartir' && <ShareButton text={d.share.text} />}
             <CopyLink url={d.share.url} />
           </div>
+          {d.share.hint && <p className="text-menor text-tinta-suave">{d.share.hint}</p>}
         </section>
+      )}
+      {d.isPlayer && d.editable && (
+        <a href={`/app/partidos/${d.view.id}/calendario`} className="boton boton-secundario"><CalendarPlus aria-hidden="true" size={22} />Añadir al calendario</a>
       )}
       {d.canInvite && link('Invitar a compañeros', 'invitar')}
       {(d.repeat || d.savable.length > 0 || d.absences) && (
@@ -53,6 +58,7 @@ export function MoreActions({ detail: d, open }: Props) {
       {d.editable && (d.isPlayer || d.isAdmin) && (
         <section aria-label="Más opciones" className={BLOCK}>
           {d.isOrganizer && d.court.state !== 'reservada' && d.step.do !== 'cambiar-hora' && link('Cambiar la hora', 'hora')}
+          {d.conditions && link('Cambiar las condiciones', 'condiciones')}
           {d.isOrganizer && d.view.visibility === 'privado' && free && !d.fixture && link('Abrir a todos los socios', 'abrir')}
           {/* En un cruce, para quien propuso la fecha las dos cosas son la misma. */}
           {d.isPlayer && !(d.fixture && d.isOrganizer) && link('Darme de baja', 'baja', true)}

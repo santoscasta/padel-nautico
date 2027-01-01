@@ -1,0 +1,29 @@
+# Mira cada 20 minutos si la app publicada funciona. Si falla tres veces seguidas, este trabajo acaba en error
+# y GitHub avisa por correo. GitHub lo apaga tras 60 días sin cambios en el repositorio: se vuelve a activar en Actions.
+name: Vigilancia
+
+on:
+  schedule:
+    - cron: "7,27,47 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: vigilancia
+
+jobs:
+  salud:
+    name: La app responde
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Preguntar a la app
+        run: |
+          for intento in 1 2 3; do
+            if curl --silent --show-error --fail-with-body --max-time 20 https://padelnautico.es/api/salud; then exit 0; fi
+            echo " · intento $intento sin éxito"
+            if [ "$intento" -lt 3 ]; then sleep 60; fi
+          done
+          echo "::error::Pádel Náutico no responde bien. Mira los registros en Railway."
+          exit 1

@@ -4,16 +4,18 @@ import { PROVISIONAL_MATCHES } from '@/lib/domain/level';
 import type { NoticeDraft } from '@/lib/domain/match';
 import type { MemberRole } from '@/lib/domain/roles';
 import { addDays, dayOf } from '@/lib/domain/time';
+import { dropExpired } from '../../../scripts/backup.mjs';
 import type { Db } from './db';
 import { MATCH, MEMBER } from './sql';
 import { PgChat } from './pg-chat';
 import { PgCompetitions } from './pg-competitions';
+import { PgFarewells } from './pg-farewells';
 import { PgSocial } from './pg-social';
-import { commitPayload, entryFrom, levelFrom, matchFrom, memberFrom, memberPatchRow, memberRow, noticeFrom, noticeRow } from './rows';
+import { adminLogFrom, commitPayload, entryFrom, levelFrom, matchFrom, memberFrom, memberPatchRow, memberRow, noticeFrom, noticeRow } from './rows';
 import { searchWords } from './search';
 import {
-  DEFAULT_HOURS, PUSH_RETRY_MS,
-  type ChatStore, type ClubStats, type Commit, type CommitResult, type CompetitionStore, type LevelAdjustment, type MailState, type Member, type MemberPatch, type MemberStatus, type OutgoingMail, type OutgoingPush, type SocialStore, type Store, type VapidKeys,
+  DEFAULT_HOURS, RETRY_MS,
+  type AdminLogDraft, type ChatStore, type ClubStats, type Commit, type CommitResult, type CompetitionStore, type LevelAdjustment, type MailState, type Member, type MemberPatch, type MemberStatus, type OutgoingMail, type OutgoingPush, type SocialStore, type Store, type VapidKeys,
 } from './types';
 
 type Row = Record<string, unknown>;
@@ -29,10 +31,12 @@ export class PgStore implements Store {
   readonly social: SocialStore;
   readonly chat: ChatStore;
   readonly competitions: CompetitionStore;
+  readonly farewells: PgFarewells;
   constructor(private readonly db: Db, private readonly clock: () => number = Date.now) {
     this.social = new PgSocial(db);
     this.chat = new PgChat(db);
     this.competitions = new PgCompetitions(db, clock);
+    this.farewells = new PgFarewells(db, clock);
   }
 
   private async all(sql: string, ...params: unknown[]): Promise<Row[]> {
@@ -160,7 +164,11 @@ export class PgStore implements Store {
          count(*) filter (where day >= $1::date and coalesce((extra ->> 'friendly')::boolean, false))::int as amistosos,
          count(*) filter (where day >= $1::date and court_state = 'sin_reservar')::int as c_sin,
          count(*) filter (where day >= $1::date and court_state = 'no_conseguida')::int as c_no
-       from club_matches`, cut30, cut90);
+       from club_matches where status not in ('programado', 'cancelado')`, cut30, cut90);
+    const [s] = await this.all(
+      `select count(*)::int as short from club_matches m
+       where m.status = 'cancelado' and m.day between $1::date and $2::date and coalesce(m.extra -> 'fixture', 'null') = 'null'
+         and (select count(*) from club_match_players p where p.match_id = m.id) < 4`, cut30, dayOf(now));
     return {
       byStatus: { pendiente: n(m.pendiente), aprobado: n(m.aprobado), rechazado: n(m.rechazado), suspendido: n(m.suspendido), borrado: n(m.borrado) },
       gender: { mujer: n(m.mujer), hombre: n(m.hombre), nd: n(m.nd) },
@@ -171,6 +179,7 @@ export class PgStore implements Store {
       matches30: n(g.m30),
       matches90: n(g.m90),
       reserved30: n(g.reserved30),
+      short30: n(s.short),
       kind30: { todos: n(g.k_todos), femenino: n(g.k_fem), masculino: n(g.k_mas), mixto: n(g.k_mix) },
       amistosos30: n(g.amistosos),
       competitivos30: n(g.m30) - n(g.amistosos),
@@ -209,11 +218,26 @@ export class PgStore implements Store {
     await this.all('select club_notify($1::jsonb, $2)', JSON.stringify([noticeRow(draft, this.clock())]), force);
   }
   async claimMail(limit: number) {
-    return (await this.all(`select c.*, n.kind, m.first_name as "firstName" from club_claim_mail($1) c
+    const notices = (await this.all(`select c.*, n.kind, m.first_name as "firstName" from club_claim_mail($1) c
       join club_notices n on n.id = c.id join club_members m on m.id = n.member_id`, limit)) as unknown as OutgoingMail[];
+    return [...notices, ...await this.farewells.claim(limit - notices.length)];
   }
   async mailDone(id: string, state: MailState) {
-    await this.all('update club_notices set mail_state = $2 where id = $1', id, state);
+    await this.all(`update club_notices set mail_state = $2,
+      mail_at = case when $2 = 'pendiente' then now() + $3 * interval '1 millisecond' else mail_at end where id = $1`, id, state, RETRY_MS);
+    await this.farewells.done(id, state);
+  }
+  async releaseMail(ids: ReadonlyArray<string>) {
+    await this.all(`update club_notices set mail_state = 'pendiente', mail_at = now() where id = any($1::uuid[])`, [...ids]);
+    await this.farewells.release(ids);
+  }
+
+  async logAdmin({ adminId, action, memberId, detail }: AdminLogDraft) {
+    await this.all('insert into club_admin_log (admin_id, action, member_id, detail, created_at) values ($1, $2, $3, $4, $5)',
+      adminId, action, memberId, detail, iso(this.clock()));
+  }
+  adminLog(limit: number) {
+    return this.list(adminLogFrom, 'select to_jsonb(l) as r from club_admin_log l order by id desc limit $1', limit);
   }
 
   async saveDevice(memberId: string, { endpoint, p256dh, auth }: Device, sessionHash: Uint8Array | null) {
@@ -233,9 +257,9 @@ export class PgStore implements Store {
     return (await this.all('select * from club_claim_push($1, $2)', iso(now), limit)) as unknown as OutgoingPush[];
   }
   async pushDone(id: string, state: MailState) {
-    // Si falla, se reintenta más tarde para que no tape a los demás.
+    // Si falla, se reintenta más tarde para que no tape a los demás. Si otro lo ha sustituido mientras salía, ya no vuelve.
     await this.all(`update club_notices set push_state = $2,
-      push_at = case when $2 = 'pendiente' then $3::timestamptz else push_at end where id = $1`, id, state, iso(this.clock() + PUSH_RETRY_MS));
+      push_at = case when $2 = 'pendiente' then $3::timestamptz else push_at end where id = $1 and push_state = 'enviando'`, id, state, iso(this.clock() + RETRY_MS));
   }
   async getVapid() {
     const [row] = await this.all(`select value from club_settings where key = 'vapid'`);
@@ -268,7 +292,26 @@ export class PgStore implements Store {
     await this.all('delete from club_photos where member_id = $1', memberId);
   }
 
+  async recordRun(at: number) {
+    await this.all(`insert into club_settings (key, value) values ('ultima_tarea', $1::jsonb)
+      on conflict (key) do update set value = excluded.value`, JSON.stringify(at));
+  }
+  async health(now: number) {
+    const [row] = await this.all(`select (select value from club_settings where key = 'ultima_tarea') as run,
+      (select count(*)::int from club_notices where mail_state in ('pendiente', 'enviando')
+        and created_at < $1::timestamptz - interval '1 hour' and created_at > $1::timestamptz - interval '1 day') as stuck`, iso(now));
+    return { lastRun: row.run === null ? null : Number(row.run), stuckMail: Number(row.stuck) };
+  }
+
   async purge(now: number) {
-    return (await this.all('select club_purge($1) as id', iso(now))).map((r) => String(r.id));
+    const expired = (await this.all('select club_purge($1) as id', iso(now))).map((r) => String(r.id));
+    await this.farewells.purge(now);
+    try {
+      await dropExpired(this.db, now);
+    } catch (e: unknown) {
+      // No puede parar el borrado de cuentas ni los correos: se reintenta en la siguiente pasada.
+      console.error('[copias]', e instanceof Error ? e.message : e);
+    }
+    return expired;
   }
 }

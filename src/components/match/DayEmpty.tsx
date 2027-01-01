@@ -24,7 +24,7 @@ export function DayEmpty({ state, day, isToday, total, allHref, later, alerts, b
     vacio: {
       title: 'No hay partidos abiertos',
       text: `${isToday ? 'Para hoy' : `Para este ${weekdayOf(day)}`} todavía no hay ninguno. Crea uno y encuentra a los jugadores que te faltan.`,
-      actions: <>{create(!busy)}{jump}<Link href="/app/avisame" className={later ? 'enlace inline-flex min-h-12 items-center self-start' : 'boton boton-secundario'}>{alerts}</Link></>,
+      actions: <>{create(!busy)}{jump}<Link href="/app/quiero" className="boton boton-secundario">Buscar gente para jugar</Link><Link href="/app/avisame" className="enlace inline-flex min-h-12 items-center self-start">{alerts}</Link></>,
     },
     'no-encajan': {
       title: total === 1 ? 'Hay un partido, pero no encaja contigo' : `Hay ${countText(total)}, pero no encajan contigo`,

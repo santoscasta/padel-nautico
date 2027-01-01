@@ -6,15 +6,15 @@ import { Choice } from '@/components/ui/Choice';
 import { Confirm } from '@/components/ui/Confirm';
 import type { RangeKind } from '@/lib/domain/level';
 import type { SameKind } from '@/lib/domain/commands';
-import { COURTS, type Seat } from '@/lib/domain/match';
-import { rangeOptions, sameKindOptions } from '../nuevo/options';
+import { COURTS, type MatchKind, type Seat } from '@/lib/domain/match';
+import { kindOptions, rangeOptions, sameKindOptions } from '../nuevo/options';
 import { BackFromClub, BookingSheet } from './BookingSheet';
 import { JoinSheet } from './JoinSheet';
 import { holderText } from './CourtBlock';
 import type { MatchDetail } from './detail';
 
 export type SheetName = SocialSheet
-  | 'unirse' | 'baja' | 'cancelar' | 'hora' | 'abrir' | 'reservar' | 'vuelta' | 'pista' | 'sin-pista' | 'quitar-pista' | 'admin-quitar' | 'admin-cancelar';
+  | 'unirse' | 'baja' | 'cancelar' | 'hora' | 'condiciones' | 'abrir' | 'reservar' | 'vuelta' | 'pista' | 'sin-pista' | 'quitar-pista' | 'admin-quitar' | 'admin-cancelar';
 type Props = { detail: MatchDetail; sheet: SheetName | null; seat: Seat; onSeat: (s: Seat) => void; onOpen: (s: SheetName) => void; onClose: () => void };
 
 const holderNote = (d: MatchDetail) =>
@@ -59,6 +59,35 @@ function TimeSheet({ detail: d, ...sheet }: SheetProps) {
   );
 }
 
+type Conditions = NonNullable<MatchDetail['conditions']>;
+
+function ConditionsSheet({ detail: d, elo, current, ...sheet }: SheetProps & { elo: number; current: Conditions }) {
+  const [edited, setEdited] = useState<Partial<Conditions>>({});
+  const next = { ...current, ...edited };
+  const kinds = kindOptions(d.gender);
+  const isSame = next.range === current.range && next.kind === current.kind && next.friendly === current.friendly;
+  const close = () => { setEdited({}); sheet.onClose(); };
+  return (
+    <Confirm
+      {...sheet} onClose={close} title="Cambiar las condiciones" yes="Guardar cambios" no="Dejarlo como está" disabled={isSame}
+      action={() => act.editConditions(d.view.id, { range: edited.range ?? null, kind: edited.kind ?? null, friendly: next.friendly })}
+    >
+      <p>Quien ya está en el partido conserva su plaza. Lo nuevo vale para quien se una después.</p>
+      {current.open && (
+        <>
+          {next.range === null && <p className="text-menor">Ahora: {d.view.range}.</p>}
+          <Choice<RangeKind> name="cond-nivel" legend="Nivel" value={next.range} onChange={(range) => setEdited((e) => ({ ...e, range }))} options={rangeOptions(elo)} />
+          {kinds.length > 1 && <Choice<MatchKind> name="cond-tipo" legend="Quién juega" columns={kinds.length === 3 ? 3 : 2} value={next.kind} onChange={(kind) => setEdited((e) => ({ ...e, kind }))} options={kinds} />}
+        </>
+      )}
+      <Choice
+        name="cond-cuenta" legend="¿Cuenta para el nivel?" columns={2} value={next.friendly ? 'no' : 'si'} onChange={(v) => setEdited((e) => ({ ...e, friendly: v === 'no' }))}
+        options={[{ value: 'si', label: 'Sí' }, { value: 'no', label: 'No, amistoso' }]}
+      />
+    </Confirm>
+  );
+}
+
 function OpenSheet({ detail: d, elo, ...sheet }: SheetProps & { elo: number }) {
   const [range, setRange] = useState<RangeKind>('parecido');
   const [kind, setKind] = useState<SameKind>('todos');
@@ -98,6 +127,7 @@ export function MatchSheets({ detail: d, sheet, seat, onSeat, onOpen, onClose }:
       <BackFromClub {...on('vuelta')} onOpen={onOpen} />
       <CourtSheet detail={d} {...on('pista')} />
       <TimeSheet detail={d} {...on('hora')} />
+      {d.elo !== null && d.conditions && <ConditionsSheet detail={d} elo={d.elo} current={d.conditions} {...on('condiciones')} />}
       {d.elo !== null && <OpenSheet detail={d} elo={d.elo} {...on('abrir')} />}
       {d.isAdmin && <RemoveSheet detail={d} {...on('admin-quitar')} />}
       <Confirm {...on('sin-pista')} title="¿No hay pista?" yes="No hay pista" no="Seguir buscando" action={() => act.noCourt(id)}>

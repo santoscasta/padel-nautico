@@ -1,26 +1,33 @@
 /** Almacén en memoria con las mismas reglas que la base de datos. Para pruebas y para el modo demo local. */
 import { randomUUID } from 'node:crypto';
 import { nextAt } from '@/lib/domain/advance';
+import { topicOf } from '@/lib/domain/notice-topic';
 import { pushAt } from '@/lib/domain/notice-push';
 import { MAX_DEVICES, type Device } from '@/lib/domain/device';
 import { PROVISIONAL_MATCHES } from '@/lib/domain/level';
 import type { CourtState, Gender, Match, MatchKind } from '@/lib/domain/match';
 import type { MemberRole } from '@/lib/domain/roles';
-import { addDays, DAY_MS, dayOf, HOUR } from '@/lib/domain/time';
+import { addDays, DAY_MS, dayOf, HOUR, MINUTE } from '@/lib/domain/time';
 import {
-  DEFAULT_HOURS, PUSH_RETRY_MS,
-  type ClubStats, type Commit, type CommitResult, type LevelAdjustment, type LevelEntry, type Member, type MemberStatus, type Notice, type MailState, type OutgoingMail,
+  DEFAULT_HOURS, RETRY_MS,
+  type AdminLogDraft, type AdminLogEntry, type ClubStats, type Commit, type CommitResult, type LevelAdjustment, type LevelEntry, type Member, type MemberStatus, type Notice, type MailState, type OutgoingMail,
   type OutgoingPush, type Store, type VapidKeys,
 } from './types';
 import { MemoryChat } from './memory-chat';
 import { MemoryCompetitions } from './memory-competitions';
+import { MemoryFarewells } from './memory-farewells';
 import { MemorySocial } from './memory-social';
 import { matchesWords, searchWords } from './search';
 
-type StoredNotice = Notice & Readonly<{ memberId: string; mailState: string; pushText: string | null; pushState: string; pushAt: number | null }>;
+type StoredNotice = Notice & Readonly<{ memberId: string; mailState: string; mailAt: number; pushText: string | null; pushState: string; pushAt: number | null }>;
 
+/** Cuánto se espera a saber cómo acabó un envío antes de darlo por perdido y repetirlo. */
+const MAIL_LEASE_MS = 15 * MINUTE;
+const PUSH_LEASE_MS = 10 * MINUTE;
+const QUEUED: ReadonlyArray<string> = ['pendiente', 'enviando'];
 /** Avisos que dejan de ser ciertos cuando el partido se llena, empieza o se cancela. */
 const OFFERS: ReadonlyArray<string> = ['avisame', 'invitacion', 'turno', 'plaza_libre'];
+const played = (m: Match): boolean => m.status !== 'programado' && m.status !== 'cancelado';
 const active = (m: Match): boolean => m.status !== 'cancelado';
 const plays = (m: Match, id: string): boolean => m.players.some((p) => p.memberId === id);
 const byStart = (a: Match, b: Match): number => `${a.day}${a.time}`.localeCompare(`${b.day}${b.time}`);
@@ -40,13 +47,16 @@ export class MemoryStore implements Store {
     keep: (test) => { this.notices = this.notices.filter(test); },
     markRead: (memberId, id) => this.markRead(memberId, id),
   });
+  readonly farewells: MemoryFarewells = new MemoryFarewells(() => this.clock());
   private members = new Map<string, Member>();
   private matches = new Map<string, Match>();
   private levels: ReadonlyArray<LevelEntry> = [];
   private notices: ReadonlyArray<StoredNotice> = [];
+  private log: ReadonlyArray<AdminLogEntry> = [];
   private photos = new Map<string, Uint8Array>();
   private devices: ReadonlyArray<Device & Readonly<{ memberId: string }>> = [];
   private vapid: VapidKeys | null = null;
+  private lastRun: number | null = null;
   private hours: ReadonlyArray<string> = DEFAULT_HOURS;
 
   constructor(private readonly clock: () => number = Date.now) {}
@@ -110,6 +120,7 @@ export class MemoryStore implements Store {
     const m = this.members.get(id);
     this.notices = this.notices.filter((n) => n.memberId !== id && !n.href.endsWith(`&socio=${id}`));
     this.levels = this.levels.filter((l) => l.memberId !== id);
+    this.log = this.log.filter((e) => e.memberId !== id);
     this.photos.delete(id);
     this.devices = this.devices.filter((d) => d.memberId !== id);
     this.social.forget(id);
@@ -124,7 +135,7 @@ export class MemoryStore implements Store {
     if (!m) return;
     this.members.set(id, {
       ...m, status: 'borrado', role: 'socio', firstName: null, lastName: null, memberNumber: null, gender: 'nd', email: null,
-      elo: null, rated: 0, played: 0, won: 0, mail: false, photo: null, reason: null,
+      elo: null, rated: 0, played: 0, won: 0, mail: false, photo: null, reason: null, privacyAt: undefined, quiet: undefined,
     });
   }
 
@@ -163,7 +174,7 @@ export class MemoryStore implements Store {
 
     const cut30 = addDays(dayOf(now), -30);
     const cut90 = addDays(dayOf(now), -90);
-    const all = [...this.matches.values()];
+    const all = [...this.matches.values()].filter(played);
     const within30 = all.filter((m) => m.day >= cut30);
     const kind30: Record<MatchKind, number> = { todos: 0, femenino: 0, masculino: 0, mixto: 0 };
     const court30: Record<CourtState, number> = { sin_reservar: 0, reservada: 0, no_conseguida: 0 };
@@ -173,6 +184,8 @@ export class MemoryStore implements Store {
       court30[m.court.state] += 1;
       if (m.friendly) amistosos30 += 1;
     }
+    const short = [...this.matches.values()].filter((m) => m.status === 'cancelado' && m.players.length < 4 && !m.fixture
+      && m.day >= cut30 && m.day <= dayOf(now));
     return {
       byStatus,
       gender,
@@ -183,6 +196,7 @@ export class MemoryStore implements Store {
       matches30: within30.length,
       matches90: all.filter((m) => m.day >= cut90).length,
       reserved30: within30.filter((m) => m.court.state === 'reservada').length,
+      short30: short.length,
       kind30,
       amistosos30,
       competitivos30: within30.length - amistosos30,
@@ -214,7 +228,7 @@ export class MemoryStore implements Store {
     }
     this.levels = [...this.levels, ...levels.map((l) => ({ ...l, matchId: match.id, createdAt: now }))];
     if (match.status !== 'programado' || match.players.length >= 4) {
-      const stale = (n: StoredNotice) => n.pushState === 'pendiente' && n.href === `/app/partidos/${match.id}` && OFFERS.includes(n.kind);
+      const stale = (n: StoredNotice) => QUEUED.includes(n.pushState) && n.href === `/app/partidos/${match.id}` && OFFERS.includes(n.kind);
       this.notices = this.notices.map((n) => (stale(n) ? { ...n, pushState: 'no' } : n));
     }
     for (const n of notices) await this.addNotice(n, false);
@@ -243,27 +257,44 @@ export class MemoryStore implements Store {
     const m = this.members.get(draft.to);
     if (!m || m.status === 'borrado') return;
     const hasDevice = this.devices.some((d) => d.memberId === m.id);
-    const wantsMail = draft.mail && (force || (m.mail && !hasDevice)) && Boolean(m.email);
+    const topic = topicOf(draft.kind);
+    const hushed = topic !== null && (m.quiet ?? []).includes(topic);
+    const wantsMail = draft.mail && (force || (m.mail && !hasDevice && !hushed)) && Boolean(m.email);
     const { push = null } = draft;
-    const older = (n: StoredNotice) => push && n.memberId === m.id && n.href === draft.href && n.pushState === 'pendiente';
+    const older = (n: StoredNotice) => push && !hushed && n.memberId === m.id && n.href === draft.href && QUEUED.includes(n.pushState);
     this.notices = [...this.notices.map((n) => (older(n) ? { ...n, pushState: 'no' } : n)), {
       id: randomUUID(), memberId: m.id, kind: draft.kind, text: draft.text, href: draft.href,
-      readAt: null, createdAt: this.clock(), mailState: wantsMail ? 'pendiente' : 'no',
-      pushText: push?.text ?? null, pushState: push && hasDevice ? 'pendiente' : 'no', pushAt: push && pushAt(push, this.clock()),
+      readAt: null, createdAt: this.clock(), mailState: wantsMail ? 'pendiente' : 'no', mailAt: this.clock(),
+      pushText: push?.text ?? null, pushState: push && hasDevice && !hushed ? 'pendiente' : 'no', pushAt: push && pushAt(push, this.clock()),
     }];
   }
   async claimMail(limit: number): Promise<ReadonlyArray<OutgoingMail>> {
-    const picked = this.notices.filter((n) => n.mailState === 'pendiente').slice(0, limit);
+    const now = this.clock();
+    const picked = this.notices.filter((n) => QUEUED.includes(n.mailState) && n.mailAt <= now)
+      .toSorted((a, b) => a.mailAt - b.mailAt).slice(0, limit);
     const ids = picked.map((n) => n.id);
-    this.notices = this.notices.map((n) => (ids.includes(n.id) ? { ...n, mailState: 'enviando' } : n));
-    return picked.flatMap((n) => {
+    this.notices = this.notices.map((n) => (ids.includes(n.id) ? { ...n, mailState: 'enviando', mailAt: now + MAIL_LEASE_MS } : n));
+    const notices = picked.flatMap((n) => {
       const { email, firstName = null } = this.members.get(n.memberId) ?? {};
       return email ? [{ id: n.id, email, body: n.text, href: n.href, kind: n.kind, firstName }] : [];
     });
+    return [...notices, ...await this.farewells.claim(limit - picked.length)];
   }
   async mailDone(id: string, state: MailState) {
-    this.notices = this.notices.map((n) => (n.id === id ? { ...n, mailState: state } : n));
+    this.notices = this.notices.map((n) => (n.id === id
+      ? { ...n, mailState: state, mailAt: state === 'pendiente' ? this.clock() + RETRY_MS : n.mailAt } : n));
+    await this.farewells.done(id, state);
   }
+  async releaseMail(ids: ReadonlyArray<string>) {
+    const now = this.clock();
+    this.notices = this.notices.map((n) => (ids.includes(n.id) ? { ...n, mailState: 'pendiente', mailAt: now } : n));
+    await this.farewells.release(ids);
+  }
+
+  async logAdmin(entry: AdminLogDraft) {
+    this.log = [{ ...entry, createdAt: this.clock() }, ...this.log];
+  }
+  async adminLog(limit: number) { return this.log.slice(0, limit); }
 
   async saveDevice(memberId: string, device: Device) {
     const rest = this.devices.filter((d) => d.endpoint !== device.endpoint);
@@ -277,17 +308,17 @@ export class MemoryStore implements Store {
     this.devices = this.devices.filter((d) => d.endpoint !== endpoint || (memberId !== undefined && d.memberId !== memberId));
   }
   async claimPush(now: number, limit: number): Promise<ReadonlyArray<OutgoingPush>> {
-    const picked = this.notices.filter((n) => n.pushState === 'pendiente' && (n.pushAt ?? Infinity) <= now
+    const picked = this.notices.filter((n) => QUEUED.includes(n.pushState) && (n.pushAt ?? Infinity) <= now
       && (n.pushAt ?? 0) > now - 12 * HOUR && n.createdAt > now - DAY_MS).slice(0, limit);
     const ids = picked.map((n) => n.id);
-    this.notices = this.notices.map((n) => (ids.includes(n.id) ? { ...n, pushState: 'enviando' } : n));
+    this.notices = this.notices.map((n) => (ids.includes(n.id) ? { ...n, pushState: 'enviando', pushAt: now + PUSH_LEASE_MS } : n));
     return picked.map((n) => ({
       id: n.id, body: n.pushText ?? '', tag: n.href,
       devices: this.devices.filter((d) => d.memberId === n.memberId).map(({ endpoint, p256dh, auth }) => ({ endpoint, p256dh, auth })),
     }));
   }
   async pushDone(id: string, state: MailState) {
-    this.notices = this.notices.map((n) => (n.id === id ? { ...n, pushState: state, pushAt: state === 'pendiente' ? this.clock() + PUSH_RETRY_MS : n.pushAt } : n));
+    this.notices = this.notices.map((n) => (n.id === id && n.pushState === 'enviando' ? { ...n, pushState: state, pushAt: state === 'pendiente' ? this.clock() + RETRY_MS : n.pushAt } : n));
   }
   async getVapid() { return this.vapid; }
   async initVapid(keys: VapidKeys) {
@@ -305,11 +336,19 @@ export class MemoryStore implements Store {
   async readPhoto(memberId: string) { return this.photos.get(memberId) ?? null; }
   async deletePhoto(memberId: string) { this.photos.delete(memberId); }
 
+  async recordRun(at: number) { this.lastRun = at; }
+  async health(now: number) {
+    const stuck = (n: StoredNotice) => QUEUED.includes(n.mailState) && n.createdAt < now - HOUR && n.createdAt > now - DAY_MS;
+    return { lastRun: this.lastRun, stuckMail: this.notices.filter(stuck).length };
+  }
+
   async purge(now: number) {
     const limit = now - 90 * DAY_MS;
     this.notices = this.notices.filter((n) => n.createdAt >= limit);
+    this.log = this.log.filter((e) => e.createdAt >= now - 365 * DAY_MS);
     this.social.purge(now);
     this.chat.purge(now);
+    this.farewells.purge(now);
     return [...this.members.values()]
       .filter((m) => m.status === 'rechazado' && (m.decidedAt ?? now) < limit).map((m) => m.id);
   }

@@ -5,16 +5,17 @@ import type { Gender, Seat } from '@/lib/domain/match';
 import type { MemberRole } from '@/lib/domain/roles';
 import { addDays, dayOf, DAY_MS, HOUR, instant } from '@/lib/domain/time';
 import { sendMessage } from '@/lib/service/chat';
+import { answerFarewell } from '@/lib/service/farewell';
 import * as matches from '@/lib/service/matches';
 import * as members from '@/lib/service/members';
 import * as seats from '@/lib/service/seats';
+import * as wishes from '@/lib/service/wishes';
 import * as social from '@/lib/service/social';
+import { demoId } from './ids';
 import { seedCompetitions } from './competitions';
 import { seedHistory } from './history';
 import { MemoryStore } from '@/lib/store/memory-store';
 import type { Member } from '@/lib/store/types';
-
-export const demoId = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 type Seed = readonly [first: string, last: string, gender: Gender, tenths: number, rated: number];
 const PEOPLE: ReadonlyArray<Seed> = [
@@ -106,6 +107,7 @@ async function seed(): Promise<MemoryStore> {
   await social.reportAbsences(deps, demoId(6), disputed.id, [demoId(11)]);
   await social.reportAbsences(deps, demoId(12), disputed.id, [demoId(11)]);
 
+  await make({ day: -1, time: '12:00', who: [13, 14, 17, 18], range: 'cualquiera', friendly: false });
   const yesterday = await make({ day: -1, time: '19:30', who: [2, 6, 1, 12], court: 3 });
   goTo(instant(addDays(today, -1), '21:15'));
   await matches.proposeResult(deps, demoId(2), yesterday.id, teams([2, 6, 1, 12]), [{ a: 6, b: 3 }, { a: 4, b: 6 }, { a: 3, b: 3 }]);
@@ -134,17 +136,33 @@ async function seed(): Promise<MemoryStore> {
     day: addDays(today, 4), time: '19:30', visibility: 'privado', range: 'cualquiera', kind: 'todos', court: null, invite: [demoId(1)],
   });
   await make({ day: 5, time: '19:30', who: [3], range: 'cualquiera' });
+  for (const n of [2, 3, 4, 5, 6, 7, 8]) await wishes.saveWishes(deps, demoId(n), [{ day: addDays(today, 7), band: 'noche' }]);
   await social.setAvailability(deps, demoId(1), { on: true, slots: ['1-noche', '5-manana'] });
   await seedCompetitions({ deps, person: demoId, goTo });
   shift = 0;
   await make({ day: 6, time: '18:00', who: [14, 13], kind: 'mixto' });
   await make({ day: 6, time: '12:00', who: [3, 11], friendly: true });
   await members.adjustLevel(deps, demoId(4), demoId(1), '4,0', 'Tus últimos rivales tenían menos nivel del que marcaban.');
+  await seedLeaving(store, deps);
   for (const n of [1, 4]) {
     const old = (await store.listNotices(demoId(n), 200)).slice(UNREAD);
     for (const notice of old) await store.markRead(demoId(n), notice.id);
   }
   return store;
+}
+
+/** Quien se fue y contó por qué, para que el Resumen de la muestra no salga vacío. */
+async function seedLeaving(store: MemoryStore, deps: Deps): Promise<void> {
+  const answers = [
+    { reason: 'pocos_partidos', comment: 'Solo puedo entre semana por la mañana y casi nunca había gente.' },
+    { reason: 'otro_medio', comment: '' },
+    { reason: 'pocos_partidos', comment: '' },
+  ];
+  for (const answer of answers) {
+    await store.farewells.add('baja@example.com');
+    const [mail] = await store.farewells.claim(1);
+    await answerFarewell(deps, mail.id, answer);
+  }
 }
 
 const shared = globalThis as { palaDemo?: Readonly<{ day: string; store: Promise<MemoryStore> }> };

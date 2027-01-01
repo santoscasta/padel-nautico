@@ -3,7 +3,7 @@ import { at, FOUR, match, SATURDAY, TEAMS, WIN } from '@/lib/domain/__tests__/he
 import type { Match } from '@/lib/domain/match';
 import type { Member } from '@/lib/store/types';
 import { matchView, spokenPairs } from '../match-view';
-import { isMyTurn, nextStepFor, shareText } from '../next-step';
+import { isMyTurn, nextStepFor, shareHint, shareText, shareUrl } from '../next-step';
 
 const person = (id: string, rated = 12): Member => ({
   id, status: 'aprobado', role: 'socio', firstName: 'Marta', lastName: 'Robles', memberNumber: '1', gender: 'mujer', email: 'x@example.com',
@@ -67,6 +67,14 @@ it('isMyTurn: encargado con reserva abierta, y resultado pendiente', () => {
   expect(isMyTurn(match(['a', 'b']), 'b', friday)).toBe(false);
 });
 
+it('solo el enlace de quien juega lleva el pase', () => {
+  const m = match(['a'], { code: 'secreto', range: { min: 30, max: 40 } });
+  expect(shareUrl(m, 'https://x', true)).toBe('https://x/p/secreto');
+  expect(shareUrl(m, 'https://x', false)).toBe(`https://x/app/partidos/${m.id}`);
+  expect(shareHint(m, true)).toContain('no sea de ese nivel');
+  expect(shareHint(match(['a'], { kind: 'femenino' }), true)).toContain('no cumpla las condiciones');
+  expect([shareHint(m, false), shareHint(match(['a'], { visibility: 'privado' }), true)]).toEqual([null, null]);
+});
 it('shareText no lleva nombres y omite lo que no procede', () => {
   expect(shareText(match(['a', 'b', 'c'], { range: { min: 30, max: 40 } }), 'sábado 26', 'https://x/p/1'))
     .toBe('Pádel en el Náutico, sábado 26 a las 19:30. Falta 1. Nivel de 3,0 a 4,0. Apúntate aquí: https://x/p/1');

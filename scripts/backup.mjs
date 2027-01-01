@@ -8,11 +8,14 @@ const DAY_MS = 86_400_000;
 const NAME = /^respaldo_(\d{13})$/;
 const quoted = (name) => `"${name.replaceAll('"', '""')}"`;
 
-/** Copia todas las tablas de `public`. Se llama dentro de una transacción. Devuelve el esquema y las filas copiadas. */
+/** Guarda un momento el correo de quien acaba de borrar su cuenta: no puede quedarse en una copia. */
+const SKIPPED = 'club_farewells';
+
+/** Copia las tablas de `public`. Se llama dentro de una transacción. Devuelve el esquema y las filas copiadas. */
 export async function backup(client, now) {
   const schema = `${PREFIX}${now}`;
   const { rows } = await client.query(
-    "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1");
+    "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' and table_name <> $1 order by 1", [SKIPPED]);
   await client.query(`create schema ${quoted(schema)}`);
   const counts = [];
   for (const { table_name: table } of rows) {
@@ -33,6 +36,11 @@ export async function dropExpired(client, now) {
     const at = NAME.exec(name)?.[1];
     return at !== undefined && now - Number(at) > KEEP_DAYS * DAY_MS;
   });
-  for (const name of expired) await client.query(`drop schema ${quoted(name)} cascade`);
+  for (const name of expired) await client.query(`drop schema if exists ${quoted(name)} cascade`);
   return expired;
+}
+
+/** Quien borró su cuenta mientras se hacía la copia pudo quedar dentro: se borra también de ahí. */
+export async function forgetDeleted(client) {
+  await client.query("select public.club_forget_copies(id) from public.club_members where status = 'borrado'");
 }

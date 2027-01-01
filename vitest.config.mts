@@ -27,6 +27,8 @@ export default defineConfig({
       },
     },
     environment: "node",
-    exclude: ["**/node_modules/**", "**/.next/**", "**/.claude/**"],
+    // Las pruebas de base de datos arrancan un Postgres entero: en GitHub rozan los 5 s del límite normal.
+    testTimeout: 20_000,
+    exclude: ["**/node_modules/**", "**/.next/**", "**/.claude/**", "e2e/**"],
   },
 });

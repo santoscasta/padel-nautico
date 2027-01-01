@@ -7,7 +7,7 @@ const EMPTY: ClubStats = {
   byStatus: { aprobado: 0, pendiente: 0, rechazado: 0, suspendido: 0, borrado: 0 },
   gender: { mujer: 0, hombre: 0, nd: 0 },
   withPhoto: 0, withMail: 0, measured: 0, elos: [],
-  matches30: 0, matches90: 0, reserved30: 0,
+  matches30: 0, matches90: 0, reserved30: 0, short30: 0,
   kind30: { todos: 0, femenino: 0, masculino: 0, mixto: 0 },
   amistosos30: 0, competitivos30: 0,
   court30: { sin_reservar: 0, reservada: 0, no_conseguida: 0 },
@@ -33,6 +33,12 @@ describe('summarize', () => {
     expect(v.socios.correos).toBe('90 %'); // 9 de 10
     expect(v.nivel.medio).toBe('3,0'); // media de 1000/1200/1400 = 1200 → nivel 3,0
     expect(v.nivel.medido).toBe('40 %'); // 4 de 10
+  });
+
+  it('dice cuántos partidos se quedaron sin cuatro', () => {
+    expect(summarize(stats({ matches30: 8, matches90: 8, short30: 2 })).actividad.sinCuatro).toBe('2 de 10 (20 %)');
+    expect(summarize(stats({ short30: 3 })).actividad).toMatchObject({ sinCuatro: '3 de 3 (100 %)', hasData: true });
+    expect(summarize(EMPTY).actividad.sinCuatro).toBe('0');
   });
 
   it('ordena las bandas de nivel de menor a mayor y cuenta cada socio', () => {

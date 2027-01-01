@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { answerResult } from '@/app/actions/matches';
 import { declineInvite, setMute, stopWaiting, waitForSeat } from '@/app/actions/social';
 import { FixtureAnswer } from '@/components/competition/FixtureAnswer';
-import { WhatsappLink } from '@/components/match/Share';
+import { ShareButton } from '@/components/match/Share';
 import { ErrorText } from '@/components/ui/Notice';
 import { useAct } from '@/components/ui/useAct';
 import type { MatchDetail } from './detail';
@@ -54,7 +54,8 @@ function Step({ detail: d, open, run, pending }: Props & Pick<ReturnType<typeof 
     case 'invitado': return (
       <Ask title={step.do === 'turno' ? 'Tienes plaza' : 'Te invitan'}>
         <p className="cifras font-semibold">{step.text}</p>
-        {step.do === 'turno' && <p>Si no contestas a tiempo, la plaza pasa a la siguiente persona de la lista.</p>}
+        {step.do === 'turno' && d.inviter && <p>{d.inviter.name} te guarda esta plaza.</p>}
+        {step.do === 'turno' && <p>Si no contestas a tiempo, la plaza queda para otra persona.</p>}
         {step.do === 'invitado' && step.block ? <p>{step.block}</p> : main('Unirme al partido', 'unirse')}
         <button className="boton boton-secundario" disabled={pending} onClick={() => run(() => (step.do === 'turno' ? stopWaiting(view.id) : declineInvite(view.id)))}>No puedo</button>
         {step.do === 'invitado' && d.inviter && <Mute inviter={d.inviter} pending={pending} run={run} />}
@@ -73,7 +74,7 @@ function Step({ detail: d, open, run, pending }: Props & Pick<ReturnType<typeof 
     case 'reservar-pista':
     case 'cambiar-hora': return null;
     case 'apuntar-pista': return main('Apuntar la pista', 'pista');
-    case 'compartir': return d.share && <WhatsappLink main text={d.share.text}>Compartir por WhatsApp</WhatsappLink>;
+    case 'compartir': return d.share && <ShareButton main text={d.share.text} />;
     case 'resultado': return <Link href={resultUrl} className="boton boton-principal">Apuntar resultado</Link>;
     case 'bloqueado': return (
       <div className="flex flex-col gap-2">

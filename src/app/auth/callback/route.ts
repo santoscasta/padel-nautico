@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { ATTEMPT_COOKIE, ATTEMPT_OPTIONS, SESSION_COOKIE, sessionOptions } from '@/lib/auth/cookies';
 import { finishGoogle, readAttempt } from '@/lib/auth/google';
-import { openSession, SESSION_DAYS } from '@/lib/auth/sessions';
+import { SESSION_DAYS } from '@/lib/auth/session-days';
+import { openSession } from '@/lib/auth/sessions';
 import { appUrl, canSignIn } from '@/lib/env';
 import { safePath } from '@/lib/safe-path';
 import { getDb } from '@/lib/store/db';

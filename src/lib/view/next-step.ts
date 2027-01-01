@@ -52,7 +52,7 @@ function outside(m: Match, me: string, now: number, { join, wait = join, inviter
 function scheduled(m: Match, me: string, now: number, gate: Gate): NextStep {
   if (!isPlayer(m, me)) return outside(m, me, now, gate);
   if (m.court.state === 'no_conseguida' && m.organizerId === me) return { do: 'cambiar-hora' };
-  if (heldUntil(m) !== null) return say('Estamos avisando a la lista de espera.');
+  if (heldUntil(m) !== null) return say('Hay plazas guardadas. Estamos esperando a que contesten.');
   if (!isFull(m)) return m.fixture ? say('Esperando a que contesten los demás.') : { do: 'compartir' };
   if (m.court.state === 'reservada') {
     return say('Todo listo. Llegad con tiempo: si el titular no aparece en 10 minutos, se anula la pista.');
@@ -103,6 +103,17 @@ export function isMyTurn(m: Match, me: string, now: number): boolean {
     return m.court.state === 'sin_reservar' && m.bookerId === me && canBookCourt(m, now);
   }
   return responders(m).includes(me);
+}
+
+/** El enlace de quien juega deja entrar aunque no se cumplan las condiciones. El de los demás solo lleva a la ficha. */
+export const shareUrl = (m: Match, app: string, isInside: boolean): string =>
+  (isInside ? `${app}/p/${m.code}` : `${app}/app/partidos/${m.id}`);
+
+/** Qué decir a quien comparte, si el partido pone condiciones que el enlace se salta. */
+export function shareHint(m: Match, isInside: boolean): string | null {
+  if (!isInside || m.visibility !== 'abierto') return null;
+  if (m.kind === 'femenino' || m.kind === 'masculino') return 'Quien tenga este enlace puede entrar aunque no cumpla las condiciones.';
+  return isAnyLevel(m.range) ? null : 'Quien tenga este enlace puede entrar aunque no sea de ese nivel.';
 }
 
 export function shareText(m: Match, day: string, link: string): string {

@@ -106,7 +106,7 @@ describe('turnos a través del servicio', () => {
     const m = await four();
     await seats.waitForSeat(deps, 'e', m.id, null);
     await matches.leaveMatch(deps, 'b', m.id);
-    await expect(matches.joinMatch(deps, 'f', m.id, 2, null)).rejects.toThrow('guardada para la lista de espera');
+    await expect(matches.joinMatch(deps, 'f', m.id, 2, null)).rejects.toThrow('guardada para otra persona');
     now += 3 * 3_600_000;
     await expect(matches.joinMatch(deps, 'e', m.id, 2, null)).resolves.toBeDefined();
   });
@@ -145,7 +145,7 @@ describe('repetir y compañeros', () => {
     const m = await matches.createMatch(deps, 'a', input({ day: '2026-12-30', invite: ['b', 'c'] }));
     expect(await kinds('c')).toContain('invitacion');
     expect(await kinds('b')).not.toContain('invitacion');
-    await expect(seats.inviteCompanions(deps, 'a', m.id, ['d'])).rejects.toThrow('tus compañeros');
+    await expect(seats.inviteCompanions(deps, 'a', m.id, ['e'])).rejects.toThrow('tus compañeros');
     await seats.declineInvite(deps, 'c', m.id);
     expect(await kinds('a')).toContain('invitacion_no');
     await expect(seats.declineInvite(deps, 'b', m.id)).rejects.toThrow('No encontramos');

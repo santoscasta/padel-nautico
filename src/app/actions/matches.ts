@@ -1,6 +1,7 @@
 'use server';
 import { z } from 'zod';
 import type { Teams } from '@/lib/domain/match';
+import { when } from '@/lib/domain/notices';
 import * as matches from '@/lib/service/matches';
 import { parseReason } from '@/lib/service/members';
 import { asMember, asStaff, type Result } from './run';
@@ -17,6 +18,7 @@ const NewMatch = z.object({
   court: Court.nullable(), friendly: z.boolean().optional(),
   repeatOf: Id.nullish(), invite: z.array(Id).max(30).optional(),
 });
+const Conditions = z.object({ range: Range.nullable(), kind: Kind.nullable(), friendly: z.boolean() });
 const Pair = z.tuple([Id, Id]);
 const Score = z.object({
   teams: z.object({ a: Pair, b: Pair }),
@@ -31,10 +33,10 @@ export async function createMatch(input: matches.NewMatch): Promise<Result> {
   });
 }
 
-export async function joinMatch(id: string, seat: number, code: string | null): Promise<Result> {
+export async function joinMatch(id: string, seat: number, code: string | null, mate: string | null = null): Promise<Result> {
   return asMember(async ({ member }, deps) => {
-    await matches.joinMatch(deps, member.id, Id.parse(id), SeatNumber.parse(seat), z.string().max(32).nullable().parse(code));
-    return { message: 'Ya estás en el partido.' };
+    await matches.joinMatch(deps, member.id, Id.parse(id), SeatNumber.parse(seat), z.string().max(32).nullable().parse(code), Id.nullable().parse(mate));
+    return { message: mate ? 'Ya estás en el partido. Le hemos guardado plaza a tu pareja.' : 'Ya estás en el partido.' };
   });
 }
 
@@ -94,6 +96,13 @@ export async function openToAll(id: string, range: string, kind: string): Promis
   });
 }
 
+export async function editConditions(id: string, input: matches.ConditionsInput): Promise<Result> {
+  return asMember(async ({ member }, deps) => {
+    await matches.editConditions(deps, member.id, Id.parse(id), Conditions.parse(input));
+    return { message: 'Condiciones guardadas. Nadie pierde su plaza.' };
+  });
+}
+
 export async function cancelMatch(id: string): Promise<Result> {
   return asMember(async ({ member }, deps) => {
     await matches.cancelMatch(deps, member.id, Id.parse(id));
@@ -119,23 +128,28 @@ export async function answerResult(id: string, answer: string): Promise<Result> 
   });
 }
 
+const VERDICTS = { primera: 'Vale la primera versión.', segunda: 'Vale la segunda versión.', anular: 'Queda sin resultado.' } as const;
+
 export async function adminCancel(id: string, reason: string): Promise<Result> {
   return asStaff('partidos', async ({ member }, deps) => {
-    await matches.adminCancel(deps, member.id, Id.parse(id), parseReason(reason));
-    return { message: 'Partido cancelado.' };
+    const why = parseReason(reason);
+    const m = await matches.adminCancel(deps, member.id, Id.parse(id), why);
+    return { message: 'Partido cancelado.', log: { action: 'partido_cancelado', memberId: null, detail: `${when(m)}. Motivo: ${why}` } };
   });
 }
 
 export async function adminRemove(id: string, target: string, reason: string): Promise<Result> {
   return asStaff('partidos', async ({ member }, deps) => {
-    await matches.adminRemove(deps, member.id, Id.parse(id), Id.parse(target), parseReason(reason));
-    return { message: 'Jugador quitado.' };
+    const why = parseReason(reason);
+    const m = await matches.adminRemove(deps, member.id, Id.parse(id), Id.parse(target), why);
+    return { message: 'Jugador quitado.', log: { action: 'jugador_quitado', memberId: target, detail: `${when(m)}. Motivo: ${why}` } };
   });
 }
 
 export async function adminDecide(id: string, verdict: string): Promise<Result> {
   return asStaff('resultados', async ({ member }, deps) => {
-    await matches.adminDecide(deps, member.id, Id.parse(id), z.enum(['primera', 'segunda', 'anular']).parse(verdict));
-    return { message: 'Resultado decidido.' };
+    const chosen = z.enum(['primera', 'segunda', 'anular']).parse(verdict);
+    const m = await matches.adminDecide(deps, member.id, Id.parse(id), chosen);
+    return { message: 'Resultado decidido.', log: { action: 'resultado_decidido', memberId: null, detail: `${when(m)}. ${VERDICTS[chosen]}` } };
   });
 }

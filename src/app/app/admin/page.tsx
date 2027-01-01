@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { AdminTabs } from '@/components/admin/AdminTabs';
 import { CompetitionsAdmin } from '@/components/admin/competitions/CompetitionsAdmin';
+import { History } from '@/components/admin/History';
 import { HoursForm } from '@/components/admin/HoursForm';
 import { Members, TeamSection } from '@/components/admin/Members';
 import { Requests } from '@/components/admin/Requests';
@@ -19,6 +20,7 @@ const SECTIONS = {
   equipo: { name: 'Equipo', needs: 'cargos' },
   competiciones: { name: 'Torneos y liga', needs: 'torneos' },
   horas: { name: 'Horas de los turnos', needs: 'horas' },
+  historial: { name: 'Historial', needs: 'cargos' },
 } as const satisfies Record<string, { name: string; needs: Permission; heading?: string }>;
 type Section = keyof typeof SECTIONS;
 const isSection = (id: unknown): id is Section => typeof id === 'string' && Object.hasOwn(SECTIONS, id);
@@ -60,6 +62,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/app/admin'
           {section === 'equipo' && <TeamSection deps={deps} me={me.id} asked={socio} />}
           {section === 'competiciones' && <CompetitionsAdmin deps={deps} me={me.id} />}
           {section === 'horas' && <HoursForm hours={await store.getHours()} />}
+          {section === 'historial' && <History store={store} />}
         </section>
       </div>
     </div>

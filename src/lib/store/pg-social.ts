@@ -1,5 +1,6 @@
 import type { Absence } from '@/lib/domain/absences';
-import { isSlot, type Availability, type SlotKey } from '@/lib/domain/availability';
+import { isSlot, type Availability, type BandId, type SlotKey, type Wish } from '@/lib/domain/availability';
+import type { Day } from '@/lib/domain/time';
 import type { Db } from './db';
 import { matchFrom, memberFrom } from './rows';
 import { MATCH } from './sql';
@@ -32,13 +33,34 @@ export class PgSocial implements SocialStore {
     await this.all(`insert into club_availability (member_id, is_on, slots) values ($1, $2, $3::text[])
       on conflict (member_id) do update set is_on = excluded.is_on, slots = excluded.slots, updated_at = now()`, memberId, on, [...slots]);
   }
+  async wishes(memberId: string, from: string) {
+    const found = await this.all(`select day::text as day, band from club_wishes where member_id = $1 and day >= $2
+      order by club_wishes.day, array_position(array['manana', 'tarde', 'noche'], band)`, memberId, from);
+    return found.map((r): Wish => ({ day: String(r.day), band: r.band as BandId }));
+  }
+  async setWishes(memberId: string, wishes: ReadonlyArray<Wish>) {
+    await this.all(`with mine as (select * from unnest($2::date[], $3::text[]) as x(day, band)),
+        gone as (delete from club_wishes w where w.member_id = $1 and not exists (select 1 from mine where mine.day = w.day and mine.band = w.band))
+      insert into club_wishes (member_id, day, band) select $1, day, band from mine on conflict do nothing`,
+    memberId, wishes.map((w) => w.day), wishes.map((w) => w.band));
+  }
+  async untoldWishes(from: string) {
+    const found = await this.all('select member_id, day::text as day, band from club_wishes where told_at is null and day >= $1 order by club_wishes.day', from);
+    return found.map((r) => ({ memberId: String(r.member_id), day: String(r.day), band: r.band as BandId }));
+  }
+  async tellWish(memberId: string, { day, band }: Wish) {
+    return (await this.all(`update club_wishes set told_at = now() where member_id = $1 and day = $2 and band = $3 and told_at is null
+      returning band`, memberId, day, band)).length === 1;
+  }
   async seekers(slot: SlotKey, day: string, since: number) {
     const found = await this.all(`select to_jsonb(t) as r, (select count(*)::int from club_notices n
-        where n.member_id = t.id and n.kind = 'avisame' and n.push_text is not null and n.created_at >= $3) as heard
-      from club_members t join club_availability a on a.member_id = t.id and a.is_on and a.slots @> array[$1::text]
-      where t.status = 'aprobado' and t.elo is not null
+        where n.member_id = t.id and n.kind = 'avisame' and n.push_text is not null and n.created_at >= $3) as heard, w.member_id is not null as wished
+      from club_members t
+      left join club_availability a on a.member_id = t.id and a.is_on and a.slots @> array[$1::text]
+      left join club_wishes w on w.member_id = t.id and w.day = $2 and w.band = split_part($1::text, '-', 2)
+      where t.status = 'aprobado' and t.elo is not null and (a.member_id is not null or w.member_id is not null)
         and not exists (select 1 from club_match_players p where p.member_id = t.id and p.day = $2 and p.active)`, slot, day, iso(since));
-    return found.map((r) => ({ member: memberFrom(r.r as Row), heard: Number(r.heard) }));
+    return found.map((r) => ({ member: memberFrom(r.r as Row), heard: Number(r.heard), wished: Boolean(r.wished) }));
   }
 
   companions(memberId: string) {
@@ -49,6 +71,12 @@ export class PgSocial implements SocialStore {
   }
   async removeCompanion(memberId: string, id: string) {
     await this.all('delete from club_companions where member_id = $1 and other_id = $2', memberId, id);
+  }
+  partners(memberId: string, limit: number) {
+    return this.ids(`select o.member_id as id from club_match_players me
+      join club_match_players o on o.match_id = me.match_id and o.member_id <> me.member_id
+      join club_matches m on m.id = me.match_id and m.status not in ('programado', 'cancelado')
+      where me.member_id = $1 group by o.member_id order by max(m.day) desc, o.member_id limit $2`, memberId, limit);
   }
   playedWith(memberId: string, ids: ReadonlyArray<string>) {
     return this.ids(`select distinct o.member_id as id from club_match_players me
@@ -80,7 +108,16 @@ export class PgSocial implements SocialStore {
         m.extra -> 'waiting' @> jsonb_build_array(jsonb_build_object('memberId', $1::text))
         or m.extra -> 'invites' @> jsonb_build_array(jsonb_build_object('memberId', $1::text, 'muted', false)))
       order by m.day, m.time`, memberId);
-    return found.map((r) => matchFrom(r.r as Row));
+    return found.map((r) => matchFrom(r.r as Row))
+      .filter((m) => m.waiting.some((w) => w.memberId === memberId && !w.muted) || m.invites.some((i) => i.memberId === memberId && !i.muted));
+  }
+  async heldOn(day: Day) {
+    const found = await this.all(`select distinct w ->> 'memberId' as id from club_matches m, jsonb_array_elements(m.extra -> 'waiting') w
+      where m.day = $1::date and m.status = 'programado' and jsonb_typeof(w -> 'until') = 'number'`, day);
+    return found.map((r) => String(r.id));
+  }
+  async hasProposed(memberId: string, day: Day) {
+    return (await this.all(`select 1 from club_matches where day = $2::date and extra ->> 'proposedBy' = $1 limit 1`, memberId, day)).length > 0;
   }
   async repeatOf(matchId: string) {
     const [row] = await this.all(`${MATCH} where m.repeat_of = $1 and m.status <> 'cancelado'`, matchId);

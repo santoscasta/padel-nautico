@@ -7,14 +7,15 @@ import { addDays, BOOKING_REMINDER_MS, bookingOpensAt, dayOf, MAX_DAYS_AHEAD, mo
 import { freshDeps } from '@/lib/queries';
 import { requireActive } from '@/lib/session';
 import { waiterOf } from '@/lib/domain/waitlist';
-import { leavesText, levelHint } from '@/lib/view/text';
+import type { Member } from '@/lib/store/types';
+import { leavesText, levelHint, playedHint } from '@/lib/view/text';
 import { kindFits, type MatchKind } from '@/lib/domain/match';
 import { seatView } from '@/lib/view/match-view';
 import { shortName } from '@/lib/service/deps';
-import { canRepeat, repeatInvitees } from '@/lib/service/seats';
+import { canRepeat, invitablePeople, repeatInvitees } from '@/lib/service/seats';
 import { redirect } from 'next/navigation';
 import { CreateForm } from './CreateForm';
-import type { DayChoice, Repeat } from './types';
+import type { Companion, DayChoice, Repeat } from './types';
 
 export const metadata: Metadata = { title: 'Crear partido' };
 
@@ -28,6 +29,9 @@ function opensText(day: Day, now: number): string | null {
 }
 
 const KINDS: ReadonlyArray<MatchKind> = ['todos', 'femenino', 'masculino', 'mixto'];
+const choiceOf = (p: Member, hint: string | undefined): Companion =>
+  ({ id: p.id, name: shortName(p), hint, elo: p.elo, kinds: KINDS.filter((k) => kindFits(k, p.gender)) });
+
 const WEEK = 7;
 /** El próximo mismo día de la semana, desde mañana. */
 function sameWeekday(source: Day, today: Day): Day {
@@ -51,7 +55,7 @@ export default async function NewMatchPage({ searchParams }: PageProps<'/app/par
   const deps = await freshDeps();
   const { store, now: clock } = deps;
   const repeat = await repeatOf(deps, me.id, repetir);
-  const companions = repeat ? [] : await store.getMembers(await store.social.companions(me.id));
+  const { companions, partners } = repeat ? { companions: [], partners: [] } : await invitablePeople(deps, me.id);
   const now = clock();
   const today = dayOf(now);
   const [hours, mine, hopeful] = await Promise.all([store.getHours(), store.listForMember(me.id), store.social.hopefulFor(me.id)]);
@@ -78,7 +82,7 @@ export default async function NewMatchPage({ searchParams }: PageProps<'/app/par
         </Empty>
       ) : (
         <CreateForm
-          repeat={repeat} companions={companions.filter((p) => p.status === 'aprobado').map((p) => ({ id: p.id, name: shortName(p), hint: levelHint(p), elo: p.elo, kinds: KINDS.filter((k) => kindFits(k, p.gender)) }))}
+          repeat={repeat} companions={[...companions.map((p) => choiceOf(p, levelHint(p))), ...partners.map((p) => choiceOf(p, playedHint(p)))]}
           days={days} initialDay={initialDay} gone={gone} elo={me.elo} gender={me.gender}
           me={seatView(me, me.id, 1, me.id, false)}
         />

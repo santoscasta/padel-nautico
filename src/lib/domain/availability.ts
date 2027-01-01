@@ -7,15 +7,19 @@ export const BANDS = [
   { id: 'noche', name: 'noche', from: '18:00', hint: 'desde las 18:00' },
 ] as const;
 export type SlotKey = `${number}-${(typeof BANDS)[number]['id']}`;
+export type BandId = (typeof BANDS)[number]['id'];
+export const BAND_IDS: ReadonlyArray<BandId> = BANDS.map((b) => b.id);
+export const bandName = (id: BandId): string => BANDS.find((b) => b.id === id)?.name ?? '';
+/** «Quiero jugar»: una franja de un día concreto. */
+export type Wish = Readonly<{ day: Day; band: BandId }>;
 export type Availability = Readonly<{ on: boolean; slots: ReadonlyArray<SlotKey> }>;
 
 export const ALL_SLOTS: ReadonlyArray<SlotKey> = WEEKDAYS_FROM_MONDAY.flatMap((_, d) => BANDS.map((b): SlotKey => `${d}-${b.id}`));
 export const isSlot = (value: string): value is SlotKey => (ALL_SLOTS as ReadonlyArray<string>).includes(value);
 
-export function slotOf(day: Day, time: Clock): SlotKey {
-  const band = BANDS.findLast((b) => time >= b.from) ?? BANDS[0];
-  return `${WEEKDAYS_FROM_MONDAY.indexOf(weekdayOf(day))}-${band.id}`;
-}
+export const bandOf = (time: Clock): BandId => (BANDS.findLast((b) => time >= b.from) ?? BANDS[0]).id;
+export const slotIn = ({ day, band }: Wish): SlotKey => `${WEEKDAYS_FROM_MONDAY.indexOf(weekdayOf(day))}-${band}`;
+export const slotOf = (day: Day, time: Clock): SlotKey => slotIn({ day, band: bandOf(time) });
 
 function slotName(slot: SlotKey): string {
   const [day, band] = slot.split('-');

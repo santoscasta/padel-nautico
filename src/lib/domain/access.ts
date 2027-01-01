@@ -8,6 +8,7 @@ import {
 import { clockOf, startOf } from './time';
 import { heldText, MAX_WAITING, seatsFor, waiterOf } from './waitlist';
 
+/** `hasLink`: trae el enlace que da quien juega. Abre los privados y, en los abiertos, salta el nivel y el tipo. */
 export type AccessOpts = Readonly<{ now: number; busyThatDay: boolean; hasLink: boolean }>;
 export const TEXT_CLOSED = 'Este partido ya no admite jugadores.';
 export const TEXT_ALL_FULL = 'El partido y la lista de espera están completos.';
@@ -28,13 +29,22 @@ function personBlock(m: Match, who: Joiner, opts: AccessOpts): string | null {
     return opts.hasLink || isLinked(m, who.id) ? null : 'A un partido privado se entra solo con su enlace.';
   }
   if (m.kind === 'mixto' && who.gender === 'nd') return 'Es un partido mixto. Para unirte, elige mujer u hombre en Editar perfil.';
+  // Quien espera ya se comprobó al apuntarse: si su nivel se mueve, o entró con el enlace, se respeta el sitio.
+  return opts.hasLink || waiterOf(m, who.id) ? null : limitText(m, who);
+}
+
+/** Qué condición del partido no cumple. */
+function limitText(m: Match, who: Joiner): string | null {
   if (!kindFits(m.kind, who.gender)) return `Es un partido ${m.kind}.`;
-  // El nivel se comprobó al apuntarse a la espera: si se mueve unas décimas, se respeta el sitio.
-  if (who.elo !== null && !waiterOf(m, who.id) && !inRange(who.elo, m.range)) {
+  if (who.elo !== null && !inRange(who.elo, m.range)) {
     return `Es para niveles de ${formatTenths(m.range.min)} a ${formatTenths(m.range.max)} y el tuyo es ${formatTenths(who.level ?? 10)}.`;
   }
   return null;
 }
+
+/** La condición que se salta gracias al enlace, para decírselo antes de que entre. */
+export const passText = (m: Match, who: Joiner, opts: AccessOpts): string | null =>
+  (opts.hasLink && m.visibility === 'abierto' && !m.fixture ? limitText(m, who) : null);
 
 function noSeatText(m: Match, who: Joiner): string {
   const late = m.missed.findLast((x) => x.memberId === who.id);

@@ -59,6 +59,18 @@ describe('correo de bienvenida', () => {
     expect((await sentMails()).map((m) => m.subject).join()).not.toContain('Faltabas tú');
   });
 
+  it('avisa a quien se readmite, aunque tenga apagados los correos', async () => {
+    await approve(deps, 'nora');
+    await suspend(deps, 'nora', 'Motivo de prueba');
+    await store.updateMember('nora', ['suspendido'], { mail: false });
+    await sentMails();
+    await readmit(deps, 'nora');
+    expect((await store.listNotices('nora', 1))[0]).toMatchObject({
+      kind: 'cuenta', href: '/app', text: 'Vuelves a tener acceso a Pádel Náutico. Ya puedes jugar.',
+    });
+    expect((await sentMails()).map((m) => m.subject)).toEqual(['Vuelves a tener acceso a Pádel Náutico']);
+  });
+
   it('cuenta lo mismo en texto y en HTML, con la dirección de cada pantalla', () => {
     const { text, html } = mailContent(mail(), ORIGIN);
     for (const step of ALL) {

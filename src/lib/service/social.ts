@@ -71,3 +71,11 @@ export async function dismissAbsence(deps: Deps, admin: string, matchId: string,
   }
   await deps.store.social.dismissAbsence(matchId, memberId);
 }
+
+/** Solo se silencia a quien le ha invitado: hacerlo con cualquiera serviría para tantear quién busca partido. */
+export async function setMute({ store }: Deps, actor: string, id: string, on: boolean): Promise<void> {
+  const hasInvited = async () => (await store.social.hopefulFor(actor))
+    .some((m) => m.invites.some((i) => i.memberId === actor && i.by === id && !i.muted));
+  if (on && !(await hasInvited())) throw new RuleError('Solo puedes silenciar a quien te ha invitado.');
+  await store.social.setMute(actor, id, on);
+}
