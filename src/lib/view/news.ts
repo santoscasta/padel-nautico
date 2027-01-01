@@ -18,6 +18,7 @@ export const NEWS: ReadonlyArray<Release> = [
       'Si organizas un partido, puedes cambiar el nivel, quién juega o si cuenta para el nivel. Nadie pierde su plaza.',
       'Cambia las parejas, o quién juega de revés y quién de derecha, hasta que alguien apunte el resultado.',
       'Envía el enlace de tu partido a quien quieras: podrá entrar aunque no sea de ese nivel.',
+      'Al compartir un partido por WhatsApp se ve la pista con las plazas libres y las iniciales y el nivel de cada jugador.',
       'Invita también a gente con la que ya has jugado, aunque no la tengas guardada.',
       'Añade el partido a tu calendario y compártelo desde cualquier app de tu móvil.',
       'Después de cada resultado ves por qué ha cambiado tu nivel, y en tu perfil, tus estadísticas.',

@@ -104,7 +104,18 @@ test('condiciones: quien organiza las cambia y nadie pierde su plaza', async ({ 
   const irene = await as(browser, 20, new URL(jaime.url()).pathname);
   await expect(irene.getByText('Es un partido masculino.')).toBeVisible();
   const plain = await irene.getByRole('link', { name: /WhatsApp/ }).first().getAttribute('href');
-  expect(decodeURIComponent(plain ?? '')).not.toContain('/p/');
+  expect(decodeURIComponent(plain ?? '')).not.toContain(pass);
+  // Sin sesión, los dos enlaces enseñan la pista con la plaza libre y ningún nombre.
+  for (const path of [pass, /\/p\/[\w-]+/.exec(decodeURIComponent(plain ?? ''))?.[0] ?? '']) {
+    const page = await (await fetch(new URL(path, jaime.url()))).text();
+    const image = /property="og:image" content="([^"]+)"/.exec(page)?.[1] ?? '';
+    expect(page).toContain('a las 10:30 · Falta');
+    expect(page).not.toContain('Raúl');
+    const picture = await fetch(new URL(new URL(image).pathname, jaime.url()));
+    expect([picture.status, picture.headers.get('content-type')]).toEqual([200, 'image/png']);
+  }
+  await irene.goto(/\/p\/[\w-]+/.exec(decodeURIComponent(plain ?? ''))?.[0] ?? '');
+  await expect(irene.getByText('Es un partido masculino.')).toBeVisible();
   await irene.goto(pass);
   await irene.getByRole('button', { name: 'Unirme al partido' }).click();
   await expect(irene.getByRole('dialog')).toContainText('puedes entrar igualmente');
