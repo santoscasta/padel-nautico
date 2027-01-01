@@ -42,3 +42,13 @@ Migración 013: `club_members.quiet`, tabla `club_wishes` (se borra al pasar el 
 - La plaza de la pareja es la de al lado y nadie más puede ocuparla. Si quien la guarda se da de baja, se libera.
 - Un silencio no se nota al unirse en pareja. Solo se silencia a quien te ha invitado.
 - «Quiero jugar» permite una propuesta por persona y día, aunque se cancele.
+
+### Cambiar las posiciones en la pista
+
+- Cualquiera que juega recoloca a los cuatro, también con el partido completo o ya jugado, hasta que alguien apunta el resultado.
+- Se pulsa a una persona y después su nuevo sitio. No cambia quién juega. En los cruces de torneo o liga no se puede.
+- En un mixto, cada pareja sigue siendo de una mujer y un hombre, en el lado que quieran: revés o derecha. Si uno se va, el otro vuelve a la plaza de su género. La plaza guardada a una pareja tiene que seguir libre a su lado.
+- Si cambian las parejas, los demás reciben un aviso en la campana y en el móvil, sin correo. Cambiar solo de lado no avisa.
+- **Para el nivel cuentan las parejas con las que se apunta el resultado**, no las del principio.
+- Se guardan las parejas anteriores (`formerTeams`): quien ha sido compañero de quien apunta el resultado no puede confirmarlo; le toca al otro rival. Si no queda nadie que pueda, se cierra solo a las 48 horas salvo que alguien no esté de acuerdo.
+- Si otra persona las cambia con la hoja abierta, no se pisa su cambio.

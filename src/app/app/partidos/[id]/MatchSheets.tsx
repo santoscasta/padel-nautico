@@ -10,11 +10,12 @@ import { COURTS, type MatchKind, type Seat } from '@/lib/domain/match';
 import { kindOptions, rangeOptions, sameKindOptions } from '../nuevo/options';
 import { BackFromClub, BookingSheet } from './BookingSheet';
 import { JoinSheet } from './JoinSheet';
+import { PositionsSheet } from './PositionsSheet';
 import { holderText } from './CourtBlock';
 import type { MatchDetail } from './detail';
 
 export type SheetName = SocialSheet
-  | 'unirse' | 'baja' | 'cancelar' | 'hora' | 'condiciones' | 'abrir' | 'reservar' | 'vuelta' | 'pista' | 'sin-pista' | 'quitar-pista' | 'admin-quitar' | 'admin-cancelar';
+  | 'unirse' | 'baja' | 'cancelar' | 'hora' | 'posiciones' | 'condiciones' | 'abrir' | 'reservar' | 'vuelta' | 'pista' | 'sin-pista' | 'quitar-pista' | 'admin-quitar' | 'admin-cancelar';
 type Props = { detail: MatchDetail; sheet: SheetName | null; seat: Seat; onSeat: (s: Seat) => void; onOpen: (s: SheetName) => void; onClose: () => void };
 
 const holderNote = (d: MatchDetail) =>
@@ -127,6 +128,7 @@ export function MatchSheets({ detail: d, sheet, seat, onSeat, onOpen, onClose }:
       <BackFromClub {...on('vuelta')} onOpen={onOpen} />
       <CourtSheet detail={d} {...on('pista')} />
       <TimeSheet detail={d} {...on('hora')} />
+      {d.canArrange && <PositionsSheet detail={d} {...on('posiciones')} />}
       {d.elo !== null && d.conditions && <ConditionsSheet detail={d} elo={d.elo} current={d.conditions} {...on('condiciones')} />}
       {d.elo !== null && <OpenSheet detail={d} elo={d.elo} {...on('abrir')} />}
       {d.isAdmin && <RemoveSheet detail={d} {...on('admin-quitar')} />}

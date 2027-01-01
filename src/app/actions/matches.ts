@@ -19,6 +19,7 @@ const NewMatch = z.object({
   repeatOf: Id.nullish(), invite: z.array(Id).max(30).optional(),
 });
 const Conditions = z.object({ range: Range.nullable(), kind: Kind.nullable(), friendly: z.boolean() });
+const Positions = z.array(Id.nullable()).length(4);
 const Pair = z.tuple([Id, Id]);
 const Score = z.object({
   teams: z.object({ a: Pair, b: Pair }),
@@ -44,6 +45,13 @@ export async function moveSeat(id: string, seat: number): Promise<Result> {
   return asMember(async ({ member }, deps) => {
     await matches.moveSeat(deps, member.id, Id.parse(id), SeatNumber.parse(seat));
     return { message: 'Has cambiado de plaza.' };
+  });
+}
+
+export async function arrangeSeats(id: string, seats: ReadonlyArray<string | null>, seen: ReadonlyArray<string | null>): Promise<Result> {
+  return asMember(async ({ member }, deps) => {
+    await matches.arrangeSeats(deps, member.id, Id.parse(id), Positions.parse(seats), Positions.parse(seen));
+    return { message: 'Posiciones guardadas.' };
   });
 }
 

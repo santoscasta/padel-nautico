@@ -5,6 +5,7 @@ import * as cmd from '@/lib/domain/commands';
 import { isLinked, joinBlock } from '@/lib/domain/access';
 import { seatInFixture } from '@/lib/domain/fixture-match';
 import { slotOf } from '@/lib/domain/availability';
+import { arrangeSeats as arrange, type Positions } from '@/lib/domain/positions';
 import * as conditions from '@/lib/domain/conditions';
 import { ELO_MIN, inRange, levelOf, rangeAround, type RangeKind } from '@/lib/domain/level';
 import {
@@ -240,6 +241,8 @@ export async function joinMatch(deps: Deps, actor: string, matchId: string, seat
 
 export const moveSeat = (deps: Deps, actor: string, id: string, seat: Seat) =>
   asPlayer(deps, id, actor, (m, ctx) => cmd.moveSeat(m, actor, seat, ctx));
+export const arrangeSeats = (deps: Deps, actor: string, id: string, next: Positions, seen: Positions | null = null): Promise<Match> =>
+  asPlayer(deps, id, actor, (m, ctx) => arrange(m, actor, next, ctx, seen));
 export const leaveMatch = (deps: Deps, actor: string, id: string) =>
   asPlayer(deps, id, actor, (m, ctx) => cmd.leave(m, actor, ctx));
 export const takeCharge = (deps: Deps, actor: string, id: string) =>
