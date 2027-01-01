@@ -11,6 +11,8 @@ Para los socios:
   cambia el nivel y elegir qué avisos llegan ([#35](https://github.com/santoscasta/padel-nautico/pull/35)).
 - **Nuevo:** cambiar las posiciones y las parejas hasta que se apunta el resultado
   ([#36](https://github.com/santoscasta/padel-nautico/pull/36)).
+- **Nuevo:** al compartir un partido, la vista previa enseña la pista, sin nombres ni fotos
+  ([#37](https://github.com/santoscasta/padel-nautico/pull/37)).
 - **Nuevo:** ventana de novedades y pregunta al borrar la cuenta
   ([#33](https://github.com/santoscasta/padel-nautico/pull/33) y [#34](https://github.com/santoscasta/padel-nautico/pull/34)).
 - **Cambia:** el enlace de un jugador deja entrar aunque no se sea de ese nivel, y la sesión no caduca si se usa la app

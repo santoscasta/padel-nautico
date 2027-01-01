@@ -17,6 +17,7 @@ El texto para los socios está en `/privacidad` (`src/app/privacidad/page.tsx`).
 | Motivo de un ajuste de nivel | Explicarlo | La persona. Ninguna pantalla lo enseña después al equipo |
 | Foto (opcional) | Reconocerse | Socios |
 | Partidos y resultados | Organizar y calcular el nivel | Según el partido |
+| Iniciales y nivel en la vista previa | Que se entienda el enlace de un partido | Cualquiera que reciba el enlace, hasta que empieza. Sin nombres ni fotos |
 | Mensajes | Hablar entre jugadores | Solo los jugadores de ese partido |
 | Disponibilidad y compañeros | Avisar e invitar | Solo la persona |
 | Días de «Quiero jugar» | Juntar a cuatro | Solo la persona. Los demás ven cuánta gente hay, sin nombres |

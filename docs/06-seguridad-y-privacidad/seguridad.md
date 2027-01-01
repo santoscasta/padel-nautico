@@ -49,6 +49,7 @@
 | Llamadas ajenas a la tarea de plazos | Secreto comparado en tiempo constante | `src/app/api/cron/plazos/route.ts` |
 | Datos guardados en el móvil | El service worker no guarda páginas ni respuestas | `public/sw.js` |
 | Que la ruta pública de estado cuente de más | Solo dice si funciona y qué parte falla | `src/app/api/salud/route.ts` |
+| Que un enlace compartido cuente de más | La vista previa no lleva nombres ni fotos, no existe para privados sin su código ni para partidos empezados, y tiene límite de uso | `src/lib/service/shared.ts`, `src/lib/view/preview.ts` |
 | Respuestas de baja falsas o repetidas | Enlace aleatorio de un solo uso, que caduca, y límite de uso | `src/app/actions/farewell.ts` |
 | Aparecer en buscadores | `X-Robots-Tag: noindex` | `next.config.ts` |
 

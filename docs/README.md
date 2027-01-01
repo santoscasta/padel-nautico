@@ -3,7 +3,7 @@
 App web con la que los socios de un club náutico organizan partidos de pádel de su nivel. Es una iniciativa de socios, no
 una app oficial del club, y no reserva pistas.
 
-**Revisada hasta el commit `cf4f852` de `main`** (2027-01-01).
+**Revisada hasta el commit `0b79353` de `main`** (2027-01-01).
 
 ## Por dónde empezar
 

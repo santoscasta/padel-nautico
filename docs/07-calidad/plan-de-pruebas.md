@@ -53,6 +53,7 @@ además lo que solo se ve mirando.
 | PM-34 | Apagar un tema de avisos | Sale en la campana y no en el móvil ni en el correo |
 | PM-35 | Abrir el historial como superadministrador y como administrador | El primero lo ve; el segundo no tiene esa sección |
 | PM-36 | Contestar el correo de baja dos veces | La segunda dice que el enlace ya no vale |
+| PM-37 | Pegar en WhatsApp el enlace de un partido | Sale la pista con iniciales y nivel, sin nombres |
 
 PM-36 y PM-28 necesitan un entorno con base de datos: la muestra no envía avisos ni correos.
 

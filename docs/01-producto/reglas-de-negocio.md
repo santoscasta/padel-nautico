@@ -83,6 +83,16 @@ Código: `src/lib/domain/conditions.ts`. Solo el organizador, antes de empezar y
 - Si se va el titular de la pista, la pista vuelve a «sin reservar».
 - En el partido de un cruce, una baja cancela esa fecha y hay que buscar otra.
 
+### Compartir un partido
+
+Código: `src/lib/service/shared.ts` y `src/lib/view/preview.ts`.
+
+- Quien juega comparte un enlace **con pase**. Quien no juega comparte otro sin él, que solo vale para partidos abiertos.
+- Al pegar el enlace sale una vista previa: día, hora, condiciones, pista, plazas libres y guardadas, y las iniciales y el
+  nivel de cada jugador. **Nunca nombres ni fotos**, porque la ve cualquiera que reciba el enlace.
+- Un partido empezado, cancelado o de competición enseña la imagen general.
+- La app de mensajería guarda la imagen al enviar el mensaje: no cambia si después entra alguien.
+
 ### Unirse en pareja
 
 - Quien se une entra ya. A su pareja se le guarda **la plaza de al lado** hasta que conteste, con los mismos turnos que la

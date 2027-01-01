@@ -15,7 +15,7 @@ Las mismas palabras en la pantalla, en el código y en los documentos.
 | Cruce | Enfrentamiento entre dos parejas de una competición | `Fixture` |
 | Condiciones | Nivel, quién juega y si es amistoso | `Conditions` |
 | Encargado | Quien se compromete a reservar la pista | `bookerId` |
-| Enlace | Dirección `/p/[codigo]` para compartir un partido | `code` |
+| Enlace | Dirección `/p/[codigo]` para compartir un partido. El de quien juega lleva el pase; el de los demás, no | `code`, `sharedMatch` |
 | Franja | Mañana, tarde o noche de un día de la semana | `SlotKey` |
 | Historial | Registro de lo que hace el equipo en Administración | `club_admin_log` |
 | Lista de espera | Quienes quieren entrar en un partido completo | `waiting` |
@@ -26,6 +26,7 @@ Las mismas palabras en la pantalla, en el código y en los documentos.
 | Organizador | Quien crea el partido o hereda ese papel | `organizerId` |
 | Pala | Nombre anterior de la app. Queda en nombres internos y diseños antiguos | `pala_sesion`, `001_pala.sql` |
 | Plazo | Momento en que algo cambia solo | `nextAt`, `advance` |
+| Pase | Lo que permite entrar sin cumplir las condiciones del partido | `pass` |
 | Posiciones | Quién ocupa cada plaza y, por tanto, las parejas | `arrangeSeats` |
 | Provisional | Nivel con menos de 10 partidos que cuentan | `isProvisional` |
 | Quiero jugar | Días sueltos en los que alguien quiere jugar | `Wish` |

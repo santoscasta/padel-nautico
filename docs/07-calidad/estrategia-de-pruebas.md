@@ -18,12 +18,12 @@ La mayor parte del esfuerzo está en las reglas: es donde un error mueve un nive
 
 | Medida | Valor | Mínimo exigido |
 |---|---|---|
-| Pruebas | 825 en 114 archivos, todas pasan | — |
+| Pruebas | 831 en 116 archivos, todas pasan | — |
 | Recorridos | 7, todos pasan | Todos |
-| Sentencias | 95,8 % | 80 % |
+| Sentencias | 95,9 % | 80 % |
 | Líneas | 97,5 % | 80 % |
-| Funciones | 94,4 % | 80 % |
-| Ramas | 88,9 % | 75 % |
+| Funciones | 94,6 % | 80 % |
+| Ramas | 89,3 % | 75 % |
 
 La cobertura se mide **solo en la lógica** (`domain`, `service`, `store`, `view`, `auth` y utilidades). No incluye pantallas
 ni acciones de servidor. La lista exacta está en `vitest.config.mts`.
@@ -68,7 +68,7 @@ navegador con `npx playwright install chromium`.
 | Pareja | Entra quien se une y la otra persona recibe su plaza |
 | Pista | Quien reserva apunta el número y lo ven los demás |
 | Resultado | Se apunta, la otra pareja confirma y cambia el nivel |
-| Condiciones | El organizador las cambia y nadie pierde su plaza |
+| Condiciones | El organizador las cambia y nadie pierde su plaza. La vista previa del enlace no lleva nombres |
 | Posiciones | Un jugador cambia las parejas y los demás lo ven |
 
 ## Integración continua

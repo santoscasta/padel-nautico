@@ -59,6 +59,7 @@ Los textos de `RuleError` los lee un socio: escríbelos para esa persona.
 | `competition-admin.ts`, `pairs.ts`, `fixtures.ts` | Dirigirlas, parejas y cruces |
 | `mail.ts`, `welcome.ts`, `push.ts` | Envíos |
 | `farewell.ts` | Motivo de la baja |
+| `shared.ts` | Qué partido abre un enlace y si lleva pase |
 | `health.ts` | Estado de la app, para la vigilancia |
 
 Reciben `Deps`: el almacén, la hora y los correos de los superadministradores. Las pruebas les pasan los suyos.

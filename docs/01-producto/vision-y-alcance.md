@@ -23,7 +23,8 @@ Socios del club.
 
 1. **Jugar esta semana.** Cada pantalla acerca a cerrar un partido de cuatro.
 2. **Nivel justo.** Se entiende, cambia con resultados confirmados y nadie edita el suyo.
-3. **Solo socios.** Nadie ve nombres, partidos ni niveles sin un alta aprobada.
+3. **Solo socios.** Sin un alta aprobada no se entra ni se ven nombres. Quien recibe el enlace de un partido ve solo la vista
+   previa: día, hora, condiciones, plazas, y las iniciales y el nivel de quienes juegan.
 4. **Nada falla en silencio.** Si algo no se puede hacer, se dice el motivo.
 5. **Para todas las edades adultas.** Texto legible, botones grandes, teclado y lector de pantalla.
 

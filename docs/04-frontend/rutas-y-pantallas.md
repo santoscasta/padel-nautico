@@ -10,7 +10,7 @@
 | `/login` | Entrada | Público |
 | `/privacidad` | Privacidad | Público |
 | `/offline` | Sin conexión | Público |
-| `/p/[codigo]` | Enlace compartido. Sin ser socio no enseña nada del partido | Público |
+| `/p/[codigo]` | Enlace compartido, con el código de quien juega o el identificador del partido. Sin ser socio solo se ve la vista previa | Público |
 | `/baja/[id]` | Decir por qué se ha borrado la cuenta | Público, con el enlace del correo. Una vez, 30 días |
 | `/alta` | Solicitud y su estado | Sesión |
 | `/nivel` | Cuestionario | Sesión, con la solicitud ya enviada |
@@ -52,6 +52,7 @@
 | Ruta | Qué hace | Acceso |
 |---|---|---|
 | `GET /auth/callback` | Vuelta de Google: abre la sesión | Público, con intento válido |
+| `GET /p/[codigo]/imagen` | La vista previa del partido, en PNG | Público, con enlace válido y límite de uso |
 | `GET /app/foto/[id]` | Foto de un socio | Socio |
 | `GET /app/avisos/[id]` | Marca un aviso leído y abre su pantalla | Socio |
 | `GET /app/partidos/[id]/calendario` | El partido en un archivo `.ics` | Jugador, mientras está por jugar |

@@ -8,7 +8,7 @@
 | RNF-02 | Un cambio se guarda entero o no se guarda | Cumple |
 | RNF-03 | Dos personas a la vez no ocupan la misma plaza | Cumple |
 | RNF-04 | El estado es correcto aunque la tarea de plazos no corra | Cumple |
-| RNF-05 | Sin alta aprobada no se obtienen datos de socios | Cumple |
+| RNF-05 | Sin alta aprobada no se obtienen datos de socios, salvo las iniciales y el nivel en la vista previa de un enlace compartido | Cumple |
 | RNF-06 | Las horas son siempre las de Madrid, también en los cambios de hora | Cumple |
 | RNF-07 | Cobertura mínima en la lógica: 80 % de líneas y 75 % de ramas | Cumple, lo exige `npm test` |
 | RNF-08 | Borrar la cuenta elimina los datos personales, también de las copias internas | Cumple |

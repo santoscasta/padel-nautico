@@ -52,6 +52,7 @@ GitHub la apaga tras 60 días sin cambios en el repositorio. Para encenderla: Ac
 | `[baja]` | Falló el correo o la respuesta de una baja |
 | `[copias]` | No se pudo borrar una copia caducada |
 | `[sesión]` | Falló la renovación de una sesión |
+| `[vista previa]` | No se pudo leer el partido de un enlace: sale la imagen general |
 | `[salud]` | La app no llegó a la base al comprobar su estado |
 | `[mensajes]` | El mensaje se guardó, pero falló su aviso |
 | `[entrada]` | Falló una entrada con Google |

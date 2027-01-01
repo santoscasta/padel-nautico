@@ -22,7 +22,7 @@ Las reglas y los plazos exactos están en [Reglas de negocio](reglas-de-negocio.
 | RF-10 | Ver los partidos de hoy a siete días y cuáles encajan | `src/app/app/page.tsx` |
 | RF-11 | Crear un partido abierto o privado, con nivel, tipo y amistoso | `src/app/app/partidos/nuevo` |
 | RF-12 | Unirse eligiendo plaza, cambiar de plaza y darse de baja | `src/lib/domain/commands.ts` |
-| RF-13 | Compartir un partido con un enlace que no enseña datos, y añadirlo al calendario | `src/app/p/[codigo]`, `src/lib/view/match-ics.ts` |
+| RF-13 | Compartir un partido con un enlace cuya vista previa enseña la pista, sin nombres ni fotos, y añadirlo al calendario | `src/app/p/[codigo]`, `src/lib/view/preview.ts`, `match-ics.ts` |
 | RF-14 | Cambiar la hora, abrir a todos o cancelar, si se es organizador | `src/lib/domain/commands.ts` |
 | RF-15 | Encargarse de reservar y apuntar la pista y su titular | `src/lib/domain/commands.ts` |
 | RF-16 | Repetir un partido jugado e invitar a los otros tres | `src/lib/service/seats.ts` |
