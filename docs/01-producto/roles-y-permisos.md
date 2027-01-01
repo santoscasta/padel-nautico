@@ -39,10 +39,13 @@ El alta de un superadministrador se aprueba sola.
 | `horas`: horas de los turnos | — | Sí | Sí |
 | `partidos`: cancelar partidos y quitar jugadores | — | Sí | Sí |
 | `torneos`: competiciones | — | Sí | Sí |
-| `cargos`: nombrar gestores y administradores | — | — | Sí |
+| `cargos`: nombrar gestores y administradores, y ver el historial | — | — | Sí |
 
 - El **superadministrador** sale de la variable `ADMIN_EMAILS`. No se guarda en la base de datos ni se cambia en la app.
 - Los demás cargos se guardan en `club_members.role`.
+- Cada cambio hecho desde Administración queda en el **historial**: quién, qué, a quién y cuándo. Solo lo ve el
+  superadministrador. Se guarda un año.
+- Las **novedades** de administración se enseñan solo a quien tiene el permiso de esa parte.
 - Un cambio de cargo vale desde la siguiente petición, y la persona recibe un aviso.
 
 ## Dentro de un partido
@@ -54,7 +57,9 @@ El alta de un superadministrador se aprueba sola.
 | Leer y escribir mensajes | Sí | Sí | **No**, salvo que juegue |
 | Apuntar la pista o encargarse de ella | Sí | Sí | — |
 | Apuntar o contestar el resultado | Sí, si le toca | Sí, si le toca | — |
-| Cambiar la hora o abrir a todos | — | Sí | — |
+| Cambiar la hora, las condiciones o abrir a todos | — | Sí | — |
+| Cambiar las posiciones de los cuatro, antes del resultado | Sí | Sí | — |
+| Añadirlo a su calendario | Sí | Sí | — |
 | Cancelar | — | Sí | Con permiso `partidos` y motivo |
 | Quitar a un jugador | — | — | Con permiso `partidos` y motivo |
 

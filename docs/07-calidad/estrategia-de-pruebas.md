@@ -9,19 +9,21 @@
 | Base de datos | Migraciones y SQL de verdad | PGlite | `src/lib/store/__tests__` |
 | Lo que se enseña | Textos, listas y orden | Vitest | `src/lib/view/__tests__` |
 | Piezas | Marcado y accesibilidad básica | Vitest | `src/components/**/__tests__`, `src/app/**/__tests__` |
-| Recorridos | De punta a punta en el navegador | **A mano**, en la muestra | [Plan de pruebas](plan-de-pruebas.md) |
+| Recorridos | De punta a punta en un navegador, con tamaño de móvil | Playwright | `e2e` |
+| Lo demás | Lo que no cubren los recorridos | **A mano**, en la muestra | [Plan de pruebas](plan-de-pruebas.md) |
 
 La mayor parte del esfuerzo está en las reglas: es donde un error mueve un nivel o deja a alguien sin plaza.
 
-## Estado a 31 de diciembre de 2026
+## Estado a 1 de enero de 2027
 
 | Medida | Valor | Mínimo exigido |
 |---|---|---|
-| Pruebas | 667 en 87 archivos, todas pasan | — |
-| Sentencias | 95,3 % | 80 % |
-| Líneas | 97,2 % | 80 % |
-| Funciones | 93,8 % | 80 % |
-| Ramas | 87,8 % | 75 % |
+| Pruebas | 825 en 114 archivos, todas pasan | — |
+| Recorridos | 7, todos pasan | Todos |
+| Sentencias | 95,8 % | 80 % |
+| Líneas | 97,5 % | 80 % |
+| Funciones | 94,4 % | 80 % |
+| Ramas | 88,9 % | 75 % |
 
 La cobertura se mide **solo en la lógica** (`domain`, `service`, `store`, `view`, `auth` y utilidades). No incluye pantallas
 ni acciones de servidor. La lista exacta está en `vitest.config.mts`.
@@ -48,10 +50,31 @@ npm run typecheck
 npm run build
 ```
 
+```bash
+npm run e2e
+```
+
+`npm run e2e` necesita la app compilada. La arranca con datos inventados en el puerto 3211. La primera vez hay que instalar el
+navegador con `npx playwright install chromium`.
+
+## Recorridos automáticos
+
+`e2e/recorridos.spec.ts`:
+
+| Recorrido | Qué comprueba |
+|---|---|
+| Alta | Una persona la pide, una gestora la aprueba y entra con su nivel |
+| Quiero jugar | Se propone un partido, se guardan tres plazas y una persona invitada acepta |
+| Pareja | Entra quien se une y la otra persona recibe su plaza |
+| Pista | Quien reserva apunta el número y lo ven los demás |
+| Resultado | Se apunta, la otra pareja confirma y cambia el nivel |
+| Condiciones | El organizador las cambia y nadie pierde su plaza |
+| Posiciones | Un jugador cambia las parejas y los demás lo ven |
+
 ## Integración continua
 
-`.github/workflows/ci.yml` pasa lint, tipos y pruebas en cada petición de cambio hacia `main`, en `main` y en las ramas
-`feat/**`. **No compila la app ni prueba recorridos**: eso se hace en local antes de unir.
+`.github/workflows/ci.yml` pasa lint, compilación, tipos, pruebas y recorridos en cada petición de cambio hacia `main`, en
+`main` y en las ramas `feat/**`. Si falla un recorrido, guarda sus capturas 7 días en el trabajo, como `recorridos`.
 
 ## Cómo escribir una prueba
 
@@ -63,7 +86,8 @@ npm run build
 
 ## Qué falta
 
-1. Recorridos automáticos de punta a punta para entrar, unirse, darse de baja y apuntar un resultado.
-2. `npm run build` en la integración continua.
-3. Comprobación automática de accesibilidad.
-4. Comparación automática de capturas.
+1. Recorridos automáticos de la baja, la lista de espera y las competiciones.
+2. La entrada con Google: los recorridos usan los perfiles de la demostración.
+3. Otros navegadores: hoy solo Chromium.
+4. Comprobación automática de accesibilidad.
+5. Comparación automática de capturas.

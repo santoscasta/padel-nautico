@@ -104,7 +104,7 @@ aparte, en su propia línea: «Pista pendiente», «Pista 2 reservada» o «No h
 |---|---|---|
 | Faltan jugadores | Falta 1, Faltan 2 | Oro |
 | Cuatro jugadores | Completo | Césped con pista; cielo sin ella |
-| Plaza guardada para la lista de espera | Avisando a la lista | Cielo |
+| Plaza guardada mientras alguien contesta | Esperando respuesta | Cielo |
 | Cruce con respuestas pendientes | Falta 1 respuesta | Oro |
 | Jugado, sin resultado | Falta el resultado. En un amistoso, Jugado | Cielo. En un amistoso, niebla |
 | Esperando respuesta | Por confirmar, En revisión | Cielo |

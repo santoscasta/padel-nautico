@@ -4,7 +4,8 @@
 
 1. Lee la [documentación](docs/README.md) de la parte que vas a tocar.
 2. Lee la guía de Next.js 16 en `node_modules/next/dist/docs/`: cambia cosas respecto a versiones anteriores.
-3. Arranca la app con datos inventados:
+3. Usa Node 26, la versión de `.nvmrc`.
+4. Arranca la app con datos inventados:
 
 ```bash
 npm install
@@ -26,11 +27,12 @@ PALA_DEMO=1 npm run dev
 1. Escribe la prueba y comprueba que falla.
 2. Haz el cambio más pequeño que la pasa.
 3. Míralo en móvil y en ordenador.
-4. Actualiza la documentación afectada y `CHANGELOG.md`.
+4. Actualiza la documentación afectada y `CHANGELOG.md`. Si lo notan los socios, también las Novedades, en
+   `src/lib/view/news.ts`.
 5. Pasa las comprobaciones:
 
 ```bash
-npm run lint && npm run typecheck && npm test && npm run build
+npm run lint && npm run typecheck && npm test && npm run build && npm run e2e
 ```
 
 6. Abre una petición de cambio que diga qué cambia, por qué y cómo se ha probado.

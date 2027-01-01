@@ -14,6 +14,8 @@ flowchart TD
     app --> ficha["/app/partidos/[id] · Ficha"]
     ficha --> resultado["…/resultado"]
     app --> avisame["/app/avisame"]
+    app --> quiero["/app/quiero · Quiero jugar"]
+    quiero --> ficha
     app --> comp["/app/competiciones"]
     comp --> compid["…/[id] · Competición"]
     compid --> cruce["…/cruces/[cruce]"]
@@ -27,7 +29,7 @@ flowchart TD
     perfil --> admin["/app/admin"]
 ```
 
-`/privacidad` y `/offline` se abren sin sesión. La lista completa, con su acceso, está en
+`/privacidad`, `/offline` y `/baja/[id]` (el enlace del último correo) se abren sin sesión. La lista completa, con su acceso, está en
 [Rutas y pantallas](../04-frontend/rutas-y-pantallas.md).
 
 ## Navegación
@@ -36,6 +38,7 @@ flowchart TD
 |---|---|---|
 | Principal | Barra inferior: Partidos, Crear, Mis partidos, Perfil | Cabecera, con «Crear partido» como botón |
 | Torneos y liga | Dentro de Partidos | En la cabecera |
+| Novedades | Megáfono junto a la campana, con un punto si hay algo sin leer | Igual |
 | Avisos | Campana con contador | Campana con contador |
 | Administración | En Perfil | En la cabecera, con lo pendiente |
 
@@ -72,6 +75,24 @@ flowchart LR
     j --> k[Un rival confirma]
     k --> l[Cambia el nivel]
 ```
+
+Hasta que se apunta el resultado, los jugadores pueden cambiar las posiciones y las parejas.
+
+### Empezar sin partido: «Quiero jugar»
+
+```mermaid
+flowchart LR
+    a[Marcar días libres] --> b{¿Hay tres personas más?}
+    b -- no --> c[Aviso cuando las haya]
+    c --> d
+    b -- sí --> d[Elegir la hora]
+    d --> e[Partido con tres plazas guardadas]
+    e --> f{¿Aceptan?}
+    f -- sí --> g[Partido completo]
+    f -- no --> h[Plaza para cualquiera]
+```
+
+Se entra desde Partidos y desde un día vacío. Nunca se dice quién más lo ha marcado.
 
 ## Flujo 3: alguien se cae
 

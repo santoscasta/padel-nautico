@@ -1,10 +1,11 @@
 # Acciones de servidor
 
-Inventario de `src/app/actions`. Todas devuelven `Result`, salvo las de sesión y
+Inventario de `src/app/actions`: 73 acciones. Todas devuelven `Result`, salvo las de sesión y
 `deleteAccount` cuando acaba bien, que redirigen. Cómo funcionan:
 [Guía de backend](guia-backend.md).
 
-**Permiso:** *Sesión* (`asViewer`), *Socio* (`asMember`) o el permiso del cargo (`asStaff`).
+**Permiso:** *Sesión* (`asViewer`), *Socio* (`asMember`) o el permiso del cargo (`asStaff`). Las de cargo quedan en el
+historial.
 
 ## Partidos
 
@@ -13,8 +14,9 @@ Inventario de `src/app/actions`. Todas devuelven `Result`, salvo las de sesión 
 | Acción | Qué hace | Permiso |
 |---|---|---|
 | `createMatch` | Crea un partido | Socio |
-| `joinMatch` | Se une en una plaza | Socio |
+| `joinMatch` | Se une en una plaza, solo o guardando la de al lado a su pareja | Socio |
 | `moveSeat` | Cambia de plaza | Socio |
+| `arrangeSeats` | Cambia las posiciones de los cuatro | Socio |
 | `leaveMatch` | Se da de baja | Socio |
 | `takeCharge` | Se encarga de la pista | Socio |
 | `setCourt` | Apunta la pista y su titular | Socio |
@@ -22,6 +24,7 @@ Inventario de `src/app/actions`. Todas devuelven `Result`, salvo las de sesión 
 | `clearCourt` | Quita la pista apuntada | Socio |
 | `changeTime` | Cambia la hora | Socio |
 | `openToAll` | Abre un privado a los socios | Socio |
+| `editConditions` | Cambia nivel, tipo y si es amistoso | Socio |
 | `cancelMatch` | Cancela su partido | Socio |
 | `sendResult` | Apunta el resultado o propone otro | Socio |
 | `answerResult` | Confirma, acepta o rechaza el resultado | Socio |
@@ -38,11 +41,13 @@ Inventario de `src/app/actions`. Todas devuelven `Result`, salvo las de sesión 
 | `waitForSeat` | Entra en la lista de espera | Socio |
 | `stopWaiting` | Sale de la lista o rechaza la plaza | Socio |
 | `declineInvite` | Rechaza una invitación | Socio |
-| `inviteCompanions` | Invita a compañeros | Socio |
-| `setMute` | Silencia o vuelve a permitir a alguien | Socio |
+| `inviteCompanions` | Invita a compañeros o a gente con quien ha jugado | Socio |
+| `setMute` | Silencia a quien le ha invitado, o vuelve a permitirle | Socio |
 | `saveCompanions` | Guarda compañeros | Socio |
 | `removeCompanion` | Quita a un compañero | Socio |
 | `saveAvailability` | Guarda «Avísame» | Socio |
+| `saveWishes` | Guarda los días de «Quiero jugar» | Socio |
+| `proposeMatch` | Crea el partido y guarda plaza a tres personas | Socio |
 | `reportAbsences` | Marca quién no vino, o lo deshace | Socio |
 | `dismissAbsence` | Descarta una ausencia | `socios` |
 
@@ -86,8 +91,9 @@ Inventario de `src/app/actions`. Todas devuelven `Result`, salvo las de sesión 
 |---|---|---|
 | `requestAccess` | Pide el alta | Sesión |
 | `saveLevel` | Guarda el cuestionario | Sesión |
-| `deleteAccount` | Borra su cuenta | Sesión |
+| `deleteAccount` | Borra su cuenta y, si recibía correos, le pregunta por qué | Sesión |
 | `setMail` | Enciende o apaga los correos | Socio |
+| `setQuiet` | Elige qué temas de avisos recibe | Socio |
 | `setGender` | Cambia el tipo de partido | Socio |
 | `savePhoto` | Guarda su foto | Socio |
 | `removePhoto` | Quita su foto | Socio |
@@ -111,6 +117,14 @@ Inventario de `src/app/actions`. Todas devuelven `Result`, salvo las de sesión 
 | `keepDevice` | Los mantiene al volver a entrar | Socio |
 | `removeDevice` | Los apaga | Socio |
 | `testDevice` | Envía una prueba | Socio |
+
+## Baja
+
+`src/app/actions/farewell.ts`
+
+| Acción | Qué hace | Permiso |
+|---|---|---|
+| `sendLeaveReason` | Guarda por qué se fue, sin nombre | Público, con un enlace válido y límite de uso |
 
 ## Sesión
 

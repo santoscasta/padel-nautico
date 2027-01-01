@@ -11,6 +11,7 @@
 | `/privacidad` | Privacidad | Público |
 | `/offline` | Sin conexión | Público |
 | `/p/[codigo]` | Enlace compartido. Sin ser socio no enseña nada del partido | Público |
+| `/baja/[id]` | Decir por qué se ha borrado la cuenta | Público, con el enlace del correo. Una vez, 30 días |
 | `/alta` | Solicitud y su estado | Sesión |
 | `/nivel` | Cuestionario | Sesión, con la solicitud ya enviada |
 | `/app` | Partidos por día | Socio |
@@ -19,6 +20,7 @@
 | `/app/partidos/[id]/resultado` | Apuntar o corregir el resultado | Jugador |
 | `/app/mis-partidos` | Tareas, próximos, en espera y jugados | Socio |
 | `/app/avisame` | Cuándo le viene bien jugar | Socio |
+| `/app/quiero` | «Quiero jugar»: días libres y propuestas | Socio |
 | `/app/avisos` | Avisos | Socio |
 | `/app/companeros` | Compañeros e invitaciones silenciadas | Socio |
 | `/app/competiciones` | Torneos y liga | Socio |
@@ -43,6 +45,7 @@
 | `equipo` | `cargos` |
 | `competiciones` | `torneos` |
 | `horas` | `horas` |
+| `historial` | `cargos` |
 
 ## Rutas sin pantalla
 
@@ -51,7 +54,9 @@
 | `GET /auth/callback` | Vuelta de Google: abre la sesión | Público, con intento válido |
 | `GET /app/foto/[id]` | Foto de un socio | Socio |
 | `GET /app/avisos/[id]` | Marca un aviso leído y abre su pantalla | Socio |
+| `GET /app/partidos/[id]/calendario` | El partido en un archivo `.ics` | Jugador, mientras está por jugar |
 | `GET /api/cron/plazos` | Plazos, envíos y limpieza | Con `CRON_SECRET` |
+| `GET /api/salud` | Si la app funciona: 200 o 503, y qué parte falla | Público |
 
 ## Parámetros de la dirección
 
@@ -59,7 +64,7 @@
 |---|---|---|
 | `dia` | `/app`, crear | Día elegido, `AAAA-MM-DD` |
 | `todos=1` | `/app` | Incluye los partidos que no encajan |
-| `c` | Ficha | Código del enlace de un partido privado |
+| `c` | Ficha | Código del enlace. Abre uno privado y, en uno abierto, salta el nivel |
 | `de` | Varias | De dónde se viene, para «Volver» |
 | `tarea` | Ficha | Tarea que hay que enseñar primero |
 | `repetir` | Crear | Partido que se repite |

@@ -16,6 +16,7 @@ Cada decisión importante tiene su ficha: qué se eligió, qué se descartó y q
 | [0009](0009-competicion-como-agregado.md) | La competición se guarda entera | Aceptada |
 | [0010](0010-pista-fuera-de-la-app.md) | La pista se apunta, no se reserva | Aceptada |
 | [0011](0011-despliegue-al-unir.md) | Se publica al unir a `main` | Aceptada |
+| [0012](0012-vigilancia-desde-github.md) | La web se vigila desde GitHub | Aceptada |
 
 ## Cuándo escribir una
 

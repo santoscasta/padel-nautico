@@ -6,6 +6,9 @@ Se pasa en la **versión de muestra** o en local, nunca con socios reales. Los d
 npm run build && npm run demo
 ```
 
+Siete recorridos ya se prueban solos en cada cambio: ver [Estrategia de pruebas](estrategia-de-pruebas.md). Esta lista cubre
+además lo que solo se ve mirando.
+
 ## Críticas: antes de publicar un cambio que las toque
 
 | ID | Recorrido | Resultado esperado |
@@ -26,6 +29,8 @@ npm run build && npm run demo
 | PM-14 | Leer los mensajes sin jugar ese partido | No se puede, tampoco como administrador |
 | PM-15 | Abrir una sección sin permiso | Un socio ve que la página no existe; alguien del equipo, su primera sección permitida |
 | PM-16 | Borrar la cuenta | Pierde el acceso y sale como «Socio dado de baja» |
+| PM-17 | Unirse en pareja y que la otra persona diga que no | La plaza queda libre para cualquiera |
+| PM-18 | Cambiar las parejas y que confirme quien antes era compañero | No puede: le toca al otro rival |
 
 ## Completas: antes de una entrega grande
 
@@ -41,8 +46,15 @@ npm run build && npm run demo
 | PM-27 | Ajustar un nivel con motivo | La persona recibe el aviso |
 | PM-28 | Activar los avisos en un móvil real | Llega el de prueba |
 | PM-29 | Instalar la app y quitar la conexión | Enseña la página sin conexión |
+| PM-30 | Marcar un día en «Quiero jugar» con gente disponible | Dice cuánta hay, sin nombres, y deja elegir la hora |
+| PM-31 | Proponer un partido y cancelarlo | No deja proponer otro para ese día |
+| PM-32 | Cambiar las condiciones a mixto con parejas que no cuadran | No deja y dice por qué |
+| PM-33 | Añadir un partido al calendario en un móvil real | Se abre con la hora de Madrid |
+| PM-34 | Apagar un tema de avisos | Sale en la campana y no en el móvil ni en el correo |
+| PM-35 | Abrir el historial como superadministrador y como administrador | El primero lo ve; el segundo no tiene esa sección |
+| PM-36 | Contestar el correo de baja dos veces | La segunda dice que el enlace ya no vale |
 
-PM-28 necesita un entorno con base de datos: la muestra no envía avisos ni correos.
+PM-36 y PM-28 necesitan un entorno con base de datos: la muestra no envía avisos ni correos.
 
 ## En cada pantalla que cambie
 

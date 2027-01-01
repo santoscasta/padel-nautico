@@ -7,7 +7,7 @@ Para que otra persona o equipo se haga cargo sin depender de quien lo hizo.
 1. Lee [Visión y alcance](../01-producto/vision-y-alcance.md) y [Arquitectura](../03-arquitectura/vision-general.md).
 2. Arranca la app en local: [Entornos](../08-operacion/entornos-y-despliegue.md).
 3. Recórrela con los ocho perfiles de la demostración.
-4. Pasa `npm run lint`, `npm run typecheck` y `npm test`.
+4. Pasa `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` y `npm run e2e`.
 
 ## Primera semana
 
@@ -22,7 +22,7 @@ Se entregan a mano, a nombre de cada persona. **Nunca se comparte una contraseñ
 
 | Servicio | Para qué | Permiso mínimo |
 |---|---|---|
-| GitHub | Código | Escritura, sin administración |
+| GitHub | Código y avisos de la vigilancia | Escritura, sin administración |
 | Railway | Servidor, base y variables | Miembro del proyecto |
 | Google Cloud | Entrada con Google | Edición de credenciales |
 | Resend | Correos | Miembro |
@@ -42,6 +42,8 @@ Se entregan a mano, a nombre de cada persona. **Nunca se comparte una contraseñ
 ## Lo que no es evidente
 
 - **Unir a `main` publica en producción**, también si solo cambia un documento.
+- La vigilancia se apaga sola tras 60 días sin cambios en el repositorio. Su correo llega solo a quien la creó: en un traspaso,
+  la persona nueva tiene que apagarla y encenderla.
 - Leer un partido puede escribir: antes de enseñarlo se aplican sus plazos.
 - La lógica supone **un solo servidor**.
 - `club_forget` no tiene vuelta atrás.

@@ -12,7 +12,7 @@ Todas las variables se ponen en el servicio de la app, en Railway. **Aquí no se
 | `CRON_SECRET` | No | Proteger la tarea de plazos | El servidor crea uno en cada arranque |
 | `RESEND_API_KEY` | No | Enviar correos | Solo hay avisos en la app y en el móvil |
 | `RESEND_FROM` | Con la anterior | Remitente, de un dominio verificado | No salen correos |
-| `PRIVACY_CONTACT` | Recomendada | Contacto de privacidad | La página avisa de que es provisional |
+| `PRIVACY_CONTACT` | Recomendada | Contacto de privacidad. Si es un correo, también recibe las sugerencias de la ventana de Novedades | La página avisa de que es provisional |
 | `PRIVACY_OWNER` | Recomendada | Responsable de los datos | Igual |
 | `REVIEW_CONTACT` | No | A quién reclama una persona suspendida | La pantalla dice que está sin definir |
 | `UPSTASH_REDIS_REST_URL` | No | Límite de uso compartido | Se usa la memoria |

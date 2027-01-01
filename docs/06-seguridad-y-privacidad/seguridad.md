@@ -20,6 +20,7 @@
 - Entrar **no da acceso**: alguien del equipo aprueba cada alta.
 - La sesión es un identificador aleatorio de 32 bytes, válido 90 días, en una cookie `HttpOnly`, `SameSite=Lax` y
   `Secure`. En la base solo está su huella SHA-256.
+- Al usar la app, la sesión vuelve a 90 días cuando le quedan menos de 60. Sin usarla, caduca entre los 60 y los 90 días.
 - Cerrar sesión la borra también en el servidor.
 - Los superadministradores salen de una variable de entorno, no de la base de datos.
 
@@ -29,6 +30,7 @@
 - Los cargos y sus permisos están en `src/lib/domain/roles.ts`. Ver [Roles y permisos](../01-producto/roles-y-permisos.md).
 - Lo que no existe y lo que no se puede ver responden igual.
 - Nadie se ajusta el nivel a sí mismo ni decide un resultado que le afecta.
+- Lo que se hace desde Administración queda en un historial que solo ve el superadministrador.
 
 ## Controles
 
@@ -46,6 +48,8 @@
 | Cambios simultáneos | Versión, transacción e índices únicos | `club_commit` |
 | Llamadas ajenas a la tarea de plazos | Secreto comparado en tiempo constante | `src/app/api/cron/plazos/route.ts` |
 | Datos guardados en el móvil | El service worker no guarda páginas ni respuestas | `public/sw.js` |
+| Que la ruta pública de estado cuente de más | Solo dice si funciona y qué parte falla | `src/app/api/salud/route.ts` |
+| Respuestas de baja falsas o repetidas | Enlace aleatorio de un solo uso, que caduca, y límite de uso | `src/app/actions/farewell.ts` |
 | Aparecer en buscadores | `X-Robots-Tag: noindex` | `next.config.ts` |
 
 ## Secretos
@@ -69,7 +73,8 @@
 - [ ] ¿La entrada se valida y tiene un tamaño máximo?
 - [ ] ¿Se envía al navegador solo lo que la persona puede ver?
 - [ ] ¿El registro queda libre de datos personales?
-- [ ] ¿Un dato nuevo se borra con la cuenta?
+- [ ] ¿Un dato nuevo se borra con la cuenta, también de las copias?
+- [ ] ¿Una acción de administración queda en el historial?
 - [ ] ¿`npm audit --omit=dev` sale limpio?
 
 ## Pendientes

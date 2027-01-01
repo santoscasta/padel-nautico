@@ -7,6 +7,7 @@
 | Avisos web (Apple, Google, Mozilla, Microsoft) | Avisos en el móvil | El aviso queda en la app |
 | Upstash (opcional) | Límite de uso compartido entre servidores | Se usa la memoria del servidor |
 | Railway | Servidor y base de datos | La app no está disponible |
+| GitHub Actions | Pruebas de cada cambio y vigilancia de la web | Nadie avisa de una caída. La app no lo nota |
 
 ## Google
 
@@ -28,6 +29,12 @@
 - Solo acepta direcciones de servicios conocidos (`src/lib/domain/device.ts`). Así nadie puede hacer que el servidor llame
   a una dirección interna.
 - El contenido viaja cifrado. Un dispositivo caducado se borra solo.
+
+## Vigilancia
+
+`.github/workflows/vigilancia.yml` pregunta tres veces por hora a `https://padelnautico.es/api/salud`. Si falla tres veces
+seguidas, con un minuto entre una y otra, el trabajo acaba en error y GitHub avisa por correo. La respuesta solo dice qué
+parte falla. Ver [ADR-0012](adr/0012-vigilancia-desde-github.md).
 
 ## Área de Socios
 

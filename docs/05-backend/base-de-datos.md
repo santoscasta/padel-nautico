@@ -17,7 +17,7 @@ El esquema se describe en [Modelo de datos](../03-arquitectura/modelo-de-datos.m
 | `PgStore` | Producción |
 | `MemoryStore` | Pruebas y muestra |
 
-Se reparten por áreas: `social`, `chat` y `competitions` tienen sus propios archivos.
+Se reparten por áreas: `social`, `chat`, `competitions` y `farewells` tienen sus propios archivos.
 
 ## Migraciones
 
@@ -28,6 +28,7 @@ Se reparten por áreas: `social`, `chat` y `competitions` tienen sus propios arc
 3. Borra las copias internas caducadas.
 4. Si hay algo pendiente y no es la primera vez, **copia las tablas** en un esquema `respaldo_…`.
 5. Aplica cada archivo en su propia transacción.
+6. Borra de las copias a quien haya borrado su cuenta mientras se hacían.
 
 Si una migración falla, el servidor no arranca.
 
@@ -37,7 +38,7 @@ Si una migración falla, el servidor no arranca.
 2. **No cambies nunca una migración ya publicada.** Escribe otra.
 3. Hazla compatible con la versión anterior de la app: durante el despliegue pueden convivir.
 4. Si añades una columna a `club_matches`, revisa `club_commit`.
-5. Si guardas un dato personal, revisa `club_forget` y `club_purge`, y la [privacidad](../06-seguridad-y-privacidad/privacidad.md).
+5. Si guardas un dato personal, revisa `club_forget`, `club_forget_copies` y `club_purge`, y la [privacidad](../06-seguridad-y-privacidad/privacidad.md).
 6. Añade la prueba en `src/lib/store/__tests__`. PGlite aplica las migraciones de verdad.
 7. Actualiza las dos versiones del almacén.
 

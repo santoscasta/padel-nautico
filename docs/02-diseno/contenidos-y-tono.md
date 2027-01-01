@@ -39,9 +39,20 @@ Un compañero del club que sabe cómo va la cosa: claro, breve y sin alboroto.
 - «Área de Socios» para la web del club.
 - «Iniciativa de socios», nunca «app oficial».
 - No se dice por qué **otra persona** no puede jugar.
+- Una plaza guardada: «Esperando respuesta», sin decir de quién.
+- «Quiero jugar» dice cuánta gente hay, nunca quién.
+
+## Novedades
+
+Cada publicación que se nota lleva su entrada en `src/lib/view/news.ts`, con la fecha real:
+
+- Lo que sirve a cualquier socio va en `items`, en una frase que diga qué puede hacer.
+- Lo interno o de Administración va en `staff`, con el permiso que hace falta para leerlo.
+- El título lo leen todos: no habla de lo interno.
 
 ## Correos
 
 - El asunto es la primera frase del aviso.
 - Un solo botón: «Abrir en Pádel Náutico».
 - El de bienvenida tiene diseño propio (`src/lib/service/welcome-html.ts`).
+- El de despedida pregunta por qué se va la persona. Su botón es «Decir por qué me voy» y dice que es el último.

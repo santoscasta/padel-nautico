@@ -21,6 +21,8 @@ erDiagram
     club_sessions |o--o{ club_devices : "mientras dure"
     club_members ||--o| club_photos : sube
     club_members ||--o| club_availability : marca
+    club_members ||--o{ club_wishes : "quiere jugar"
+    club_members ||--o{ club_admin_log : "hace o recibe"
     club_members ||--o{ club_companions : guarda
     club_members ||--o{ club_mutes : silencia
     club_matches ||--o{ club_absences : registra
@@ -35,6 +37,8 @@ erDiagram
         text gender
         numeric elo
         int rated
+        timestamptz privacy_at
+        text_array quiet
     }
     club_matches {
         uuid id PK
@@ -68,6 +72,8 @@ erDiagram
 `club_competitions` guarda la competición entera en `state`. Sus cruces se enlazan con los partidos desde
 `club_matches.extra → fixture`, no con una clave foránea.
 
+`club_farewells` y `club_leave_reasons` no están en el diagrama a propósito: nada las une con una persona.
+
 ## Tablas
 
 | Tabla | Contenido |
@@ -83,17 +89,25 @@ erDiagram
 | `club_devices` | Dispositivos con avisos activados |
 | `club_photos` | Foto reducida, de 1 MB como mucho |
 | `club_availability` | Franjas de «Avísame» |
+| `club_wishes` | Días sueltos de «Quiero jugar» y si ya se avisó |
 | `club_companions`, `club_mutes` | Listas privadas de cada persona |
 | `club_absences` | Quién no se presentó, según quién |
 | `club_messages` | Mensajes de cada partido |
 | `club_competitions` | Torneos y liga |
-| `club_settings` | Ajustes: horas de los turnos y claves de los avisos |
+| `club_admin_log` | Historial de lo que hace el equipo |
+| `club_farewells` | Preguntas de baja sin contestar. El correo, solo hasta que sale o un día |
+| `club_leave_reasons` | Motivo, comentario y día. Sin persona |
+| `club_settings` | Ajustes: horas de los turnos, claves de los avisos y última pasada de la tarea |
 | `club_migrations` | Migraciones ya aplicadas |
+
+En `club_members`, `privacy_at` es cuándo se aceptó la privacidad y se declaró la mayoría de edad; en las cuentas antiguas
+no se sabe. `quiet` son los temas de avisos apagados.
 
 ## Qué hay en `extra`
 
 Datos del partido que solo se leen junto con él: lista de espera, turnos perdidos, invitaciones, personas quitadas,
-personas ya avisadas, momento de «Avísame», cruce y si es amistoso. El tipo es `MatchExtra`, en
+personas ya avisadas, momento de «Avísame», cruce, si es amistoso, quién lo propuso desde «Quiero jugar» y las parejas
+anteriores a cada cambio de posiciones. El tipo es `MatchExtra`, en
 `src/lib/domain/match.ts`. Su campo `repeatOf` no va aquí: tiene columna propia.
 
 ## Reglas que impone la base
@@ -116,6 +130,7 @@ Además hay comprobaciones de estados, rangos y tamaños en casi todas las colum
 | `club_notify` | Crea avisos y decide su canal |
 | `club_claim_mail`, `club_claim_push` | Reservan envíos sin que dos procesos cojan el mismo |
 | `club_forget` | Borra los datos de una persona y anonimiza lo jugado |
+| `club_forget_copies` | Lo mismo en las copias internas |
 | `club_purge` | Borra lo caducado |
 | `club_fixture_drift` | Encuentra partidos que no cuadran con su cruce |
 
@@ -135,5 +150,8 @@ Además hay comprobaciones de estados, rangos y tamaños en casi todas las colum
 | `008_bienvenida_a_todos.sql` | Correo de bienvenida, una sola vez |
 | `009_motivo_del_ajuste.sql` | Motivo del ajuste |
 | `010_mensajes.sql` | Mensajes del partido |
+| `011_colas_copias_e_historial.sql` | Reintentos, borrado en las copias e historial del equipo |
+| `012_motivo_de_baja.sql` | Por qué se va la gente |
+| `013_avisos_y_quiero_jugar.sql` | Temas de avisos y «Quiero jugar» |
 
 Cómo escribir una nueva: [Base de datos](../05-backend/base-de-datos.md).

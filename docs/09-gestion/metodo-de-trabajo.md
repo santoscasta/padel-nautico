@@ -57,6 +57,6 @@ Un cambio pequeño puede saltarse los pasos 2 y 3. Los pasos 5 y 8, nunca.
 | Un aviso | [Notificaciones](../05-backend/notificaciones.md) |
 | Un dato personal | [Privacidad](../06-seguridad-y-privacidad/privacidad.md) y la página `/privacidad` |
 | Una variable | [Configuración](../08-operacion/configuracion.md) y `.env.example` |
-| Algo que nota un socio | [Registro de cambios](../../CHANGELOG.md) |
+| Algo que nota un socio | [Registro de cambios](../../CHANGELOG.md) y Novedades (`src/lib/view/news.ts`) |
 
 La documentación se cambia en la misma petición que el código.

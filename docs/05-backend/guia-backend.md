@@ -25,7 +25,11 @@ Toda acción pasa por una de estas tres funciones:
 Las tres aplican un límite de **30 cambios por minuto y persona**, convierten los errores en un texto para la persona y,
 después de responder, vacían las colas de avisos.
 
-Las de entrar y salir (`session.ts`) son la excepción, porque aún no hay sesión o se está cerrando.
+`asStaff` exige además que cada acción diga qué ha cambiado, si ha cambiado algo, y lo guarda en el historial. Si el historial falla, el cambio se
+conserva y queda en el registro.
+
+Las de entrar y salir (`session.ts`) son la excepción, porque aún no hay sesión o se está cerrando. También la del motivo de
+la baja (`farewell.ts`): quien contesta ya no tiene cuenta.
 
 El inventario completo está en [Acciones de servidor](acciones-de-servidor.md).
 
@@ -47,12 +51,15 @@ Los textos de `RuleError` los lee un socio: escríbelos para esa persona.
 |---|---|
 | `matches.ts` | Crear, unirse, pista, cancelar y resultado. También `command` y `settleDue` |
 | `seats.ts` | Lista de espera, invitaciones y repetir |
-| `social.ts` | «Avísame», compañeros y ausencias |
+| `social.ts` | «Avísame», compañeros, silencios y ausencias |
+| `wishes.ts` | «Quiero jugar» y sus propuestas |
 | `chat.ts` | Mensajes |
 | `members.ts` | Alta, nivel, cuenta y administración de socios |
 | `competitions.ts` | Poner al día y guardar competiciones |
 | `competition-admin.ts`, `pairs.ts`, `fixtures.ts` | Dirigirlas, parejas y cruces |
 | `mail.ts`, `welcome.ts`, `push.ts` | Envíos |
+| `farewell.ts` | Motivo de la baja |
+| `health.ts` | Estado de la app, para la vigilancia |
 
 Reciben `Deps`: el almacén, la hora y los correos de los superadministradores. Las pruebas les pasan los suyos.
 
@@ -81,7 +88,8 @@ se cuente bien. **Solo vale con un servidor.**
 | Lanzarlo cada 5 minutos | `src/instrumentation.ts`, solo en Railway |
 | La ruta que se llama | `GET /api/cron/plazos` |
 
-La tarea pone al día los plazos, borra lo caducado y envía correos y avisos. Un partido que falla no detiene a los demás.
+La tarea, en este orden: pone al día los plazos, avisa a quien quería jugar, borra lo caducado, envía correos y avisos, y
+apunta que ha pasado. Un partido que falla no detiene a los demás. `/api/salud` mira esa última marca.
 
 ## Añadir una acción
 
@@ -89,7 +97,7 @@ La tarea pone al día los plazos, borra lo caducado y envía correos y avisos. U
 2. Escribe la regla como función pura.
 3. Añade el caso de uso en `src/lib/service`, con su prueba sobre `MemoryStore`.
 4. Si hace falta guardar algo nuevo, sigue [Base de datos](base-de-datos.md).
-5. Crea la acción: valida con Zod y usa `asMember` o `asStaff`.
+5. Crea la acción: valida con Zod y usa `asMember` o `asStaff`. Si es de administración, añade su tipo a `AdminAction`.
 6. Actualiza el inventario de acciones.
 
 ## Convenciones

@@ -19,6 +19,10 @@ El texto para los socios está en `/privacidad` (`src/app/privacidad/page.tsx`).
 | Partidos y resultados | Organizar y calcular el nivel | Según el partido |
 | Mensajes | Hablar entre jugadores | Solo los jugadores de ese partido |
 | Disponibilidad y compañeros | Avisar e invitar | Solo la persona |
+| Días de «Quiero jugar» | Juntar a cuatro | Solo la persona. Los demás ven cuánta gente hay, sin nombres |
+| Cuándo se aceptó la privacidad y se declaró la mayoría de edad | Poder demostrarlo | Ninguna pantalla lo enseña |
+| Cambios del equipo que afectan a una persona | Saber quién hizo qué | El superadministrador |
+| Motivo de la baja (opcional) | Mejorar | Quien ve el resumen, sin nombre y solo con el mes |
 | Ausencias | Detectar repeticiones | Administradores, salvo las suyas; quien la marca ve la que ha marcado |
 | Dispositivo | Enviar avisos | Nadie |
 
@@ -34,23 +38,31 @@ Lo aplica `club_purge`, desde la tarea de plazos.
 | Avisos | 90 días |
 | Disponibilidad apagada | 90 días |
 | Invitaciones y mensajes | 30 días después del partido |
+| Días de «Quiero jugar» | Hasta que pasan |
+| Historial del equipo | 365 días |
+| Motivo de la baja | 365 días |
+| Correo de quien se ha ido | Hasta que sale el último correo, o un día como mucho |
 | Ausencias | 180 días |
 | Solicitud rechazada sin corregir | 90 días |
 | Entrada con Google sin pedir el alta | 90 días, cuando ya no queda ninguna sesión abierta |
-| Sesión | 90 días |
-| Copia previa a una migración | 7 días, y se borra en el arranque siguiente |
+| Sesión | 90 días. Al usar la app vuelve a 90 cuando le quedan menos de 60 |
+| Copia previa a una migración | 7 días |
 | Lo demás | Hasta borrar la cuenta |
 
 ## Borrar la cuenta
 
 Cada persona lo hace en su perfil. `club_forget`:
 
-- borra su correo, foto, mensajes, avisos, dispositivos, listas, ausencias y cambios de nivel;
+- borra su correo, foto, mensajes, avisos, dispositivos, listas, ausencias, cambios de nivel y lo que el historial dice de ella;
+- hace lo mismo en las copias internas;
 - quita el acceso;
 - deja «Socio dado de baja» en los partidos y competiciones ya jugados, para no falsear los de los demás.
 
-**No se puede deshacer.** Una copia previa a una migración puede conservar esos datos hasta que caduque. No se usa para
-averiguar quién se fue.
+**No se puede deshacer.** En las copias quedan, sin nombre, el cargo y la fecha en que aceptó la privacidad, hasta que la copia
+caduca a los 7 días.
+
+Si recibía correos, se le manda uno último para preguntarle por qué se va. La respuesta se guarda sin nada que lleve a la
+persona y **no se usa para averiguar quién se fue**.
 
 ## Terceros
 

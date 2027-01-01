@@ -15,6 +15,7 @@ flowchart LR
     app -- identidad --> google[Google OpenID Connect]
     app -- correo --> resend[Resend]
     app -- avisos --> push[Apple, Google, Mozilla y Microsoft]
+    github[GitHub Actions] -- "¿funciona?" --> app
     socio -. reserva la pista por su cuenta .-> club[Área de Socios del club]
 ```
 
@@ -44,7 +45,7 @@ flowchart TB
 | Contenedor | Responsabilidad |
 |---|---|
 | Interfaz | Enseñar el estado y lanzar acciones. No decide reglas |
-| Service worker | Avisos y página sin conexión. No guarda datos de socios |
+| Service worker | Avisos, página sin conexión y archivos de la app. No guarda datos de socios |
 | Servidor | Sesión, permisos, reglas, envíos y plazos |
 | Postgres | Datos, restricciones únicas y guardado atómico |
 | Muestra | La misma app con datos inventados y sin base de datos |
@@ -124,6 +125,8 @@ sequenceDiagram
 | web-push | 4 | Avisos en el móvil |
 | sharp | 0.35 | Fotos e iconos |
 | Vitest y PGlite | 4 y 0.6 | Pruebas, también del SQL |
+| Playwright | 1 | Recorridos en el navegador |
+| Node.js | 26 | Servidor y herramientas |
 
 Las versiones exactas están en `package-lock.json`.
 
@@ -135,7 +138,8 @@ Las versiones exactas están en `package-lock.json`.
 | Límite | Consecuencia | Cuándo revisarlo |
 |---|---|---|
 | Un solo servidor | Los turnos por clave (`inTurn`) y el límite de uso por defecto viven en su memoria | Antes de poner un segundo |
-| La tarea de plazos vive en el servidor | Si se cae, se retrasan recordatorios y envíos | Si hace falta más garantía |
+| La tarea de plazos vive en el servidor | Si se cae, se retrasan recordatorios y envíos. La vigilancia lo detecta | Si hace falta más garantía |
+| La vigilancia depende de GitHub | GitHub la apaga tras 60 días sin cambios en el repositorio | Si el proyecto deja de moverse |
 | Datos, avisos y copias en la misma base | Perderla es perder también las copias internas | Ya: ver [Copias](../08-operacion/copias-y-recuperacion.md) |
 | Todas las páginas son dinámicas | La política de seguridad usa un valor por petición | Si el tráfico crece mucho |
 

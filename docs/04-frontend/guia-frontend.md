@@ -61,6 +61,7 @@ adelantarse sería mentir.
 | Día, filtro, sección y origen | Dirección (`?dia=`, `?todos=`, `?seccion=`, `?de=`) |
 | Formularios y hojas abiertas | `useState` |
 | Último día mirado | Memoria de la navegación |
+| Novedades ya leídas | `localStorage` del dispositivo |
 
 No hay biblioteca de estado global y no hace falta.
 
@@ -77,7 +78,7 @@ No hay biblioteca de estado global y no hace falta.
 | Petición | Qué hace |
 |---|---|
 | Abrir una página | Siempre a la red. Sin conexión, enseña `/offline` |
-| `/_next/static/` | De la copia guardada; esos archivos no cambian |
+| `/_next/static/` | De la copia guardada; esos archivos no cambian. Caben 150 y se tiran los más antiguos |
 | Todo lo demás | No interviene |
 
 **El service worker nunca guarda páginas, respuestas ni fotos:** llevan datos de socios. Si cambia lo que se guarda, sube el número de
@@ -102,3 +103,4 @@ En iPhone, los avisos necesitan la app añadida a la pantalla de inicio. La pant
 5. Si es una sección nueva, añádela a `src/lib/view/nav.ts`.
 6. Pasa la [lista de accesibilidad](../02-diseno/accesibilidad.md).
 7. Actualiza [Rutas y pantallas](rutas-y-pantallas.md).
+8. Si lo notan los socios, añade su entrada en `src/lib/view/news.ts`.

@@ -6,7 +6,8 @@
 |---|---|
 | **Cuándo** | Solo justo antes de aplicar una migración |
 | **Dónde** | En la misma base de datos, en un esquema `respaldo_…` |
-| **Cuánto dura** | 7 días. Se borra en el primer arranque posterior |
+| **Cuánto dura** | 7 días. La borra la tarea de plazos |
+| **Cuentas borradas** | Quien borra su cuenta desaparece también de las copias |
 | **Quién la hace** | `scripts/backup.mjs`, desde `npm start` |
 
 Producto decidió el 30 de diciembre de 2026 seguir así por ahora.
@@ -31,7 +32,8 @@ Hazlo con dos personas y sin prisa. **No se ha ensayado.**
    pg_dump "$DATABASE_URL" --format=custom --file=antes-de-recuperar.dump
    ```
 3. Localiza el esquema `respaldo_…` más reciente y compara el número de filas con las tablas actuales.
-4. Recupera **solo las tablas dañadas**, dentro de una transacción y respetando el orden de las claves.
+4. Recupera **solo las tablas dañadas**, dentro de una transacción y respetando el orden de las claves. Comprueba antes que no
+   devuelves los datos de alguien que ha borrado su cuenta.
 5. Comprueba recuentos y abre la app en local contra una copia, no contra la real.
 6. Vuelve a encender el servicio y haz la comprobación posterior.
 

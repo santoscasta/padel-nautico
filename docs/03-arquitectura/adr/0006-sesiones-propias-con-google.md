@@ -23,5 +23,7 @@ cookie que el navegador no puede leer. En la base solo se guarda su huella.
 ## Consecuencias
 
 - Una sesión se puede cerrar al momento.
+- Desde el 2027-01-01, la sesión vuelve a 90 días si se usa la app cuando le quedan menos de 60. Quien la usa no tiene que
+  volver a entrar.
 - Quien no tenga cuenta de Google no puede entrar.
 - Google solo dice quién es la persona. Que sea socia lo comprueba el equipo a mano.

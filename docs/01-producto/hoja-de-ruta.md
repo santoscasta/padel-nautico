@@ -13,6 +13,9 @@ No hay fechas comprometidas. El orden es una propuesta y lo decide Producto.
 | Revisión de UX de la web completa | [2026-12-30, revisión](../superpowers/specs/2026-12-30-revision-ux-web-completa-design.md) |
 | Mensajes del partido | [Chat del partido](../diseño/chat-partido.md) |
 | Resumen del club en Administración | [2026-12-31](../superpowers/specs/2026-12-31-analisis-admin-design.md) |
+| Reintento de envíos, historial del equipo y copias sin cuentas borradas | Sin diseño aparte |
+| Motivo de la baja y ventana de novedades | Sin diseño aparte |
+| «Quiero jugar», unirse en pareja, cambiar condiciones y posiciones, calendario, estadísticas y vigilancia | [2027-01-01](../superpowers/specs/2027-01-01-mejoras-enero-design.md) |
 
 ## Decisiones abiertas
 
@@ -31,17 +34,16 @@ No hay fechas comprometidas. El orden es una propuesta y lo decide Producto.
 
 1. Ver la disponibilidad real de las pistas, si el club ofrece una vía autorizada.
 2. Evolución mes a mes, horas de más demanda y socios que repiten, en el resumen.
-3. Que los partidos cancelados y los futuros no cuenten como jugados en el resumen.
-4. Un botón para borrar la solicitud cuando la han rechazado. Hoy se borra sola a los 90 días.
-5. Perfiles de menores, según lo que se decida.
+3. Un botón para borrar la solicitud cuando la han rechazado. Hoy se borra sola a los 90 días.
+4. Perfiles de menores, según lo que se decida.
+5. Descargar los datos propios.
 
 ### Técnica
 
 1. **Copias de seguridad diarias y fuera de la base de datos.** Ver [Copias](../08-operacion/copias-y-recuperacion.md).
-2. Pruebas de extremo a extremo de los recorridos críticos, en cada cambio.
-3. Compilar la app en la integración continua.
-4. Alertas cuando la web o la tarea de plazos fallan.
-5. Medir el rendimiento real en móviles.
+2. Comprobación automática de accesibilidad en los recorridos.
+3. Medir el rendimiento real en móviles.
+4. Un aviso de caída que no dependa de GitHub.
 
 ## Descartado
 

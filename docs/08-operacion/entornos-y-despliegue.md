@@ -12,7 +12,7 @@ La muestra se duerme si nadie la usa: la primera visita tarda un poco. No envía
 
 ## Arrancar en local
 
-Hace falta Node 20 o posterior.
+Hace falta Node 26, la versión de `.nvmrc`.
 
 ```bash
 npm install
@@ -47,8 +47,8 @@ flowchart LR
     h --> i[Comprobar]
 ```
 
-1. Comprueba que la rama está al día con `main` y que las pruebas pasan.
-2. Compila en local con `npm run build`.
+1. Comprueba que la rama está al día con `main` y que las pruebas pasan. GitHub también compila y prueba los recorridos.
+2. Si lo notan los socios, añade su entrada en Novedades (`src/lib/view/news.ts`), con la fecha del día en que se publica.
 3. Si hay migración, léela otra vez. No tiene vuelta atrás automática.
 4. Pide el visto bueno de Producto y une.
 5. Espera a que Railway marque el despliegue como correcto.
@@ -60,6 +60,7 @@ flowchart LR
 - [ ] Se puede entrar con Google.
 - [ ] La lista de partidos carga.
 - [ ] El registro de Railway no enseña errores, y las migraciones constan como aplicadas.
+- [ ] `https://padelnautico.es/api/salud` responde `"ok":true`.
 - [ ] El cambio publicado se ve.
 
 ## Volver atrás

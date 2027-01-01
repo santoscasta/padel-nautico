@@ -25,3 +25,4 @@ ningún dispositivo, salvo los de la cuenta, que salen siempre.
 - El aviso en la app existe siempre.
 - Reservar envíos con `for update skip locked` evita que dos procesos cojan el mismo.
 - Los avisos de noche esperan a las 08:00, salvo los urgentes.
+- Desde el 2027-01-01, lo que se queda a medias porque el servidor se para se recupera solo.

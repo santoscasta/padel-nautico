@@ -34,12 +34,12 @@ Socios del club.
 | Alta con revisión manual y cuestionario de nivel | Consultar el censo del club |
 | Partidos abiertos, privados, amistosos y mixtos | Reservar o pagar la pista |
 | Lista de espera, invitaciones y repetir partido | Buscador de socios |
-| «Avísame si sale un partido» | Invitados que no son socios |
+| «Avísame» y «Quiero jugar»: cuánta gente hay, sin nombres | Invitados que no son socios |
 | Resultado con confirmación y revisión | Clasificación general de socios |
 | Torneos y liga por parejas | Torneos de un día: el club permite un turno por persona y día |
 | Mensajes entre los jugadores de un partido | Mensajes privados entre socios |
 | Avisos en la app, en el móvil y por correo | Publicidad y analítica de terceros |
-| Administración con tres cargos y resumen de datos | Menores de 18 años (ver [decisiones abiertas](hoja-de-ruta.md)) |
+| Administración con tres cargos, resumen e historial | Menores de 18 años (ver [decisiones abiertas](hoja-de-ruta.md)) |
 
 ## Público y perfiles
 
@@ -72,12 +72,14 @@ La app ya calcula estos números en **Administración → Resumen**, en agregado
 |---|---|
 | Socios activos | Si la comunidad crece |
 | Partidos en 30 y 90 días | Si se usa y si sube o baja |
+| Sin llegar a cuatro (%) | Cuántos partidos se pierden por falta de gente |
 | Pista reservada (%) | Si los partidos creados llegan a tener pista |
 | Con nivel medido (%) | Si el nivel se apoya en resultados y no solo en el cuestionario |
+| Por qué se van | Motivos de quienes borran su cuenta, sin nombres |
 
-**Ojo al leerlos:** los partidos y el porcentaje de pista cuentan todos los que tienen fecha desde hace 30 o 90 días,
-también los cancelados y los que aún no se han jugado.
+Solo cuentan los partidos jugados. «Sin llegar a cuatro» son los cancelados con menos de cuatro jugadores, sin contar cruces,
+sobre ellos más todos los jugados.
 
 No hay objetivos numéricos fijados. Proponerlos es una decisión de producto pendiente.
 
-Una tasa de partidos que llegan a jugarse, o de socios que repiten, **no se mide todavía**.
+Cuántos socios repiten **no se mide todavía**.

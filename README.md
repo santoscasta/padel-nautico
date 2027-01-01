@@ -25,7 +25,8 @@ Abre `http://localhost:3210` y entra como socia, con cualquiera de los tres carg
 
 ## Comprobaciones
 
-`npm run lint`, `npm run typecheck`, `npm test` (con cobertura mínima del 80 %; en ramas, del 75 %) y `npm run build`.
+`npm run lint`, `npm run typecheck`, `npm test` (con cobertura mínima del 80 %; en ramas, del 75 %), `npm run build` y, después,
+`npm run e2e`, que prueba siete recorridos en un navegador. Hace falta Node 26.
 `npm run icons` regenera los iconos, la imagen social y las imágenes de los correos.
 
 ## Cómo está hecha
