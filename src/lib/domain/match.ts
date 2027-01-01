@@ -51,9 +51,12 @@ export type MatchExtra = Readonly<{
   friendly: boolean;
   /** Quién lo propuso desde «Quiero jugar», guardando plazas: una vez por persona y día. */
   proposedBy: string | null;
+  /** Parejas que había antes de cada cambio de posiciones: de ellas depende quién puede confirmar el resultado. */
+  formerPairs: ReadonlyArray<readonly [string, string]>;
 }>;
 export const NO_EXTRA: MatchExtra = {
   waiting: [], missed: [], invites: [], barred: [], known: [], announceAt: null, repeatOf: null, fixture: null, friendly: false, proposedBy: null,
+  formerPairs: [],
 };
 
 export type Match = MatchExtra & Readonly<{
@@ -120,14 +123,13 @@ export function awaiting(m: Match): Readonly<{ ids: readonly [string, string]; u
 
 /**
  * Quien propone elige las parejas, así que solo cierra el resultado un rival de verdad: según esas parejas
- * y según las plazas. Si no, dos compañeros podrían ponerse de acuerdo contra los otros dos.
+ * y según las plazas, las de ahora y las de antes de cada cambio. Si no, dos compañeros podrían ponerse de acuerdo contra los otros dos.
  */
 export function canSeal(m: Match, id: string): boolean {
   const version = m.status === 'discutido' ? m.counter : m.proposal;
   if (!version || !awaiting(m)?.ids.includes(id)) return false;
-  const seats = teamsFromSeats(m);
-  const together = (t: Teams) => inTeam(t.a, version.by) === inTeam(t.a, id);
-  return !together(version.teams) && !(seats && together(seats));
+  const pairs = [version.teams.a, version.teams.b, ...pairsOf(m), ...m.formerPairs];
+  return !pairs.some((pair) => inTeam(pair, version.by) && inTeam(pair, id));
 }
 
 /** A quién le toca responder de verdad. Si nadie puede aceptar, a los dos: solo queda no estar de acuerdo. */
@@ -142,6 +144,13 @@ export const canBookCourt = (m: Match, now: number): boolean =>
 
 export const resultOpensAt = (m: Match): number => startOf(m) + RESULT_FROM_MS;
 export const resultClosesAt = (m: Match): number => startOf(m) + RESULT_WINDOW_MS;
+
+/** Las parejas ya formadas, aunque falte gente. */
+export const pairsOf = (m: Match): ReadonlyArray<readonly [string, string]> =>
+  ([[1, 2], [3, 4]] as const).flatMap(([x, y]) => {
+    const [one, other] = [slotAt(m, x), slotAt(m, y)];
+    return one && other ? [[one.memberId, other.memberId] as const] : [];
+  });
 
 export function teamsFromSeats(m: Match): Teams | null {
   const ids = SEATS.map((s) => slotAt(m, s)?.memberId);
@@ -165,6 +174,20 @@ export const kindFits = (kind: MatchKind, gender: Gender): boolean =>
 export const seatGender = (seat: Seat): Gender => (seat % 2 === 1 ? 'mujer' : 'hombre');
 export const seatFits = (kind: MatchKind, seat: Seat, gender: Gender): boolean =>
   kind !== 'mixto' || seatGender(seat) === gender;
+
+/** En un mixto, una pareja completa se coloca como quiera; quien espera pareja, en la plaza de su género. */
+export function pairsFit(kind: MatchKind, seats: ReadonlyArray<Gender | null>): boolean {
+  return kind !== 'mixto' || SEATS.every((s) => {
+    const [own, mate] = [seats[s - 1], seats[partnerSeat(s) - 1]];
+    return own === null || (mate === null ? seatGender(s) === own : own !== 'nd' && mate !== 'nd' && own !== mate);
+  });
+}
+/** Quien se queda sin pareja en un mixto pasa a la plaza de su género, para que la libre sea de quien falta. */
+export function loneSeats(m: Match, genderOf: (id: string) => Gender): Match {
+  if (m.kind !== 'mixto') return m;
+  const isLost = (p: Slot) => !slotAt(m, partnerSeat(p.seat)) && genderOf(p.memberId) !== 'nd' && !seatFits(m.kind, p.seat, genderOf(p.memberId));
+  return { ...m, players: m.players.map((p) => (isLost(p) ? { ...p, seat: partnerSeat(p.seat) } : p)) };
+}
 
 export type Joiner = Readonly<{ id: string; elo: number | null; level: Tenths | null; gender: Gender }>;
 

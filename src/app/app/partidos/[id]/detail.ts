@@ -4,6 +4,7 @@ import { canReportAbsence, type Absence } from '@/lib/domain/absences';
 import { inviteFor } from '@/lib/domain/access';
 import { canHold, heldUntil, isKept, seatsFor, waiterOf } from '@/lib/domain/waitlist';
 import { awaiting, canBookCourt, isFull, isPlayer, SEATS } from '@/lib/domain/match';
+import { canArrange } from '@/lib/domain/positions';
 import { isInFixture } from '@/lib/domain/fixture-match';
 import { hasLead } from '@/lib/domain/commands';
 import { bookingOpensAt, dayShort, momentText, startOf } from '@/lib/domain/time';
@@ -35,6 +36,10 @@ export type MatchDetail = Readonly<{
   /** Programado y sin empezar: todavía se puede cambiar. */
   editable: boolean;
   canBook: boolean;
+  /** Puede recolocar a quienes juegan. */
+  canArrange: boolean;
+  /** En un mixto, quién es mujer u hombre, para colocar las parejas. */
+  genders: Readonly<Record<string, Gender>>;
   bookingSteps: ReadonlyArray<string>;
   opens: string | null;
   booker: string;
@@ -163,6 +168,8 @@ export function detailOf(input: Input): MatchDetail {
     mustAnswer: isInFixture(m, me.id) && !inside && editable,
     view, tag: view.tag, status: m.status, dayText: dayShort(m.day), step: nextStepFor(m, me.id, now, { join: block, wait: waitBlock, inviter: social.inviter?.name }),
     code, isPlayer: inside, justJoined: now - (mySlot?.joinedAt ?? 0) < JUST_NOW_MS, isOrganizer: m.organizerId === me.id, isBooker: m.bookerId === me.id, isAdmin, editable,
+    canArrange: inside && canArrange(m),
+    genders: inside && m.kind === 'mixto' ? Object.fromEntries(m.players.map((p) => [p.memberId, people.get(p.memberId)?.gender ?? 'nd'])) : {},
     canBook: canBookCourt(m, now), bookingSteps: bookingSteps(m), opens: now < bookingOpensAt(m.day) ? momentText(bookingOpensAt(m.day)) : null,
     booker: nameOf(m.bookerId), organizer: nameOf(m.organizerId),
     court: {

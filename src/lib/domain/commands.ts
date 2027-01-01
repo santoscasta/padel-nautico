@@ -3,7 +3,7 @@ import { closeSeats, holderReminder, notify, playerIds, when, type Ctx } from '.
 import { dateDropped, isInFixture, isOwnSeat, TEXT_FIXTURE } from './fixture-match';
 import type { LevelRange } from './level';
 import {
-  canBookCourt, COURTS, freeSeats, isFull, seatFits, seatGender, isPlayer, type Match, type MatchKind, type NoticeDraft, type Outcome, partnerSeat, type Seat, type Slot, slotAt, TEXT_FULL,
+  canBookCourt, COURTS, freeSeats, isFull, loneSeats, seatFits, seatGender, isPlayer, type Match, type MatchKind, type NoticeDraft, type Outcome, partnerSeat, type Seat, type Slot, slotAt, TEXT_FULL,
 } from './match';
 import { turnLimit } from './notice-push';
 import { hopefulIds } from './notices';
@@ -100,7 +100,8 @@ export function moveSeat(m: Match, actor: string, seat: Seat, ctx: Ctx): Outcome
   fitsSeat(m, actor, seat, ctx);
   need(freeSeats(m).includes(seat), 'Esa plaza se acaba de ocupar. Elige otra.');
   notKept(m, actor, seat);
-  const match: Match = { ...m, players: m.players.map((p) => (p.memberId === actor ? { ...p, seat } : p)) };
+  const moved: Match = { ...m, players: m.players.map((p) => (p.memberId === actor ? { ...p, seat } : p)) };
+  const match = loneSeats(moved, (id) => ctx.person(id).gender);
   const isHosting = m.waiting.some((w) => w.by === actor && w.until !== null);
   need(!isHosting || freeSeats(match).includes(partnerSeat(seat)), 'Guardas plaza a tu pareja. Elige un sitio con la plaza de al lado libre.');
   return only(match);
@@ -111,7 +112,7 @@ const oldest = (players: ReadonlyArray<Slot>): Slot =>
 
 function removePlayer(m: Match, gone: string, ctx: Ctx): Outcome {
   if (m.fixture) return only(dateDropped(m));
-  const players = m.players.filter((p) => p.memberId !== gone);
+  const { players } = loneSeats({ ...m, players: m.players.filter((p) => p.memberId !== gone) }, (id) => ctx.person(id).gender);
   if (players.length === 0) {
     const empty: Match = { ...closeSeats(m), players, status: 'cancelado', reason: 'Se quedó sin jugadores.' };
     return only(empty, notify(empty, hopefulIds(m), 'cancelado', `Se ha cancelado el partido del ${when(m)}.`, true));
