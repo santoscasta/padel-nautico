@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { inviteFor, joinBlock, waitBlock } from '@/lib/domain/access';
+import { inviteFor, joinBlock, passText, waitBlock } from '@/lib/domain/access';
 import { notFound } from 'next/navigation';
 import { PushPrompt } from '@/components/push/PushPrompt';
 import { ScoreCard } from '@/components/match/ScoreCard';
@@ -37,10 +37,10 @@ async function backTo(store: Store, de: string | null, day: string): Promise<Ori
 }
 
 export default async function MatchPage({ params, searchParams }: PageProps<'/app/partidos/[id]'>) {
-  const { member: me, role } = await requireActive();
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const { member: me, role } = await requireActive(`/app/partidos/${encodeURIComponent(id)}`);
   const isAdmin = can(role, 'partidos');
   const reviews = can(role, 'resultados');
-  const [{ id }, query] = await Promise.all([params, searchParams]);
   const deps = await freshDeps();
   const { store, now: clock } = deps;
   const match = UUID.test(id) ? await store.getMatch(id) : null;
@@ -65,7 +65,7 @@ export default async function MatchPage({ params, searchParams }: PageProps<'/ap
   const opts = { now, busyThatDay: mine.some((m) => m.day === match.day && m.id !== match.id), hasLink: code === match.code };
   const block = inside ? null : joinBlock(match, who, opts);
   const detail = detailOf({
-    match, people, me, isAdmin, now, block, waitBlock: inside ? null : waitBlock(match, who, opts), code, hours, taken,
+    match, people, me, isAdmin, now, block, waitBlock: inside ? null : waitBlock(match, who, opts), pass: inside ? null : passText(match, who, opts), code, hours, taken,
     companions, partners, hopeful, reported, repeated, mutes, from: one(query.de),
     chat: inside ? chatView({ match, messages, people, viewerId: me.id, now, isNew: unread.some((u) => u.memberId === me.id) }) : null,
   });

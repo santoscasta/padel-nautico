@@ -16,6 +16,7 @@ export const NEWS: ReadonlyArray<Release> = [
       'En «Quiero jugar» marcas tus días libres. Si hay tres personas más de tu nivel, eliges la hora y les guardamos plaza.',
       'Únete en pareja: entras tú y le guardamos la otra plaza a quien elijas hasta que conteste.',
       'Si organizas un partido, puedes cambiar el nivel, quién juega o si cuenta para el nivel. Nadie pierde su plaza.',
+      'Envía el enlace de tu partido a quien quieras: podrá entrar aunque no sea de ese nivel.',
       'Invita también a gente con la que ya has jugado, aunque no la tengas guardada.',
       'Añade el partido a tu calendario y compártelo desde cualquier app de tu móvil.',
       'Después de cada resultado ves por qué ha cambiado tu nivel, y en tu perfil, tus estadísticas.',

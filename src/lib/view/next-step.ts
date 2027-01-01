@@ -105,6 +105,17 @@ export function isMyTurn(m: Match, me: string, now: number): boolean {
   return responders(m).includes(me);
 }
 
+/** El enlace de quien juega deja entrar aunque no se cumplan las condiciones. El de los demás solo lleva a la ficha. */
+export const shareUrl = (m: Match, app: string, isInside: boolean): string =>
+  (isInside ? `${app}/p/${m.code}` : `${app}/app/partidos/${m.id}`);
+
+/** Qué decir a quien comparte, si el partido pone condiciones que el enlace se salta. */
+export function shareHint(m: Match, isInside: boolean): string | null {
+  if (!isInside || m.visibility !== 'abierto') return null;
+  if (m.kind === 'femenino' || m.kind === 'masculino') return 'Quien tenga este enlace puede entrar aunque no cumpla las condiciones.';
+  return isAnyLevel(m.range) ? null : 'Quien tenga este enlace puede entrar aunque no sea de ese nivel.';
+}
+
 export function shareText(m: Match, day: string, link: string): string {
   const missing = 4 - m.players.length;
   const parts = [

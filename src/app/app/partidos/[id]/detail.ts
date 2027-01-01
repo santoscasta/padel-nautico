@@ -17,7 +17,7 @@ import type { Member } from '@/lib/store/types';
 import { bookingSteps } from '@/lib/view/booking-guide';
 import { matchView, type MatchView, type People } from '@/lib/view/match-view';
 import type { ChatView } from '@/lib/view/chat';
-import { nextStepFor, shareText, type NextStep } from '@/lib/view/next-step';
+import { nextStepFor, shareHint, shareText, shareUrl, type NextStep } from '@/lib/view/next-step';
 
 /** Todo lo que necesita la ficha, ya filtrado para quien la mira. */
 export type MatchDetail = Readonly<{
@@ -42,7 +42,9 @@ export type MatchDetail = Readonly<{
   court: Readonly<{ state: Match['court']['state']; number: number | null; holder: string | null; holderId: string | null; holderIsMe: boolean }>;
   otherCourts: ReadonlyArray<number>;
   hours: ReadonlyArray<string>;
-  share: Readonly<{ text: string; url: string }> | null;
+  share: Readonly<{ text: string; url: string; hint: string | null }> | null;
+  /** Condición que no cumple y se salta porque trae el enlace de un jugador. */
+  pass: string | null;
   elo: number | null;
   /** Nombre del torneo o la liga, si es un cruce. */
   fixture: string | null;
@@ -81,6 +83,7 @@ type Input = Readonly<{
   match: Match; people: People; me: Member; isAdmin: boolean; now: number; block: string | null; code: string | null;
   hours: ReadonlyArray<string>; taken: Readonly<Record<string, ReadonlyArray<number>>>;
   waitBlock: string | null;
+  pass: string | null;
   companions: ReadonlyArray<Member>;
   /** Con quién ha jugado y no tiene guardado. */
   partners: ReadonlyArray<Member>;
@@ -152,7 +155,7 @@ export function detailOf(input: Input): MatchDetail {
   const short = matchView(m, people, me.id);
   const nameOf = (id: string | null) => short.seats.find((s) => s?.memberId === id)?.name ?? '';
   const editable = m.status === 'programado' && now < startOf(m);
-  const url = `${appUrl()}/p/${m.code}`;
+  const url = shareUrl(m, appUrl(), inside);
   const canShare = editable && !m.fixture && heldUntil(m) === null && (inside || m.visibility === 'abierto');
   const until = waiterOf(m, me.id)?.until ?? (inside ? awaiting(m)?.until : undefined);
   return {
@@ -168,7 +171,7 @@ export function detailOf(input: Input): MatchDetail {
     },
     otherCourts: (taken[m.time] ?? []).filter((n) => n !== m.court.number),
     hours: hours.filter((h) => h !== m.time && hasLead(m.day, h, now) && (taken[h] ?? []).length < 4),
-    share: canShare ? { text: shareText(m, dayShort(m.day), url), url } : null, elo: me.elo, gender: me.gender,
+    share: canShare ? { text: shareText(m, dayShort(m.day), url), url, hint: shareHint(m, inside) } : null, pass: input.pass, elo: me.elo, gender: me.gender,
     conditions: editable && !m.fixture && m.organizerId === me.id && inside && me.elo !== null
       ? { open: m.visibility === 'abierto', range: rangeKindOf(me.elo, m.range), kind: m.kind, friendly: m.friendly } : null,
   };

@@ -96,7 +96,7 @@ export async function checkMate(deps: Deps, actor: string, m: Match, mateId: str
   if (!mate || !allowed.includes(mateId)) throw new RuleError('Solo puedes unirte con tus compañeros o con gente con quien hayas jugado.');
   const who = { id: mate.id, elo: mate.elo, level: mate.elo === null ? null : levelOf(mate.elo), gender: mate.gender };
   const block = mate.status !== 'aprobado' || m.barred.includes(mateId)
-    || joinBlock(m, who, { now: deps.now(), busyThatDay: busy, hasLink: true }) !== null;
+    || joinBlock(m, who, { now: deps.now(), busyThatDay: busy, hasLink: m.visibility === 'privado' }) !== null;
   if (block) throw new RuleError(`No podemos guardarle plaza a ${shortName(mate)} en este partido. Únete sin pareja o elige a otra persona.`);
   await assertQuota(deps, actor, 1);
   return muted.length > 0;

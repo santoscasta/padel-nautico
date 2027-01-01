@@ -29,6 +29,7 @@ export function MoreActions({ detail: d, open }: Props) {
             {d.step.do !== 'compartir' && <ShareButton text={d.share.text} />}
             <CopyLink url={d.share.url} />
           </div>
+          {d.share.hint && <p className="text-menor text-tinta-suave">{d.share.hint}</p>}
         </section>
       )}
       {d.isPlayer && d.editable && (

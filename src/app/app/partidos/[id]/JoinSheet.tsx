@@ -29,6 +29,7 @@ export function JoinSheet({ detail: d, seat, onSeat, ...sheet }: Props) {
         <span className="inline-block first-letter:uppercase">{d.dayText}</span> a las {d.view.time}
         {partner ? `, con ${partner.name} de pareja.` : chosen ? `. Le guardamos plaza a ${bare(chosen.label)} hasta que conteste.` : '. Aún no tienes pareja.'} Si luego no puedes, date de baja cuanto antes.
       </p>
+      {d.pass && <p>{d.pass} Con el enlace que te han pasado puedes entrar igualmente.</p>}
       {d.leavesList && <p className="font-semibold">{d.leavesList}</p>}
       <Pista seats={seats} mixed={mixed} free={(n) => (canTake(n) ? { onPick: () => onSeat(n), chosen: n === seat, label: freeSeatLabel(seats, n, 'Elegir') } : null)} />
       {free.length > 1 && (

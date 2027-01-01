@@ -97,4 +97,17 @@ test('condiciones: quien organiza las cambia y nadie pierde su plaza', async ({ 
   await expect(sheet).toBeHidden();
   await expect(jaime.getByText(/Masculino · Amistoso/)).toBeVisible();
   await expect(jaime.getByRole('main')).toContainText('Raúl B');
+
+  // El enlace de quien juega deja entrar a una mujer; quien solo mira la ficha no puede darse ese pase.
+  const shared = await jaime.getByRole('link', { name: /WhatsApp/ }).first().getAttribute('href');
+  const pass = /\/p\/[\w-]+/.exec(decodeURIComponent(shared ?? ''))?.[0] ?? '';
+  const irene = await as(browser, 20, new URL(jaime.url()).pathname);
+  await expect(irene.getByText('Es un partido masculino.')).toBeVisible();
+  const plain = await irene.getByRole('link', { name: /WhatsApp/ }).first().getAttribute('href');
+  expect(decodeURIComponent(plain ?? '')).not.toContain('/p/');
+  await irene.goto(pass);
+  await irene.getByRole('button', { name: 'Unirme al partido' }).click();
+  await expect(irene.getByRole('dialog')).toContainText('puedes entrar igualmente');
+  await irene.getByRole('dialog').getByRole('button', { name: 'Unirme' }).click();
+  await expect(irene.getByText('Añadir al calendario')).toBeVisible();
 });

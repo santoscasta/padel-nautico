@@ -33,6 +33,9 @@ Migración 013: `club_members.quiet`, tabla `club_wishes` (se borra al pasar el 
   - Quien tiene plaza la conserva aunque ya no encaje. Lo nuevo vale para quien entre después, y se avisa a los demás.
   - Para pasar a mixto, cada uno puede cambiar de lado dentro de su pareja; si una pareja no es de mujer y hombre, no se permite.
   - Quien espera y ya no puede entrar por el tipo de partido sale de la lista con aviso. Con una plaza guardada no se cambia el tipo.
+- **Entrar con el enlace aunque no se cumpla:** en un partido abierto, el enlace que comparte cualquiera que juega salta el nivel y lo femenino o masculino, también para la lista de espera.
+  - En un mixto salta solo el nivel: cada pareja sigue siendo de una mujer y un hombre.
+  - Quien no juega comparte la dirección de la ficha, sin el pase. Un turno por día, tener nivel y que haya plaza se siguen exigiendo.
 
 ## Tras la revisión
 
