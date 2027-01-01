@@ -214,6 +214,18 @@ describe('alta y cuenta', () => {
     });
   });
 
+  it('guarda cuándo se aceptó la privacidad, lo renueva al reenviar la solicitud y lo borra con la cuenta', async () => {
+    await members.requestAccess(deps, who('n', 'n@example.com'), form);
+    const first = now;
+    expect((await store.getMember('n'))?.privacyAt).toBe(first);
+    await members.reject(deps, 'n', 'El número no coincide');
+    now += 60_000;
+    await members.requestAccess(deps, who('n', 'n@example.com'), form);
+    expect((await store.getMember('n'))?.privacyAt).toBe(first + 60_000);
+    await store.forget('n');
+    expect((await store.getMember('n'))?.privacyAt).toBeUndefined();
+  });
+
   it('exige los campos y las casillas', async () => {
     const send = members.requestAccess(deps, who('n', 'n@example.com'), { ...form, memberNumber: 'x_1', adult: false });
     await expect(send).rejects.toMatchObject({ fields: { adult: 'Pádel Náutico es solo para mayores de 18 años.', memberNumber: expect.any(String) } });
@@ -283,7 +295,7 @@ describe('correo', () => {
     expect(subjectOf('Ya puedes jugar. Busca un partido.')).toBe('Ya puedes jugar');
   });
 
-  it('si el proveedor está saturado, lo deja en la cola y lo reintenta', async () => {
+  it('si el proveedor está saturado, lo deja en la cola y lo reintenta a los diez minutos', async () => {
     await four();
     const config = (status: number) => ({
       key: 'k', from: 'Pádel Náutico <pala@example.com>', origin: 'https://pala.example.com', pause: async () => undefined,
@@ -291,6 +303,7 @@ describe('correo', () => {
     });
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(await deliverMail(deps, config(429))).toBe(0);
+    now += 10 * 60_000;
     expect(await deliverMail(deps, config(200))).toBe(3);
     log.mockRestore();
   });

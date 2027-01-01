@@ -67,7 +67,7 @@ export async function requestAccess(deps: Deps, who: Identity, input: unknown): 
   const patch = {
     status: admin ? 'aprobado' as const : 'pendiente' as const,
     firstName, lastName, memberNumber, gender, email: who.googleEmail ?? who.email, reason: null,
-    requestedAt: now, decidedAt: admin ? now : null,
+    requestedAt: now, decidedAt: admin ? now : null, privacyAt: now,
   };
   const fresh: Member = { id: who.id, ...patch, role: 'socio', elo: null, rated: 0, played: 0, won: 0, mail: true, photo: null };
   const saved = (await deps.store.insertMember(fresh)) || (await deps.store.updateMember(who.id, ['rechazado'], patch));
@@ -156,22 +156,24 @@ export async function suspend(deps: Deps, id: string, why: string): Promise<void
 export async function readmit(deps: Deps, id: string): Promise<void> {
   const ok = await deps.store.updateMember(id, ['suspendido'], { status: 'aprobado', reason: null, decidedAt: deps.now() });
   if (!ok) throw alreadyDone();
+  await deps.store.addNotice(account(id, 'Vuelves a tener acceso a Pádel Náutico. Ya puedes jugar.', '/app'), true);
 }
 
 const notApproved = () => new RuleError('Solo se puede dar un cargo a un socio aprobado.');
 
-/** Nombra, cambia o quita (`socio`) un cargo. Solo lo puede pedir el superadministrador. */
-export async function setRole(deps: Deps, id: string, role: MemberRole): Promise<void> {
+/** Nombra, cambia o quita (`socio`) un cargo. Solo lo puede pedir el superadministrador. Devuelve si ha cambiado. */
+export async function setRole(deps: Deps, id: string, role: MemberRole): Promise<boolean> {
   const member = await deps.store.getMember(id);
   if (member?.status !== 'aprobado') throw notApproved();
   if (roleOf(deps, member, member.email) === 'super') {
     throw new RuleError('El cargo de superadministrador no se cambia desde la app.');
   }
-  if (member.role === role) return;
+  if (member.role === role) return false;
   if (!(await deps.store.updateMember(id, ['aprobado'], { role }))) throw notApproved();
   await deps.store.addNotice(role === 'socio'
     ? account(id, 'Ya no tienes un cargo en Pádel Náutico. Sigues siendo socio como siempre.', '/app/perfil')
     : account(id, `Ahora eres ${ROLE_NAMES[role].toLowerCase()} de Pádel Náutico. Lo encontrarás en Administración.`, '/app/admin'), true);
+  return true;
 }
 
 export async function correctMember(deps: Deps, id: string, input: unknown): Promise<void> {
@@ -209,7 +211,8 @@ export async function adjustLevel(deps: Deps, admin: string, id: string, level: 
 
 const FIRST_HOUR = 9 * 60;
 const LAST_HOUR = 21 * 60 + 30;
-export async function saveHours(deps: Deps, input: ReadonlyArray<string>): Promise<void> {
+/** Devuelve las horas tal como quedan: sin repetir y en orden. */
+export async function saveHours(deps: Deps, input: ReadonlyArray<string>): Promise<ReadonlyArray<string>> {
   const hours = [...new Set(input)].sort();
   if (hours.length === 0) throw new RuleError('Deja al menos una hora.');
   const valid = (h: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(h) && minutesOf(h) >= FIRST_HOUR && minutesOf(h) <= LAST_HOUR;
@@ -218,4 +221,5 @@ export async function saveHours(deps: Deps, input: ReadonlyArray<string>): Promi
     throw new RuleError('Tiene que haber 90 minutos entre una hora y la siguiente.');
   }
   await deps.store.setHours(hours);
+  return hours;
 }

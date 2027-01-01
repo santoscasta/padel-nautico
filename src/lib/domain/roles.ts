@@ -13,6 +13,12 @@ const PERMISSIONS: Readonly<Record<Role, ReadonlyArray<Permission>>> = {
   socio: [], gestor: GESTOR, admin: ADMIN, super: [...ADMIN, 'cargos'],
 };
 
+/** Lo que el equipo hace en Administración y queda en el historial. */
+export type AdminAction =
+  | 'alta_aprobada' | 'alta_rechazada' | 'suspendido' | 'readmitido' | 'datos_corregidos' | 'nivel_ajustado' | 'cargo_cambiado'
+  | 'ausencia_descartada' | 'horas_guardadas' | 'partido_cancelado' | 'jugador_quitado' | 'resultado_decidido'
+  | 'competicion_creada' | 'inscripcion_ampliada' | 'cruces_publicados' | 'cruce_decidido' | 'pareja_retirada' | 'competicion_cancelada';
+
 export const ROLE_NAMES: Readonly<Record<Role, string>> = {
   socio: 'Socio', gestor: 'Gestor', admin: 'Administrador', super: 'Superadministrador',
 };

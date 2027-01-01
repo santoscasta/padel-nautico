@@ -11,6 +11,8 @@ const ACCESS_NOTE = 'No te mandaremos más correos de altas hasta que las hayas 
 const BATCH = 20;
 const GAP_MS = 550;
 const MAX_MS = 40_000;
+/** Tantos fallos seguidos ya no son cosa de un correo: el proveedor está caído. */
+const MAX_FAILS = 3;
 
 /** La primera frase. Se corta donde empieza otra, para no partir «Marta R.». */
 export function subjectOf(body: string): string {
@@ -50,13 +52,15 @@ async function sendOne(mail: OutgoingMail, { key, from, origin, send = fetch }: 
 }
 
 /**
- * Vacía la cola de uno en uno, porque el proveedor limita los envíos por segundo. Si falla por algo pasajero,
- * devuelve a la cola lo que queda y lo deja para la próxima vez. Devuelve cuántos ha enviado.
+ * Vacía la cola de uno en uno, porque el proveedor limita los envíos por segundo. Uno que falla
+ * por algo pasajero espera su reintento y sigue el siguiente; si fallan varios seguidos, lo que queda se deja para
+ * la próxima vez. Devuelve cuántos ha enviado.
  */
 export async function deliverMail(deps: Deps, config: MailConfig): Promise<number> {
   const { pause = wait } = config;
   const stopAt = deps.now() + MAX_MS;
   let sent = 0;
+  let fails = 0;
   for (;;) {
     const queue = await deps.store.claimMail(BATCH);
     if (queue.length === 0) return sent;
@@ -64,8 +68,9 @@ export async function deliverMail(deps: Deps, config: MailConfig): Promise<numbe
       const state = await sendOne(mail, config);
       await deps.store.mailDone(mail.id, state);
       if (state === 'enviado') sent += 1;
-      if (state === 'pendiente' || deps.now() > stopAt) {
-        await Promise.all(queue.slice(i + 1).map((left) => deps.store.mailDone(left.id, 'pendiente')));
+      fails = state === 'pendiente' ? fails + 1 : 0;
+      if (fails === MAX_FAILS || deps.now() > stopAt) {
+        await deps.store.releaseMail(queue.slice(i + 1).map((left) => left.id));
         return sent;
       }
       await pause(GAP_MS);

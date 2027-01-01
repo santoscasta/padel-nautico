@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
-import { backup, dropExpired } from './backup.mjs';
+import { backup, dropExpired, forgetDeleted } from './backup.mjs';
 
 const DIR = path.resolve('db/migrations');
 const LOCK = 4_812_026;
@@ -44,6 +44,7 @@ async function migrate(client) {
     await client.query('commit');
     log(`aplicada ${name}`);
   }
+  if (pending.length > 0) await forgetDeleted(client);
 }
 
 if (!process.env.DATABASE_URL) {
