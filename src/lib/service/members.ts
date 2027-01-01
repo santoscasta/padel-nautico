@@ -90,10 +90,25 @@ export async function saveLevel(deps: Deps, id: string, answers: ReadonlyArray<n
   }
 }
 
-export async function deleteAccount(deps: Deps, id: string, word: string): Promise<void> {
+/** `canAsk`: si hay proveedor de correo. Sin él no se guarda la dirección de quien se va. */
+export async function deleteAccount(deps: Deps, id: string, word: string, canAsk = true): Promise<void> {
   if (word.trim().toUpperCase() !== 'BORRAR') throw new RuleError('Escribe BORRAR para confirmarlo.');
+  const member = await deps.store.getMember(id);
   await leaveAll(deps, id, true);
   await deps.store.forget(id);
+  if (canAsk && member && asksWhy(member)) await askWhy(deps, member.email);
+}
+
+/** Solo a socios en activo que aceptan correos. */
+const asksWhy = (m: Member): m is Member & { email: string } => m.status === 'aprobado' && m.mail && m.email !== null;
+
+/** La cuenta ya está borrada: si esto falla, no se le dice a la persona que ha fallado. */
+async function askWhy({ store }: Deps, email: string): Promise<void> {
+  try {
+    await store.farewells.add(email);
+  } catch (e: unknown) {
+    console.error('[baja]', e instanceof Error ? e.message : e);
+  }
 }
 
 // ── Administración. Quien llama comprueba antes el permiso. ──

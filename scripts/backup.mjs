@@ -8,11 +8,14 @@ const DAY_MS = 86_400_000;
 const NAME = /^respaldo_(\d{13})$/;
 const quoted = (name) => `"${name.replaceAll('"', '""')}"`;
 
-/** Copia todas las tablas de `public`. Se llama dentro de una transacción. Devuelve el esquema y las filas copiadas. */
+/** Guarda un momento el correo de quien acaba de borrar su cuenta: no puede quedarse en una copia. */
+const SKIPPED = 'club_farewells';
+
+/** Copia las tablas de `public`. Se llama dentro de una transacción. Devuelve el esquema y las filas copiadas. */
 export async function backup(client, now) {
   const schema = `${PREFIX}${now}`;
   const { rows } = await client.query(
-    "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by 1");
+    "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' and table_name <> $1 order by 1", [SKIPPED]);
   await client.query(`create schema ${quoted(schema)}`);
   const counts = [];
   for (const { table_name: table } of rows) {

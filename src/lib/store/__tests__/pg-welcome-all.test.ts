@@ -28,15 +28,18 @@ const others = [
   member('Pendiente', { status: 'pendiente' }), member('Rechazado', { status: 'rechazado' }),
   member('Suspendido', { status: 'suspendido' }), member('Apagado', { mail: false }), member('Sincorreo', { email: null }),
 ];
+const filesWhere = (test: (name: string) => boolean) => readdirSync(DIR).filter((x) => x.endsWith('.sql') && test(x)).sort();
 const welcome = (m: Member, state: string) => lite.query(
   `insert into club_notices (member_id, kind, text, href, mail_state) values ($1, 'bienvenida', 'Hola.', '/app', $2)`, [m.id, state]);
 
 beforeAll(async () => {
-  for (const f of readdirSync(DIR).filter((x) => x.endsWith('.sql') && x < WELCOME_ALL).sort()) await lite.exec(read(f));
+  for (const f of filesWhere((x) => x < WELCOME_ALL)) await lite.exec(read(f));
   for (const m of [nueva, recibido, fallido, ...others]) await store.insertMember(m);
   await welcome(recibido, 'enviado');
   await welcome(fallido, 'fallido');
   await lite.exec(read(WELCOME_ALL));
+  // El programa da por hecho que la base está al día.
+  for (const f of filesWhere((x) => x > WELCOME_ALL)) await lite.exec(read(f));
 }, 30_000);
 
 it('escribe solo a socios aprobados, con correo activado y que no lo hayan recibido', async () => {

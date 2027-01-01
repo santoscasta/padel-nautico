@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import { z } from 'zod';
 import { RuleError } from '@/lib/domain/commands';
 import { MEMBER_ROLES, ROLE_NAMES } from '@/lib/domain/roles';
+import { canSendMail } from '@/lib/env';
 import * as members from '@/lib/service/members';
 import { signOut } from './session';
 import { asMember, asStaff, asViewer, type Result } from './run';
@@ -27,7 +28,7 @@ export async function saveLevel(answers: number[]): Promise<Result> {
 
 export async function deleteAccount(word: string): Promise<Result> {
   const result = await asViewer(async ({ identity }, deps) => {
-    await members.deleteAccount(deps, identity.id, z.string().max(20).parse(word));
+    await members.deleteAccount(deps, identity.id, z.string().max(20).parse(word), canSendMail());
   });
   return result.ok ? signOut() : result;
 }

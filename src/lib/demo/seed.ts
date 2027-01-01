@@ -5,6 +5,7 @@ import type { Gender, Seat } from '@/lib/domain/match';
 import type { MemberRole } from '@/lib/domain/roles';
 import { addDays, dayOf, DAY_MS, HOUR, instant } from '@/lib/domain/time';
 import { sendMessage } from '@/lib/service/chat';
+import { answerFarewell } from '@/lib/service/farewell';
 import * as matches from '@/lib/service/matches';
 import * as members from '@/lib/service/members';
 import * as seats from '@/lib/service/seats';
@@ -140,11 +141,26 @@ async function seed(): Promise<MemoryStore> {
   await make({ day: 6, time: '18:00', who: [14, 13], kind: 'mixto' });
   await make({ day: 6, time: '12:00', who: [3, 11], friendly: true });
   await members.adjustLevel(deps, demoId(4), demoId(1), '4,0', 'Tus últimos rivales tenían menos nivel del que marcaban.');
+  await seedLeaving(store, deps);
   for (const n of [1, 4]) {
     const old = (await store.listNotices(demoId(n), 200)).slice(UNREAD);
     for (const notice of old) await store.markRead(demoId(n), notice.id);
   }
   return store;
+}
+
+/** Quien se fue y contó por qué, para que el Resumen de la muestra no salga vacío. */
+async function seedLeaving(store: MemoryStore, deps: Deps): Promise<void> {
+  const answers = [
+    { reason: 'pocos_partidos', comment: 'Solo puedo entre semana por la mañana y casi nunca había gente.' },
+    { reason: 'otro_medio', comment: '' },
+    { reason: 'pocos_partidos', comment: '' },
+  ];
+  for (const answer of answers) {
+    await store.farewells.add('baja@example.com');
+    const [mail] = await store.farewells.claim(1);
+    await answerFarewell(deps, mail.id, answer);
+  }
 }
 
 const shared = globalThis as { palaDemo?: Readonly<{ day: string; store: Promise<MemoryStore> }> };

@@ -1,6 +1,8 @@
 /** Envío de los avisos por correo. Los avisos ya están guardados; aquí solo se vacía la cola. */
+import { FAREWELL_KIND } from '@/lib/domain/farewell';
 import type { MailState, OutgoingMail } from '@/lib/store/types';
 import type { Deps } from './deps';
+import { farewellContent } from './farewell';
 import { button, escapeHtml, FOOT, frame } from './mail-layout';
 import { WELCOME_KIND, welcomeContent } from './welcome';
 
@@ -22,6 +24,7 @@ export function subjectOf(body: string): string {
 
 export function mailContent(mail: OutgoingMail, origin: string) {
   if (mail.kind === WELCOME_KIND) return welcomeContent(mail, origin);
+  if (mail.kind === FAREWELL_KIND) return farewellContent(mail, origin);
   const url = `${origin}${mail.href}`;
   const body = mail.kind === ACCESS_KIND ? `${mail.body} ${ACCESS_NOTE}` : mail.body;
   return {

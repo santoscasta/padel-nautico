@@ -14,6 +14,7 @@ import {
 } from './types';
 import { MemoryChat } from './memory-chat';
 import { MemoryCompetitions } from './memory-competitions';
+import { MemoryFarewells } from './memory-farewells';
 import { MemorySocial } from './memory-social';
 import { matchesWords, searchWords } from './search';
 
@@ -45,6 +46,7 @@ export class MemoryStore implements Store {
     keep: (test) => { this.notices = this.notices.filter(test); },
     markRead: (memberId, id) => this.markRead(memberId, id),
   });
+  readonly farewells: MemoryFarewells = new MemoryFarewells(() => this.clock());
   private members = new Map<string, Member>();
   private matches = new Map<string, Match>();
   private levels: ReadonlyArray<LevelEntry> = [];
@@ -265,18 +267,21 @@ export class MemoryStore implements Store {
       .toSorted((a, b) => a.mailAt - b.mailAt).slice(0, limit);
     const ids = picked.map((n) => n.id);
     this.notices = this.notices.map((n) => (ids.includes(n.id) ? { ...n, mailState: 'enviando', mailAt: now + MAIL_LEASE_MS } : n));
-    return picked.flatMap((n) => {
+    const notices = picked.flatMap((n) => {
       const { email, firstName = null } = this.members.get(n.memberId) ?? {};
       return email ? [{ id: n.id, email, body: n.text, href: n.href, kind: n.kind, firstName }] : [];
     });
+    return [...notices, ...await this.farewells.claim(limit - picked.length)];
   }
   async mailDone(id: string, state: MailState) {
     this.notices = this.notices.map((n) => (n.id === id
       ? { ...n, mailState: state, mailAt: state === 'pendiente' ? this.clock() + RETRY_MS : n.mailAt } : n));
+    await this.farewells.done(id, state);
   }
   async releaseMail(ids: ReadonlyArray<string>) {
     const now = this.clock();
     this.notices = this.notices.map((n) => (ids.includes(n.id) ? { ...n, mailState: 'pendiente', mailAt: now } : n));
+    await this.farewells.release(ids);
   }
 
   async logAdmin(entry: AdminLogDraft) {
@@ -330,6 +335,7 @@ export class MemoryStore implements Store {
     this.log = this.log.filter((e) => e.createdAt >= now - 365 * DAY_MS);
     this.social.purge(now);
     this.chat.purge(now);
+    this.farewells.purge(now);
     return [...this.members.values()]
       .filter((m) => m.status === 'rechazado' && (m.decidedAt ?? now) < limit).map((m) => m.id);
   }

@@ -19,7 +19,7 @@ export type SummaryView = Readonly<{
 const pct = (n: number, total: number): string => (total > 0 ? `${Math.round((100 * n) / total)} %` : '—');
 
 /** Reparte barras de un mismo grupo: cada relleno es su parte sobre el mayor del grupo. */
-const bars = (entries: ReadonlyArray<readonly [string, number]>): ReadonlyArray<Bar> => {
+export const bars = (entries: ReadonlyArray<readonly [string, number]>): ReadonlyArray<Bar> => {
   const max = Math.max(1, ...entries.map(([, count]) => count));
   return entries.map(([label, count]) => ({ label, count, fraction: count / max }));
 };

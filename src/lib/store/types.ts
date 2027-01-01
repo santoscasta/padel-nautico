@@ -2,6 +2,7 @@ import type { Absence } from '@/lib/domain/absences';
 import type { Availability, SlotKey } from '@/lib/domain/availability';
 import type { CompetitionState, CompetitionStatus } from '@/lib/domain/competition/types';
 import type { Device } from '@/lib/domain/device';
+import type { LeaveReason } from '@/lib/domain/farewell';
 import type { CourtState, Gender, Match, MatchKind, NoticeDraft } from '@/lib/domain/match';
 import type { LevelChange } from '@/lib/domain/rating';
 import type { AdminAction, MemberRole } from '@/lib/domain/roles';
@@ -86,6 +87,8 @@ export type OutgoingMail = Readonly<{
   id: string; email: string; body: string; href: string; kind: string; firstName: string | null;
 }>;
 export type OutgoingPush = Readonly<{ id: string; body: string; tag: string; devices: ReadonlyArray<Device> }>;
+/** Por qué se ha ido alguien. No dice quién. */
+export type LeaveAnswer = Readonly<{ reason: LeaveReason; comment: string | null; day: Day }>;
 /** Tras un fallo pasajero, cuánto se espera para volver a intentar un correo o un aviso. */
 export const RETRY_MS = 10 * 60_000;
 
@@ -179,7 +182,19 @@ export interface CompetitionStore {
   save(change: CompetitionChange): Promise<boolean>;
 }
 
+/** Preguntas a quien ha borrado su cuenta. Su correo solo se guarda hasta que sale; se envía con `claimMail`, como los avisos. */
+export interface FarewellStore {
+  add(email: string): Promise<void>;
+  /** Si ese enlace aún se puede contestar. */
+  isOpen(id: string): Promise<boolean>;
+  /** Guarda la respuesta y gasta el enlace. Falso si ya no valía. */
+  answer(id: string, answer: LeaveAnswer): Promise<boolean>;
+  /** De la más nueva a la más antigua. */
+  reasons(): Promise<ReadonlyArray<LeaveAnswer>>;
+}
+
 export interface Store extends PushStore {
+  readonly farewells: FarewellStore;
   readonly social: SocialStore;
   readonly chat: ChatStore;
   readonly competitions: CompetitionStore;

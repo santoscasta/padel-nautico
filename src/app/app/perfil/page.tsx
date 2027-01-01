@@ -106,7 +106,7 @@ export default async function ProfilePage() {
         </Group>
         <div className="flex flex-wrap gap-3">
           <form action={signOut}><button className="boton boton-secundario">Salir</button></form>
-          <DeleteAccount />
+          <DeleteAccount asks={me.mail && (canSendMail() || isDemo())} />
         </div>
       </div>
     </div>
