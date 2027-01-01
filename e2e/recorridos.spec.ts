@@ -111,3 +111,17 @@ test('condiciones: quien organiza las cambia y nadie pierde su plaza', async ({ 
   await irene.getByRole('dialog').getByRole('button', { name: 'Unirme' }).click();
   await expect(irene.getByText('Añadir al calendario')).toBeVisible();
 });
+
+test('posiciones: con el partido completo, un jugador cambia las parejas y los demás lo ven', async ({ browser }) => {
+  const pablo = await as(browser, 6, '/app/mis-partidos');
+  await pablo.getByRole('main').getByRole('link', { name: /18:00/ }).first().click();
+  await pablo.getByRole('button', { name: 'Cambiar las posiciones' }).click();
+  const sheet = pablo.getByRole('dialog');
+  await expect(sheet.getByRole('button', { name: 'Guardar posiciones' })).toBeDisabled();
+  await sheet.getByRole('button', { name: /^Tú, plaza 3/ }).click();
+  await sheet.getByRole('button', { name: /^Diego.*plaza 2/ }).click();
+  await sheet.getByRole('button', { name: 'Guardar posiciones' }).click();
+  await expect(sheet).toBeHidden();
+  const diego = await as(browser, 8, '/app/avisos');
+  await expect(diego.getByText(/Pablo N\. ha cambiado las parejas/)).toBeVisible();
+});

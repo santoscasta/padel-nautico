@@ -104,6 +104,7 @@ export function MatchPanel({ detail: d, title, initialSeat, task, alerts, childr
             label: freeSeatLabel(m.seats, n, d.isPlayer ? 'Pasarme a' : 'Unirme en'),
           } : null) : undefined}
         />
+        {d.canArrange && <button className="enlace -mt-3 min-h-12 self-start" onClick={() => setSheet('posiciones')}>Cambiar las posiciones</button>}
         <div className="flex flex-col gap-1 empty:hidden">
           {canPick && d.isPlayer && SEATS.some(canTake) && <p className="text-menor text-tinta-suave">Para cambiar de plaza, pulsa una libre.</p>}
           {m.friendly && d.isPlayer && <p className="text-menor text-tinta-suave">Es amistoso: si apuntáis el resultado, no mueve el nivel.</p>}
