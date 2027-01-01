@@ -40,17 +40,27 @@ export function NewsButton({ news }: Props) {
   );
 }
 
+const Changes = ({ items }: { items: ReadonlyArray<string> }) => (
+  <ul className="flex list-disc flex-col gap-1 pl-5">{items.map((text) => <li key={text}>{text}</li>)}</ul>
+);
+
 export function NewsList({ news }: Props) {
   return (
     // El foco empieza aquí y no en «Cerrar», que está al final; el margen deja el título a la vista.
     <ol tabIndex={-1} data-foco className="flex scroll-mt-40 flex-col gap-6 outline-none">
-      {news.map(({ day, date, title, items }) => (
+      {news.map(({ day, date, title, items, staff }) => (
         <li key={day} className="flex flex-col gap-2 border-t border-linea pt-4">
           <div>
             <h3 className="font-semibold">{title}</h3>
             <time dateTime={day} className="text-etiqueta text-tinta-suave">{date}</time>
           </div>
-          <ul className="flex list-disc flex-col gap-1 pl-5">{items.map((text) => <li key={text}>{text}</li>)}</ul>
+          {items.length > 0 && <Changes items={items} />}
+          {staff.length > 0 && (
+            <div className="mt-1 flex flex-col gap-2 rounded-campo bg-cielo-suave p-4">
+              <h4 className="text-etiqueta font-semibold">Solo para administración</h4>
+              <Changes items={staff} />
+            </div>
+          )}
         </li>
       ))}
     </ol>
