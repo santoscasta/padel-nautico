@@ -59,4 +59,6 @@ Un cambio pequeño puede saltarse los pasos 2 y 3. Los pasos 5 y 8, nunca.
 | Una variable | [Configuración](../08-operacion/configuracion.md) y `.env.example` |
 | Algo que nota un socio | [Registro de cambios](../../CHANGELOG.md) y Novedades (`src/lib/view/news.ts`) |
 
-La documentación se cambia en la misma petición que el código.
+La documentación se cambia en la misma petición que el código. Además, una revisión diaria compara los commits nuevos de `main`
+con los documentos, corrige lo que falte en una petición aparte y apunta en [docs/README.md](../README.md) hasta qué commit ha
+llegado. No une nada: lo decide Producto.
