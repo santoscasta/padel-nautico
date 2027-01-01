@@ -47,3 +47,18 @@ jobs:
 
       - name: Test (with coverage gate)
         run: npm test
+
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Full journeys (demo data)
+        run: npm run e2e
+
+      - name: Keep failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recorridos
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7

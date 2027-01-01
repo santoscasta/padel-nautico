@@ -14,6 +14,7 @@
     "test": "vitest run --coverage",
     "test:watch": "vitest",
     "icons": "node scripts/generate-icons.mjs && node scripts/generate-mail-images.mjs",
+    "e2e": "playwright test",
     "demo": "PALA_DEMO=1 next start --port 3210"
   },
   "dependencies": {
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^25",
     "@types/pg": "^8.23.1",
