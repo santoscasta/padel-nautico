@@ -41,7 +41,7 @@ export default function PrivacyPage() {
           <li>Tu disponibilidad y tus compañeros solo los ves tú. En «Quiero jugar», los demás ven cuánta gente hay, sin nombres. A quien guardas no se lo decimos.</li>
           <li>Las ausencias solo las ven los administradores. No cambian tu nivel ni suspenden tu cuenta de forma automática. Puedes pedir las tuyas, o que se corrijan, en el contacto {contact ? 'de esta página' : 'que se publicará en esta página'}.</li>
           <li>Los socios ven las parejas y los resultados de los torneos y la liga.</li>
-          <li>Quien no es socio aprobado no ve nada.</li>
+          <li>Quien no es socio aprobado no ve nada de ti. Si alguien comparte el enlace de un partido, la vista previa dice cuándo es, las condiciones, la pista, qué plazas quedan libres, y las iniciales y el nivel de quienes juegan, sin nombres ni fotos.</li>
         </ul>
       </Part>
       <Part title="Para qué lo usamos">

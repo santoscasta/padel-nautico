@@ -105,9 +105,9 @@ export function isMyTurn(m: Match, me: string, now: number): boolean {
   return responders(m).includes(me);
 }
 
-/** El enlace de quien juega deja entrar aunque no se cumplan las condiciones. El de los demás solo lleva a la ficha. */
+/** El enlace de quien juega deja entrar aunque no se cumplan las condiciones. El de los demás solo lleva a la ficha: va con el identificador. */
 export const shareUrl = (m: Match, app: string, isInside: boolean): string =>
-  (isInside ? `${app}/p/${m.code}` : `${app}/app/partidos/${m.id}`);
+  `${app}/p/${isInside ? m.code : m.id}`;
 
 /** Qué decir a quien comparte, si el partido pone condiciones que el enlace se salta. */
 export function shareHint(m: Match, isInside: boolean): string | null {
