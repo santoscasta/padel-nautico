@@ -18,7 +18,7 @@ La mayor parte del esfuerzo está en las reglas: es donde un error mueve un nive
 
 | Medida | Valor | Mínimo exigido |
 |---|---|---|
-| Pruebas | 883 en 123 archivos, todas pasan | — |
+| Pruebas | 884 en 123 archivos, todas pasan | — |
 | Recorridos | 10, todos pasan | Todos |
 | Sentencias | 95,9 % | 80 % |
 | Líneas | 97,5 % | 80 % |

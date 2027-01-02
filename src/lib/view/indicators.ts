@@ -1,6 +1,6 @@
 /** Los indicadores del club. Cada uno dice qué cuenta; sin base suficiente dice que no hay datos, nunca cero. */
 import { isFull, type Match } from '@/lib/domain/match';
-import { addDays, bookingOpensAt, DAY_MS, dayCompact, dayOf, HOUR, MINUTE, mondayOf, monthOf, type Day } from '@/lib/domain/time';
+import { addDays, bookingOpensAt, DAY_MS, dayCompact, dayOf, HOUR, MINUTE, mondayOf, monthOf, startOf, type Day } from '@/lib/domain/time';
 import type { Activity } from '@/lib/store/types';
 import { bars, type Bar } from './summary';
 
@@ -95,10 +95,8 @@ function timeToFill(a: Activity, span: Span): Value {
 function firstWeek({ matches, approved }: Activity, span: Span, now: number): Value {
   // Solo quien ya ha tenido sus siete días.
   const cohort = approved.filter((p) => inside(dayOf(p.at), span) && p.at + FIRST_DAYS * DAY_MS <= now);
-  const played = cohort.filter((p) => {
-    const from = dayOf(p.at);
-    return matches.some((m) => wasPlayed(m) && inside(m.day, { from, to: addDays(from, FIRST_DAYS + 1) }) && m.players.some((x) => x.memberId === p.id));
-  });
+  const played = cohort.filter((p) => matches.some((m) => (
+    wasPlayed(m) && startOf(m) >= p.at && startOf(m) < p.at + FIRST_DAYS * DAY_MS && m.players.some((x) => x.memberId === p.id))));
   return share(played.length, cohort.length);
 }
 function covered(a: Activity, span: Span): Value {

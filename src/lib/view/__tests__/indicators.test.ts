@@ -48,6 +48,12 @@ describe('indicadores', () => {
     const v = indicators({ matches: [game('2027-01-15')], approved: [...approved, { id: 'y', at: instant('2027-01-24', '10:00') }], first: 0 }, 4, instant('2027-01-26', '10:00'));
     expect(find(v, /primera semana/)).toMatchObject({ value: '80 %', detail: '4 de 5' });
   });
+  it('primera semana: son siete días desde la hora de la aprobación, ni antes ni después', () => {
+    const approved = ['a', 'b', 'c', 'd', 'z'].map((id) => ({ id, at: instant('2027-01-11', '10:00') }));
+    const at = (day: string, time: string) => find(indicators({ matches: [game(day, { time })], approved, first: 0 }, 4, instant('2027-01-26', '10:00')), /primera semana/)?.detail;
+    expect([at('2027-01-11', '09:00'), at('2027-01-11', '10:30'), at('2027-01-18', '09:00'), at('2027-01-18', '19:30')])
+      .toEqual(['0 de 5', '4 de 5', '4 de 5', '0 de 5']);
+  });
   it('repiten: compara dos meses ya terminados', () => {
     const v = view([game('2026-11-10', {}, ['a', 'b', 'c', 'd']), game('2026-11-11', {}, ['e', 'f', 'g', 'h']), game('2026-12-10', {}, ['a', 'b', 'x', 'y'])]);
     expect(find(v, /Repiten en diciembre/)).toMatchObject({ value: '25 %', detail: '2 de 8', before: null });

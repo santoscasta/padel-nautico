@@ -53,7 +53,7 @@ Cada indicador explica en pantalla, en «Qué cuenta», su numerador, denominado
 
 | | Antes | Después |
 |---|---|---|
-| Pruebas | 831 | 883, todas bien |
+| Pruebas | 831 | 884, todas bien |
 | Cobertura de líneas | 97,51 % | 97,52 % |
 | Recorridos e2e | 7 | 10, todos bien |
 | Tipos, lint y compilación | Lint fallaba por carpetas de otros árboles de trabajo | Sin errores |
